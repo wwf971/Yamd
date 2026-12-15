@@ -1,0 +1,129 @@
+docName: test-table-seg
+dataDocInitial: {}
+configDocInitial:
+  isEditable: true
+compIdRoot: doc-viewer-table
+compById:
+  doc-viewer-table:
+    compName: DocViewer
+    childIdList:
+      - event-tester-table
+    data: {}
+    config:
+      maxHeight: 380
+  event-tester-table:
+    compName: EventTester
+    childIdList:
+      - list-table-root
+    data: {}
+    config: {}
+  list-table-root:
+    compName: List
+    childIdList:
+      - row-table-intro
+      - row-table-default
+      - list-table-entry
+      - row-table-outro
+      - row-table-paste-help
+    data:
+      bulletType: circle
+    config:
+      isRoot: true
+  row-table-intro:
+    compName: Row
+    childIdList:
+      - seg-table-intro
+    data: {}
+    config: {}
+  seg-table-intro:
+    compName: TextSeg
+    childIdList: []
+    data:
+      text: text row above the table. Type /table on an empty row to create one. Click a cell to edit; Escape selects the table as a whole. The last block is paste test data.
+    config:
+      isEditable: true
+  row-table-default:
+    compName: Row
+    childIdList:
+      - seg-table-default
+    data: {}
+    config: {}
+  seg-table-default:
+    compName: TableSeg
+    childIdList: []
+    data:
+      text: |-
+        | name | amount | note |
+        | :--- | -----: | :---: |
+        | tea  |     12 | hot |
+        | milk |      3 | cold |
+    config:
+      isEditable: true
+  list-table-entry:
+    compName: List
+    mainCompId: row-table-nested-parent
+    childIdList:
+      - row-table-nested
+    data: {}
+    config: {}
+  row-table-nested-parent:
+    compName: Row
+    childIdList:
+      - seg-table-nested-parent
+    data: {}
+    config: {}
+  seg-table-nested-parent:
+    compName: TextSeg
+    childIdList: []
+    data:
+      text: parent row above a nested table. Backspace at the start of the table row is rejected.
+    config:
+      isEditable: true
+  row-table-nested:
+    compName: Row
+    childIdList:
+      - seg-table-nested
+    data: {}
+    config: {}
+  seg-table-nested:
+    compName: TableSeg
+    childIdList: []
+    data:
+      text: |-
+        | left | right |
+        | --- | --- |
+        | a | b |
+    config:
+      isEditable: true
+  row-table-outro:
+    compName: Row
+    childIdList:
+      - seg-table-outro
+    data: {}
+    config: {}
+  seg-table-outro:
+    compName: TextSeg
+    childIdList: []
+    data:
+      text: text row below. dragging this segment into a table row is denied.
+    config:
+      isEditable: true
+  row-table-paste-help:
+    compName: Row
+    childIdList:
+      - seg-table-paste-help
+    data: {}
+    config: {}
+  seg-table-paste-help:
+    compName: TextBlockSeg
+    childIdList: []
+    data:
+      text: |-
+        | city | pop |
+        | --- | ---: |
+        | kyoto | 1.5 |
+        | osaka | 2.7 |
+    config:
+      isEditable: true
+    config:
+      isEditable: true

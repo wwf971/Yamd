@@ -2,7 +2,7 @@
   "name": "@wwf971/yamd",
   "version": "1.0.0",
   "description": "A renderer/editor for markdown-like documents",
-  "main": "src/index.js",
+  "main": "jotai/src/index.js",
   "type": "module",
   "scripts": {
     "dev": "vite",

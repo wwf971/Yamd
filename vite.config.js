@@ -5,6 +5,9 @@ import path from 'path';
 export default defineConfig({
   plugins: [react()],
   base: '/home/',
+  // YAMD_VERSION=jotai|mobx shows that version's tests on the test page
+  // (tester/main.jsx); without it every version's tests are shown.
+  envPrefix: ['VITE_', 'YAMD_'],
   esbuild: {
     loader: 'tsx',
     include: /\.(js|jsx|ts|tsx)$/,
@@ -18,12 +21,13 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      input: '/Users/timwang/project/2025/Yamd/index.html',
+      input: path.resolve(__dirname, 'index.html'),
     },
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'src'),
+      // '@' is used by the jotai version only.
+      '@': path.resolve(__dirname, 'jotai/src'),
     },
   },
   server: {
