@@ -1,5 +1,5 @@
-import NodeCustomBox from '@/custom/NodeCustomBox.jsx';
-import CustomCompNotFoundError from '@/custom/CustomCompNotFoundError.jsx';
+import NodeCustomBox from './NodeCustomBox.jsx';
+import CustomCompNotFoundError from './CustomCompNotFoundError.jsx';
 
 const registry = new Map();
 

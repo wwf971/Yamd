@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useAtomValue, atom } from 'jotai';
-import { docsData } from '@/core/DocStore.js';
+import { docsData } from '../core/DocStore.js';
 import { RefreshIcon } from '@wwf971/react-comp-misc';
 
 /**

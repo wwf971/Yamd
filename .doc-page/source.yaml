@@ -1,0 +1,33 @@
+# The documents of this doc page: the README and the documents of every version (their doc/
+# folders, and the documents kept beside the code they describe). The root is the folder of the
+# repository, so everything in it is named ~yamd/…; what is no document is left out by kind.
+rules:
+  - action: addFolder
+    alias: yamd
+    path: ..
+    collect: recursive
+    exclude:
+      - node_modules/
+      - build/
+      - dist/
+      - tester/
+      # the documents the tests are run on are data of the tests
+      - code-mirror/src/test/
+      - "*.js"
+      - "*.jsx"
+      - "*.ts"
+      - "*.tsx"
+      - "*.css"
+      - "*.yaml"
+      - "*.yml"
+      - "*.json"
+      - "*.html"
+      - "*.zip"
+      - "*.sh"
+      - "*.bak"
+      - "*.svg"
+      - "*.png"
+      - .gitignore
+      - .DS_Store
+      - ai-dev.md
+      - info-claude.md

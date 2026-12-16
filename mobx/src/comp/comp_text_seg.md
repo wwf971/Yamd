@@ -25,8 +25,16 @@ dom caret mode (contentEditable on, browser handles typing)
   -> root gets class mobx-text-seg-caret-dom
   -> a layout effect measures the offset position (calcCaretOverlayPos)
      and writes --mobx-caret-left/top/height on the root
-  -> CSS ::after on the root draws the bar at that position
+  -> CSS ::before on the root draws the bar at that position
 ```
+
+The root's `::after` is the render debug label (`config.isRenderDebugEnabled`),
+which takes room in the line. The dom-mode caret must never use that slot:
+when focusing replaced the label with the caret, the words after the segment
+moved left, and a press on them brought the label back at mouse down, moved
+them right again, and the click landed at the end of the focused segment.
+A drop mark of a segment drag is also a `::before`; while it shows, the caret
+is not drawn.
 
 The dom caret mode path must never insert an element between the text parts:
 the browser mutates contentEditable children directly during typing and

@@ -1,0 +1,22 @@
+# The doc page of Yamd: its documents, and its test page.
+#
+# The test page is this doc page shown through its portals (@react-doc/main/doc_page_impl_portal.md):
+# the object "Yamd tests" (.doc-page/object-frontend/) provides one portal per version of Yamd
+# (.doc-page/type.yaml), drawn by the components of tester/ (.doc-page/comp.yaml). Launch:
+# react-doc dev <this folder>, or launch-dev yamd.
+docEntry:
+  title: "Yamd: a renderer and live editor of Markdown-like documents"
+  titleShort: Yamd
+  homeDoc: ~yamd/README.md
+source:
+  file: ./source.yaml
+sidePanelById:
+  main:
+    file: ./side-panel.yaml
+# the address of the page opens the tests of the CodeMirror version, the one being worked on; a
+# link to a document still opens the document, and ?portal=mobx or ?portal=jotai another part
+# (@react-doc/main/doc_page_impl_portal.md#the-address)
+config:
+  PortalDefault: frontend:w7tm2y5qv0l/code-mirror
+# the page runs no services of its own
+service: false

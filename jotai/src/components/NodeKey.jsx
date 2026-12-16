@@ -1,6 +1,6 @@
 import React from 'react';
-import YamdNode, { getNodeClass } from '@/core/YamdNode.jsx';
-import { renderListBullet, useRenderUtilsContext } from '@/core/RenderUtils.ts';
+import YamdNode, { getNodeClass } from '../core/YamdNode.jsx';
+import { renderListBullet, useRenderUtilsContext } from '../core/RenderUtils.ts';
 
 /**
  * Key node renderer - renders title and children as siblings, with optional valueNum support

@@ -1,8 +1,8 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { docsState } from '@/core/DocStore.js';
-import { LaTeX2Svg } from '@/mathjax/MathJaxConvert.js';
-import { useMathJaxStore } from '@/mathjax/MathJaxStore.js';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { docsState } from '../core/DocStore.js';
+import { LaTeX2Svg } from '../mathjax/MathJaxConvert.js';
+import { useMathJaxStore } from '../mathjax/MathJaxStore.js';
 import { 
   isCursorOnFirstLine, 
   isCursorOnLastLine,
@@ -11,7 +11,7 @@ import {
   getClosestCharIndex,
   setCursorPos,
   getCursorPageX
-} from '@/components/TextUtils.js';
+} from '../components/TextUtils.js';
 import './SegmentLaTeX.css';
 
 /**

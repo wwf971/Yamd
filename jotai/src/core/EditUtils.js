@@ -3,7 +3,7 @@
  * Core logic for indent/outdent operations that work with static node data.
  * These functions are used by RenderUtils.ts which adapts them to work with Jotai atoms.
  */
-import { findSegIdFromNode } from '@/components/TextUtils.js';
+import { findSegIdFromNode } from '../components/TextUtils.js';
 
 /**
  * Indent a node - move it down one level in the hierarchy

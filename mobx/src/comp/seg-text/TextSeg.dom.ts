@@ -1,7 +1,27 @@
-// Measure the caret position for a text offset, relative to the root
-// element, without touching the DOM selection. Used by the pseudo-element
-// caret in dom caret mode.
-export function calcCaretOverlayPos(rootEl: HTMLElement, offset: number) {
+// The corner an absolutely positioned child of the root is placed from:
+// the corner of its containing block. For a root split over lines it is not
+// the corner of the root's bounding rect (Chrome starts it at the first line
+// fragment when the last fragment ends before the first one starts, e.g. a
+// segment beginning mid-line and wrapping onto a short line), so it is read
+// from a probe child, added and removed at once: the DOM React and the
+// editing host see is unchanged.
+function readAbsoluteOrigin(rootEl: HTMLElement) {
+  const probe = document.createElement('span');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;margin:0;padding:0;border:0;';
+  rootEl.appendChild(probe);
+  const rectProbe = probe.getBoundingClientRect();
+  rootEl.removeChild(probe);
+  return { left: rectProbe.left, top: rectProbe.top };
+}
+
+// Measure the caret position for a text offset, relative to the corner the
+// root's pseudo-elements are placed from, without touching the DOM selection.
+// Used by the pseudo-element caret in dom caret mode. isOriginProbed false
+// (while an IME composes: a change to the editing host may end it) measures
+// from the root's bounding rect instead, right unless the root is split over
+// lines.
+export function calcCaretOverlayPos(rootEl: HTMLElement, offset: number, isOriginProbed = true) {
   const rootRect = rootEl.getBoundingClientRect();
   const posFallback = { left: 1, top: 0, height: rootRect.height || 16 };
   const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
@@ -32,9 +52,10 @@ export function calcCaretOverlayPos(rootEl: HTMLElement, offset: number) {
   if (!rect || (rect.width === 0 && rect.height === 0)) {
     return posFallback;
   }
+  const origin = isOriginProbed ? readAbsoluteOrigin(rootEl) : { left: rootRect.left, top: rootRect.top };
   return {
-    left: rect.left - rootRect.left,
-    top: rect.top - rootRect.top,
+    left: rect.left - origin.left,
+    top: rect.top - origin.top,
     height: rect.height || rootRect.height || 16,
   };
 }

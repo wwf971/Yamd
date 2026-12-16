@@ -25,13 +25,13 @@
 /* Empty source renders as a light grey $$ placeholder. */
 .mobx-math-inline-placeholder {
   color: #c2c8d0;
-  font-family: sans-serif;
+  font-family: inherit;
 }
 
 /* Raw source shown while MathJax has not converted this formula yet. */
 .mobx-math-inline-raw {
   color: #8a919c;
-  font-family: sans-serif;
+  font-family: inherit;
 }
 
 .mobx-math-inline-svg-error {
@@ -68,7 +68,7 @@
   display: inline-block;
   min-width: 8px;
   outline: none;
-  font-family: sans-serif;
+  font-family: inherit;
   font-size: 13px;
   font-style: normal;
   font-weight: normal;

@@ -1,0 +1,4 @@
+# The component folders of this doc page (paths relative to this file): the test page is drawn by
+# the components of tester/, kept beside the versions they show.
+folderList:
+  - ../tester

@@ -20,6 +20,16 @@ type EventTesterProps = {
   onDataChange?: (dataPatch: Record<string, any>) => Promise<any> | any;
 };
 
+// the time of a log line with its zone: 14:05:09 +09
+function timeTextOfNow() {
+  const date = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const offsetMinute = -date.getTimezoneOffset();
+  const offsetAbs = Math.abs(offsetMinute);
+  const zoneText = `${offsetMinute >= 0 ? '+' : '-'}${pad(Math.floor(offsetAbs / 60))}${offsetAbs % 60 ? `:${pad(offsetAbs % 60)}` : ''}`;
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${zoneText}`;
+}
+
 const EventTester = observer(({ data = {}, config = {}, onEvent, onDataChange }: EventTesterProps) => {
   const contextDocStore = useDocStoreContext();
   const { renderCompListByParentId } = useDocCompRenderContext();
@@ -96,7 +106,7 @@ const EventTester = observer(({ data = {}, config = {}, onEvent, onDataChange }:
           direction,
           eventType,
           eventData: dataEvent,
-          time: new Date().toLocaleTimeString(),
+          time: timeTextOfNow(),
         },
         ...prev,
       ];
@@ -128,140 +138,213 @@ const EventTester = observer(({ data = {}, config = {}, onEvent, onDataChange }:
     });
   }, [sendWrappedEvent, sourceId, targetId]);
 
+  const xRatio = focusXPercent / 100;
+  const setSampleText = async () => {
+    if (!onDataChange) {
+      pushLog('in-result', 'setTextData', { code: -1, message: 'No data-change handler.' });
+      return;
+    }
+    const result = await onDataChange({
+      compIdTarget,
+      dataPatch: {
+        text: `TextBasic text updated by EventTester.
+Line 2 keeps explicit break.
+Line 3 checks wrapping in narrow width.`,
+      },
+    });
+    pushLog('in-result', 'setTextData', result || { code: -1, message: 'No result' });
+  };
+
   return (
-    <div
+    <section
       ref={rootRef}
-      className={`event-tester-root ${isInline ? 'is-inline' : ''}`}
+      className={`tester-panel event-tester-root ${isInline ? 'is-inline' : ''}`}
       data-mobx-comp-id={compId}
       data-mobx-comp-name="EventTester"
     >
-      <div className="event-tester-title-row">
-        <div className="event-tester-title">Event Tester</div>
-        <button type="button" className="event-btn event-btn-sub" onClick={() => setLogs([])}>
-          Clear
-        </button>
-      </div>
-      <div ref={docAreaRef} className="event-tester-doc-area">
-        {compId ? renderCompListByParentId(compId) : null}
+      <div className="tester-panel-head">
+        <div className="tester-panel-title">Event tester</div>
+        <div className="tester-panel-note">sends events to the document below, as the page would</div>
       </div>
 
-      <div className="event-input-row">
-        <label className="event-inline-field">
-          <div className="event-label">sourceId</div>
-          <input value={sourceId} onChange={(event) => setSourceId(event.target.value)} className="event-input-short" />
-        </label>
-        <label className="event-inline-field">
-          <div className="event-label">targetId</div>
-          <input value={targetId} onChange={(event) => setTargetId(event.target.value)} className="event-input-short" />
-        </label>
-        <label className="event-inline-field">
-          <div className="event-label">data target</div>
-          <input value={compIdTarget} readOnly className="event-input-short" />
-        </label>
-      </div>
+      <div className="tester-panel-body">
+        <div ref={docAreaRef} className="tester-paper event-tester-doc-area">
+          {compId ? renderCompListByParentId(compId) : null}
+        </div>
 
-      <div className="event-slider-row">
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={focusXPercent}
-          onChange={(event) => setFocusXPercent(Number(event.target.value))}
-          className="event-slider"
-        />
-        <div className="event-slider-value">{focusXPercent}%</div>
-      </div>
+        <div className="tester-field-row">
+          <label className="tester-field">
+            <span className="tester-field-label">Source id</span>
+            <input value={sourceId} onChange={(event) => setSourceId(event.target.value)} className="tester-input" />
+          </label>
+          <label className="tester-field">
+            <span className="tester-field-label">Target id</span>
+            <input value={targetId} onChange={(event) => setTargetId(event.target.value)} className="tester-input" />
+          </label>
+          <label className="tester-field">
+            <span className="tester-field-label">Data target</span>
+            <input value={compIdTarget} readOnly className="tester-input" />
+          </label>
+        </div>
 
-      <div className="event-focus-grid">
-        <div className="event-focus-empty" />
-        <button type="button" className="event-btn event-btn-icon" onClick={() => sendEvent('focus', { direction: 'fromUp' })}>
-          <span className="event-btn-icon-glyph"><DownIcon /></span>
-          <span>up</span>
-        </button>
-        <button
-          type="button"
-          className="event-btn event-btn-icon"
-          onClick={() => sendEvent('focus', { direction: 'fromAbove', mousePos: { xRatio: focusXPercent / 100 } })}
-        >
-          <span className="event-btn-icon-glyph"><DownIcon /></span>
-          <span>up(mouse)</span>
-        </button>
-        <div className="event-focus-empty" />
-
-        <button type="button" className="event-btn event-btn-icon" onClick={() => sendEvent('focus', { direction: 'fromLeft' })}>
-          <span className="event-btn-icon-glyph"><RightIcon /></span>
-          <span>left</span>
-        </button>
-        <div className="event-focus-empty" />
-        <div className="event-focus-empty" />
-        <button type="button" className="event-btn event-btn-icon" onClick={() => sendEvent('focus', { direction: 'fromRight' })}>
-          <span className="event-btn-icon-glyph"><LeftIcon /></span>
-          <span>right</span>
-        </button>
-
-        <div className="event-focus-empty" />
-        <button type="button" className="event-btn event-btn-icon" onClick={() => sendEvent('focus', { direction: 'fromDown' })}>
-          <span className="event-btn-icon-glyph"><UpIcon /></span>
-          <span>down</span>
-        </button>
-        <button
-          type="button"
-          className="event-btn event-btn-icon"
-          onClick={() => sendEvent('focus', { direction: 'fromBelow', mousePos: { xRatio: focusXPercent / 100 } })}
-        >
-          <span className="event-btn-icon-glyph"><UpIcon /></span>
-          <span>down(mouse)</span>
-        </button>
-        <div className="event-focus-empty" />
-      </div>
-
-      <div className="event-btn-group">
-        <button
-          type="button"
-          className="event-btn"
-          onClick={() => sendEvent('clickSingle', { mousePos: { xRatio: focusXPercent / 100 } })}
-        >
-          clickSingle
-        </button>
-        <button type="button" className="event-btn" onClick={() => sendEvent('unfocus', { direction: 'left' })}>
-          unfocus left
-        </button>
-        <button type="button" className="event-btn" onClick={() => sendEvent('unfocus', { direction: 'right' })}>
-          unfocus right
-        </button>
-        <button
-          type="button"
-          className="event-btn event-btn-sub"
-          onClick={async () => {
-            if (!onDataChange) {
-              pushLog('in-result', 'setTextData', { code: -1, message: 'No data-change handler.' });
-              return;
-            }
-            const result = await onDataChange({
-              compIdTarget,
-              dataPatch: {
-                text: `TextBasic text updated by EventTester.
-Line 2 keeps explicit break.
-Line 3 checks wrapping in narrow width.`,
-              },
-            });
-            pushLog('in-result', 'setTextData', result || { code: -1, message: 'No result' });
-          }}
-        >
-          Quick setTextData
-        </button>
-      </div>
-
-      <div className="event-log-title">Event Log</div>
-      <div className="event-log-list">
-        {logs.map((log) => (
-          <div className="event-log-item" key={log.id}>
-            [{log.time}] {log.direction} {log.eventType} {JSON.stringify(log.eventData)}
+        <div className="event-tester-controls">
+          <div className="tester-section">
+            <div className="tester-section-label">Focus in from an edge</div>
+            <div className="event-tester-pad">
+              <EventButton
+                className="is-above"
+                Icon={DownIcon}
+                label="Above"
+                eventText="focus · fromUp"
+                onClick={() => sendEvent('focus', { direction: 'fromUp' })}
+              />
+              <EventButton
+                className="is-left"
+                Icon={RightIcon}
+                label="Left"
+                eventText="focus · fromLeft"
+                onClick={() => sendEvent('focus', { direction: 'fromLeft' })}
+              />
+              <span className="event-tester-pad-center" aria-hidden="true" />
+              <EventButton
+                className="is-right"
+                Icon={LeftIcon}
+                label="Right"
+                eventText="focus · fromRight"
+                onClick={() => sendEvent('focus', { direction: 'fromRight' })}
+              />
+              <EventButton
+                className="is-below"
+                Icon={UpIcon}
+                label="Below"
+                eventText="focus · fromDown"
+                onClick={() => sendEvent('focus', { direction: 'fromDown' })}
+              />
+            </div>
           </div>
-        ))}
+
+          <div className="tester-section">
+            <div className="tester-section-label">At a point</div>
+            <label className="event-tester-range-row">
+              <span className="tester-field-label">Pointer x</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={focusXPercent}
+                onChange={(event) => setFocusXPercent(Number(event.target.value))}
+                className="tester-range"
+              />
+              <span className="event-tester-range-value">{focusXPercent}%</span>
+            </label>
+            <div className="tester-toolbar">
+              <EventButton
+                Icon={DownIcon}
+                label="Enter from above"
+                eventText="focus · fromAbove, at pointer x"
+                onClick={() => sendEvent('focus', { direction: 'fromAbove', mousePos: { xRatio } })}
+              />
+              <EventButton
+                Icon={UpIcon}
+                label="Enter from below"
+                eventText="focus · fromBelow, at pointer x"
+                onClick={() => sendEvent('focus', { direction: 'fromBelow', mousePos: { xRatio } })}
+              />
+              <EventButton
+                label="Click"
+                eventText="clickSingle, at pointer x"
+                onClick={() => sendEvent('clickSingle', { mousePos: { xRatio } })}
+              />
+            </div>
+          </div>
+
+          <div className="event-tester-column">
+            <div className="tester-section">
+              <div className="tester-section-label">Focus out</div>
+              <div className="tester-toolbar">
+                <EventButton
+                  Icon={LeftIcon}
+                  label="To the left"
+                  eventText="unfocus · left"
+                  onClick={() => sendEvent('unfocus', { direction: 'left' })}
+                />
+                <EventButton
+                  Icon={RightIcon}
+                  label="To the right"
+                  eventText="unfocus · right"
+                  onClick={() => sendEvent('unfocus', { direction: 'right' })}
+                />
+              </div>
+            </div>
+            <div className="tester-section">
+              <div className="tester-section-label">Data</div>
+              <div className="tester-toolbar">
+                <EventButton
+                  label="Set sample text"
+                  eventText="setTextData on the data target"
+                  onClick={setSampleText}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="tester-section">
+          <div className="event-tester-log-head">
+            <div className="tester-section-label">
+              Event log <span className="tester-count">{logs.length}</span>
+            </div>
+            <button
+              type="button"
+              className="tester-button"
+              data-quiet=""
+              disabled={logs.length === 0}
+              onClick={() => setLogs([])}
+            >
+              Clear
+            </button>
+          </div>
+          <div className="tester-log">
+            {logs.length === 0 ? (
+              <div className="tester-empty">What is sent to the document, and what it answers, is listed here.</div>
+            ) : logs.map((log) => {
+              const isResult = log.direction === 'in-result';
+              const isOk = isResult && Number(log.eventData?.code) === 0;
+              return (
+                <div className="tester-log-row" key={log.id}>
+                  <span className="tester-log-time">{log.time}</span>
+                  <span>
+                    <span className="tester-badge" data-tone={isResult ? (isOk ? 'ok' : 'error') : undefined}>
+                      {isResult ? 'answer' : 'sent'}
+                    </span>
+                  </span>
+                  <span className="tester-log-name">{log.eventType}</span>
+                  <span className="tester-log-data">{JSON.stringify(log.eventData)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 });
+
+// a button sending one event: an arrow saying from where, its words, and
+// the event it sends when hovered
+function EventButton({ Icon, label, eventText, onClick, className = '' }: {
+  Icon?: React.ComponentType<any>;
+  label: string;
+  eventText: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button type="button" className={`tester-button ${className}`.trim()} title={eventText} onClick={onClick}>
+      {Icon ? <span className="tester-button-icon"><Icon /></span> : null}
+      {label}
+    </button>
+  );
+}
 
 export default EventTester;

@@ -1,9 +1,9 @@
 // Main entry point for Yamd module
-export { default as YamdDoc } from '@/core/YamdDoc.jsx';
-export { default as YamdNode, getNodeClass } from '@/core/YamdNode.jsx';
-export { default as Children } from '@/core/Children.jsx';
-export { default as YamdImageList } from '@/components/NodeImageList.jsx';
-export { default as YamdVideoList } from '@/components/NodeVideoList.jsx';
+export { default as YamdDoc } from './core/YamdDoc.jsx';
+export { default as YamdNode, getNodeClass } from './core/YamdNode.jsx';
+export { default as Children } from './core/Children.jsx';
+export { default as YamdImageList } from './components/NodeImageList.jsx';
+export { default as YamdVideoList } from './components/NodeVideoList.jsx';
 
 // Export parsing utilities
 export {
@@ -16,7 +16,7 @@ export {
   processAllTextSegments,
   scanAssets,
   processYamd
-} from '@/parse/ParseYamd.js';
+} from './parse/ParseYamd.js';
 
 // Export render utilities
 export {
@@ -25,11 +25,11 @@ export {
   getChildDefaultDisplay,
   getAlignmentStrategy,
   createBulletEqualityFn
-} from '@/core/RenderUtils.ts';
+} from './core/RenderUtils.ts';
 
 export {
   AddListBulletBeforeNode,
-} from '@/core/AddBullet.jsx';
+} from './core/AddBullet.jsx';
 
 // export render settings
 export {
@@ -43,7 +43,7 @@ export {
   IMAGE_LIST_SETTINGS,
   VIDEO_LIST_SETTINGS,
   TIMELINE_BULLET_SETTINGS
-} from '@/config/RenderConfig.js';
+} from './config/RenderConfig.js';
 
 // export MathJax utilities
 export { loadMathJax } from './mathjax/MathJaxLoad.js';

@@ -1,0 +1,5 @@
+name: Yamd tests
+type: yamd.tester
+description: "the tests of the versions of Yamd: a portal per version
+  (CodeMirror, MobX, Jotai)"
+metadata: {}

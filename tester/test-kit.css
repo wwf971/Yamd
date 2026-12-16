@@ -1,0 +1,546 @@
+/* The classes a test draws its own UI with, whatever version it tests: a
+   panel with its head, buttons, fields, labels with their values, a log,
+   code, menus and dialogs. A test's stylesheet keeps only what is its own.
+   Colors and the face are the page's (main.css). One face throughout:
+   ids, times and values are words of the page, their digits aligned
+   (tabular-nums); only code and data shown as they are (YAML, JSON) use
+   the monospace face. */
+
+.tester-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------- .tester-panel ----------
+   a part of a test drawn apart: a head (title, a note, its actions at the
+   right), then its body */
+.tester-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--tester-border);
+  border-radius: 12px;
+  background: var(--tester-surface);
+  box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.03);
+}
+
+.tester-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 10px 6px 16px;
+  border-bottom: 1px solid var(--tester-border);
+  box-sizing: border-box;
+}
+
+.tester-panel-title {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tester-panel-note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tester-muted-fg);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tester-panel-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.tester-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+}
+
+/* a block of a panel: a small label over what it holds */
+.tester-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tester-section-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tester-muted-fg);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tester-section-label .tester-count {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* the document under test inside a panel: a sheet of paper */
+.tester-paper {
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--tester-border);
+  border-radius: 8px;
+  background: var(--tester-paper);
+}
+
+/* ---------- .tester-button ----------
+   a bordered button, 28px tall. data-primary: the main action (dark);
+   aria-pressed: the chosen one of a few; data-danger: removes something */
+.tester-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--tester-border-strong);
+  border-radius: 7px;
+  background: var(--tester-paper);
+  color: var(--tester-fg);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.tester-button:hover:not(:disabled),
+.tester-button:focus-visible:not(:disabled) {
+  background: var(--tester-card);
+  outline: none;
+}
+
+.tester-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tester-button[data-primary] {
+  border-color: var(--tester-primary);
+  background: var(--tester-primary);
+  color: var(--tester-primary-fg);
+}
+
+.tester-button[data-primary]:hover:not(:disabled) {
+  background: hsl(0, 0%, 20%);
+}
+
+.tester-button[aria-pressed='true'] {
+  border-color: var(--tester-fg);
+  background: var(--tester-accent);
+}
+
+.tester-button[data-danger] {
+  color: var(--tester-tone-error);
+}
+
+.tester-button[data-quiet] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--tester-muted-fg);
+}
+
+.tester-button[data-quiet]:hover:not(:disabled) {
+  background: var(--tester-accent-soft);
+  color: var(--tester-fg);
+}
+
+.tester-button-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}
+
+.tester-button-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+/* a row of buttons in one frame, divided by hairlines: a toolbar */
+.tester-button-group {
+  display: inline-flex;
+  align-items: stretch;
+  height: 30px;
+  border: 1px solid var(--tester-border-strong);
+  border-radius: 8px;
+  background: var(--tester-paper);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.tester-button-group > .tester-button {
+  height: auto;
+  min-width: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tester-button-group > .tester-button + .tester-button {
+  border-left: 1px solid var(--tester-border);
+}
+
+.tester-button-group > .tester-button[aria-pressed='true'] {
+  background: var(--tester-accent);
+}
+
+.tester-button-group > .tester-button:hover:not(:disabled) {
+  background: var(--tester-card);
+}
+
+.tester-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- fields ---------- */
+
+.tester-field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px 14px;
+}
+
+.tester-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tester-field-label {
+  color: var(--tester-muted-fg);
+  font-size: 12px;
+}
+
+.tester-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--tester-border-strong);
+  border-radius: 7px;
+  background: var(--tester-paper);
+  color: var(--tester-fg);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.tester-input:focus {
+  border-color: var(--tester-ring);
+  box-shadow: 0 0 0 3px hsla(0, 0%, 64%, 0.18);
+}
+
+.tester-input[readonly] {
+  background: transparent;
+  color: var(--tester-fg-soft);
+}
+
+.tester-range {
+  flex: 1 1 auto;
+  min-width: 80px;
+  margin: 0;
+  accent-color: var(--tester-primary);
+}
+
+/* ---------- labels with their values ----------
+   a label at the left of its row, its value at the right; the rows in as
+   many columns as fit, between two hairlines */
+.tester-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0 28px;
+  padding: 4px 0;
+  border-top: 1px solid var(--tester-border);
+  border-bottom: 1px solid var(--tester-border);
+}
+
+.tester-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 28px;
+  line-height: 28px;
+}
+
+.tester-fact-label {
+  flex: none;
+  color: var(--tester-muted-fg);
+  font-size: 12.5px;
+}
+
+.tester-fact-value {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- small texts and marks ---------- */
+
+.tester-note {
+  margin: 0;
+  color: var(--tester-muted-fg);
+  font-size: 12px;
+}
+
+.tester-note[data-error] {
+  color: var(--tester-tone-error);
+}
+
+.tester-count {
+  color: var(--tester-muted-fg);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* a word of state in a pill; data-tone: ok, busy, warn, error */
+.tester-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--tester-border-strong);
+  border-radius: 999px;
+  background: var(--tester-paper);
+  color: var(--tester-fg-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tester-badge[data-tone='ok'] {
+  border-color: color-mix(in srgb, var(--tester-tone-ok) 35%, transparent);
+  background: color-mix(in srgb, var(--tester-tone-ok) 8%, transparent);
+  color: var(--tester-tone-ok);
+}
+
+.tester-badge[data-tone='busy'] {
+  border-color: color-mix(in srgb, var(--tester-tone-busy) 35%, transparent);
+  background: color-mix(in srgb, var(--tester-tone-busy) 8%, transparent);
+  color: var(--tester-tone-busy);
+}
+
+.tester-badge[data-tone='warn'] {
+  border-color: color-mix(in srgb, var(--tester-tone-warn) 40%, transparent);
+  background: color-mix(in srgb, var(--tester-tone-warn) 9%, transparent);
+  color: var(--tester-tone-warn);
+}
+
+.tester-badge[data-tone='error'] {
+  border-color: color-mix(in srgb, var(--tester-tone-error) 35%, transparent);
+  background: color-mix(in srgb, var(--tester-tone-error) 7%, transparent);
+  color: var(--tester-tone-error);
+}
+
+/* ---------- code: data shown as it is ---------- */
+
+.tester-code {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--tester-border);
+  border-radius: 8px;
+  background: var(--tester-card);
+  color: var(--tester-fg-soft);
+  font-family: var(--tester-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* ---------- a log: lines with their times, newest first ---------- */
+
+.tester-log {
+  height: 196px;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  border: 1px solid var(--tester-border);
+  border-radius: 8px;
+  background: var(--tester-paper);
+}
+
+.tester-log-row {
+  display: grid;
+  grid-template-columns: 92px 64px minmax(90px, 140px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--tester-border);
+  font-size: 12.5px;
+}
+
+.tester-log-time {
+  color: var(--tester-muted-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.tester-log-name {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tester-log-data {
+  min-width: 0;
+  color: var(--tester-fg-soft);
+  font-family: var(--tester-font-mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.tester-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 60px;
+  padding: 0 16px;
+  color: var(--tester-muted-fg);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* ---------- menus and dialogs ---------- */
+
+.tester-popover-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.tester-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--tester-border-strong);
+  border-radius: 10px;
+  background: var(--tester-paper);
+  box-shadow: 0 8px 24px hsla(0, 0%, 0%, 0.1), 0 1px 3px hsla(0, 0%, 0%, 0.06);
+}
+
+.tester-menu-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tester-fg);
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+}
+
+.tester-menu-option:hover {
+  background: var(--tester-accent-soft);
+}
+
+.tester-menu-option[aria-checked='true'] {
+  font-weight: 500;
+}
+
+.tester-menu-option[aria-checked='true']::after {
+  content: '';
+  width: 8px;
+  height: 4px;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(-45deg);
+}
+
+/* a pressed area under a menu that closes it */
+.tester-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.tester-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: hsla(0, 0%, 0%, 0.2);
+}
+
+.tester-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--tester-border-strong);
+  border-radius: 12px;
+  background: var(--tester-paper);
+  box-shadow: 0 16px 48px hsla(0, 0%, 0%, 0.16);
+}
+
+.tester-dialog-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tester-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* the chevron after the words of a button opening a menu */
+.tester-chevron-down {
+  width: 5px;
+  height: 5px;
+  margin: 0 1px 3px 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.7;
+}

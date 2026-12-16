@@ -14,17 +14,6 @@ const DocViewer = observer(({ data = {} }: DocViewerProps) => {
   const { renderCompListByParentId } = useDocCompRenderContext();
   const compId = String(data.compId || '');
   const rootRef = React.useRef<HTMLDivElement | null>(null);
-  const [yamlRaw, setYamlRaw] = React.useState('');
-
-  const refreshYaml = React.useCallback(() => {
-    if (!contextDocStore) return;
-    const textYaml = contextDocStore.store.getDocYamlRaw(contextDocStore.docId);
-    setYamlRaw(textYaml);
-  }, [contextDocStore]);
-
-  React.useEffect(() => {
-    refreshYaml();
-  }, [refreshYaml]);
 
   React.useLayoutEffect(() => {
     if (!contextDocStore || !compId) return undefined;
@@ -56,13 +45,6 @@ const DocViewer = observer(({ data = {} }: DocViewerProps) => {
       data-mobx-comp-name="DocViewer"
       onMouseDown={handleMouseDown}
     >
-      <div className="doc-viewer-header">
-        <div className="doc-viewer-subtitle">1. Test doc YAML</div>
-        <button type="button" className="doc-viewer-refresh-btn" onClick={refreshYaml}>
-          Refresh
-        </button>
-      </div>
-      <pre className="doc-viewer-yaml-box">{yamlRaw}</pre>
       <div className="doc-viewer-children">
         {compId ? renderCompListByParentId(compId) : null}
       </div>

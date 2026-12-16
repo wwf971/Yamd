@@ -1,0 +1,240 @@
+/* What the tests of the CodeMirror version draw of their own: the bench
+   beside the kit of the tester (tester/test-kit.css), and the components
+   of the test documents. */
+
+.cmt-bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.cmt-bench[data-side='none'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cmt-paper {
+  min-height: 240px;
+  padding: 14px 18px 18px;
+  font-size: 14.5px;
+}
+
+.cmt-paper-source {
+  background: var(--tester-surface);
+}
+
+/* the source beside the document is code: shown as it is */
+.cmt-source .cm-scroller {
+  font-family: var(--tester-font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.cmt-inspect {
+  max-height: 640px;
+}
+
+.cmt-try {
+  margin: 0;
+  padding-left: 18px;
+  list-style: decimal;
+  color: var(--tester-fg-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ---------- the components of the test documents ---------- */
+
+.cmt-callout {
+  border: 1px solid hsl(212, 50%, 84%);
+  border-radius: 8px;
+  background: hsl(212, 60%, 97.5%);
+}
+
+.cmt-callout[data-type='warn'] { border-color: hsl(38, 70%, 78%); background: hsl(42, 90%, 96.5%); }
+.cmt-callout[data-type='done'] { border-color: hsl(146, 36%, 76%); background: hsl(146, 44%, 96.5%); }
+
+.cmt-callout-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 0;
+  font-size: 12.5px;
+}
+
+.cmt-callout-title {
+  font-weight: 600;
+}
+
+.cmt-callout-body {
+  padding: 2px 12px 8px;
+}
+
+.cmt-callout-review {
+  border-color: hsl(48, 80%, 70%);
+  background: hsl(52, 100%, 94%);
+}
+
+.cmt-callout-review .cmt-callout-head {
+  padding-bottom: 6px;
+}
+
+.cmt-note {
+  color: hsl(0, 0%, 46%);
+}
+
+.cmt-chip-group {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.cmt-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 11.5px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cmt-chip[aria-pressed='true'] {
+  border-color: hsl(0, 0%, 20%);
+}
+
+.cmt-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid hsl(0, 0%, 88%);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.cmt-counter-value {
+  min-width: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+.cmt-stock {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.cmt-stock th,
+.cmt-stock td {
+  padding: 4px 14px 4px 0;
+  border-bottom: 1px solid hsl(0, 0%, 90%);
+  text-align: left;
+}
+
+.cmt-stock th {
+  color: hsl(0, 0%, 46%);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.cmt-stock .cmt-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cmt-stock [data-tone='down'] { color: hsl(0, 66%, 45%); }
+.cmt-stock [data-tone='up'] { color: hsl(146, 50%, 30%); }
+
+.cmt-problem {
+  color: hsl(0, 66%, 45%);
+  font-size: 12.5px;
+}
+
+.cmt-tree {
+  padding: 6px 10px;
+  border: 1px solid hsl(0, 0%, 90%);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.cmt-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmt-tree-icon {
+  width: 10px;
+  height: 8px;
+  border-radius: 2px;
+  background: hsl(0, 0%, 78%);
+}
+
+.cmt-tree-icon[data-kind='dir'] {
+  background: hsl(40, 80%, 62%);
+}
+
+.cmt-tag,
+.cmt-badge,
+.cmt-mention {
+  padding: 0.08em 0.5em;
+  border-radius: 999px;
+  font-size: 0.86em;
+}
+
+.cmt-tag { background: hsl(212, 60%, 93%); color: hsl(212, 70%, 34%); }
+.cmt-badge { background: hsl(146, 44%, 90%); color: hsl(146, 50%, 26%); font-weight: 600; }
+.cmt-mention { background: hsl(280, 44%, 93%); color: hsl(280, 44%, 36%); }
+
+.cmt-kbd {
+  padding: 0.05em 0.42em;
+  border: 1px solid hsl(0, 0%, 80%);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: #fff;
+  font-size: 0.84em;
+}
+
+.cmt-embed {
+  border: 1px dashed hsl(0, 0%, 76%);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.cmt-embed-head {
+  padding: 4px 10px 0;
+  color: hsl(0, 0%, 46%);
+  font-size: 11.5px;
+}
+
+.cmt-embed .lv-root {
+  padding: 2px 10px 8px;
+}
+
+.cmt-embed .lv-nested .cm-content {
+  caret-color: currentColor;
+}
+
+/* the note of the test Modes, by mode */
+.cmt-note-dim,
+.cmt-note-source { color: hsl(0, 0%, 60%); }
+
+.cmt-note-slip {
+  padding: 0.1em 0.45em;
+  border-radius: 3px;
+  background: hsl(50, 100%, 78%);
+  box-shadow: 1px 1px 0 hsl(48, 60%, 58%);
+}
+
+.cmt-heading-plain {
+  color: hsl(212, 70%, 34%);
+}

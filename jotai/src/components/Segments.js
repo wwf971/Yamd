@@ -3,7 +3,7 @@
  * Extracted from Segments.jsx to keep component clean
  */
 
-import { getMoveUpTargetId, getMoveDownTargetId } from '@/core/EditUtils.js';
+import { getMoveUpTargetId, getMoveDownTargetId } from '../core/EditUtils.js';
 
 /**
  * Handle segment unfocus requests - pure function

@@ -1,0 +1,25 @@
+itemId: w7tm2y5tyys
+name: ""
+lang: yaml
+contentType: text/yaml
+fileExt: yaml
+owner:
+  ref: frontend:w7tm2y5qv0l
+  role: entry
+versionIdHead: w7tm2y5tbn6
+isDeleted: false
+isLocked: false
+timeCreated: 20261216_02354619+09
+versionList:
+  - versionId: w7tm2y5tbn6
+    versionIdPrevList: []
+    time: 20261216_02354619+09
+    note: the entry of the frontend object Yamd tests
+    size: 147
+    hash: 42a00d3db5655e5ebc95ed22a87823bfe8c960a8
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261216_02354619+09
+    versionId: w7tm2y5tbn6

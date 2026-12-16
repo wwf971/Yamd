@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
-import { getNodeClass } from '@/core/YamdNode.jsx';
-import { renderListBullet, useRenderUtilsContext } from '@/core/RenderUtils.ts';
+import { getNodeClass } from '../core/YamdNode.jsx';
+import { renderListBullet, useRenderUtilsContext } from '../core/RenderUtils.ts';
 
 /**
  * Top-right node renderer - positions title in top-right corner

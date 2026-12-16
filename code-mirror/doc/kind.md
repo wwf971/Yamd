@@ -1,0 +1,240 @@
+# Kinds: what is parsed as what, and how it is drawn
+
+Two things are configured apart, because they change for different reasons: **what the text means** (syntaxes) and **how a meaning looks** (kinds). A host that wants `[[wiki links]]` adds a syntax and a kind; one that wants headings to look different replaces a kind and touches no syntax.
+
+## A syntax
+
+A syntax is an extension of the Markdown parser (`@lezer/markdown`): it reads some text into **nodes** of the syntax tree. The parser is CodeMirror's own, so parsing is incremental: after a keystroke only what changed is parsed again.
+
+```js
+const mentionSyntax = syntaxDefine({
+  name: 'mention',
+  formatList: ['md', 'mdx'],        // absent: every format
+  extension: {                      // a MarkdownConfig of @lezer/markdown
+    defineNodes: [{ name: 'Mention' }],
+    parseInline: [{
+      name: 'Mention',
+      parse(cx, next, pos) {        // "@name" at pos? add a node, answer where it ends
+        if (next !== 64) return -1;
+        const match = /^@[A-Za-z][\w-]*/.exec(cx.slice(pos, cx.end));
+        return match ? cx.addElement(cx.elt('Mention', pos, pos + match[0].length)) : -1;
+      },
+    }],
+  },
+});
+```
+
+| syntax | reads | nodes |
+| --- | --- | --- |
+| `syntaxGfm` | tables, task lists (also a box with no text yet), `~~struck~~`, bare urls | `Table`, `Task`, `Strikethrough`, `URL` … |
+| `syntaxHighlight` | `==marked==` | `Highlight`, `HighlightMark` |
+| `syntaxUnderline` | `<u>underlined</u>` | `Underline`, `UnderlineMark` |
+| `syntaxMath` | `$a^2$`, `$$ … $$` on lines of its own | `InlineMath`, `BlockMath` |
+| `syntaxWikiLink` | `[[target\|alias]]` (not on by default) | `WikiLink`, `WikiLinkTarget`, `WikiLinkAlias` |
+| `syntaxMdxBuild()` | JSX, `{expressions}`, import / export, in `.mdx` only ([MDX](mdx.md)) | `JsxBlock`, `JsxOpenTag`, `MdxExpression` … |
+
+A syntax given again under a name replaces the earlier one. One whose block nodes hold other blocks (a JSX element holds paragraphs) names them in `compositeNodeList`, so the blocks inside are read too.
+
+## A kind
+
+A kind takes nodes of the tree and answers two questions about each.
+
+```js
+const kindMention = kindDefine({
+  name: 'mention',
+  layer: 'inline',                  // 'inline': in a line; 'block': whole lines
+  nodeList: ['Mention'],            // the nodes it is read from
+  read(node, context) {             // what this node is: data, or undefined (not one)
+    return { name: context.textGet(node.from + 1, node.to) };
+  },
+  draw(thing, context) {            // its parts, now
+    return [part.mark(thing.from, thing.to, { class: 'mention' })];
+  },
+});
+```
+
+Beside `read` and `draw` a kind may say:
+
+| option | what it says | its section |
+| --- | --- | --- |
+| `reveal`, `revealByMode` | when its source shows instead of its drawing (default `never`) | [When a thing shows its source](#when-a-thing-shows-its-source) |
+| `drawByMode` | another drawing in a document mode | [Drawing by mode](#drawing-by-mode) |
+| `frame(thing)` | what of its text is its frame, kept whole | [The frame of a thing](#the-frame-of-a-thing) |
+| `style: { label, mark, key, icon }` | it is a style of text: a button of the bar, a key | [Styles](style.md) |
+| `link(thing)` | it is a link: where its address is | [Styles](style.md#links) |
+
+- **`read`** turns a node into a **thing**: `{ kind, from, to, data, place }`. It may answer `undefined` (this node is not one of mine), and it may reach beyond its node by answering `from` / `to`: the marker comment of a component reads the block after it as its own, and that block is then not read again.
+- **Several kinds may name one node.** The kind defined last is asked first, and the first that answers data has the node. So a host's kind comes before a default one, and the kind of components comes before the plain kind of comments.
+- **A kind of the name of another replaces it.** `kindDefine({ name: 'heading', … })` in the host's list is the heading kind from then on.
+- **A kind that throws draws nothing** and is named once in the console; it never takes the editor with it.
+
+`context` is the same for `read` and `draw`: `{ state, doc, config, format, mode, modeDef, place, isRevealed, textGet(from, to), compGet(name) }`. `place` says how deep in lists and quotes a block stands (`{ liDepth, quoteDepth }`).
+
+## The parts of a drawing
+
+`draw` answers a list of parts. They are the whole vocabulary, so a drawing is data, and the text under it never changes because of it.
+
+| part | does |
+| --- | --- |
+| `part.mark(from, to, { class, attributes })` | a class on a range of text |
+| `part.hide(from, to)` | a range of text not shown |
+| `part.widget(from, to, widget)` | a widget in place of a range; `from === to` puts it at a position |
+| `part.line(from, to, { class, attributes })` | a class on every line the range touches |
+| `part.block(from, to, widget)` | a widget in place of whole lines |
+| `part.atom(from, to)` | a range the caret steps over as one, drawn as it is |
+| `part.blockInsert(pos, widget, { side })` | a widget between lines |
+
+A **widget** is a plain description too (`core/widget.js`): a `type` and a `key` (two widgets of the same type and key are one: nothing is drawn again), and either `domBuild(el, view)` for plain DOM or `Comp` + `props` for a React component. React widgets are drawn through **one React tree** for the editor and everything in it (portals into the elements CodeMirror places), so the components of a document share the contexts of the page; and a widget whose data changed keeps its element, so a component keeps its state while its source is typed.
+
+`draw` may also answer `{ partList, isChildSkipped, isSiblingSkipped }`: `isChildSkipped` says the nodes inside the thing are not read (it drew them itself, as one widget); `isSiblingSkipped: false` says the nodes it reached over are read after all (a component whose source is shown lets its children be drawn as the Markdown they are).
+
+**One text, one widget.** Of the parts that take text away, the outermost stay and what lies inside one of them is left out. A list item hides the indentation of its lines and a component in the item takes the same lines whole: the component stays. Kinds therefore need not know of each other.
+
+## When a thing shows its source
+
+**The marks of a thing are never shown because the caret comes.** Showing them would move the text: `**bold**` is four characters wider than **bold**, and the words after it would jump, or the line would break elsewhere. So the marks of bold text, of a link, of a heading, of a quote, the brackets of a task stay hidden whatever the caret does; their text is the thing's frame ([below](#the-frame-of-a-thing)), a style is given and taken away in the style bar ([Styles](style.md)), the address of a link is set there, the level of a heading too.
+
+`reveal` is the policy of a kind for what is left; the mode may overrule it.
+
+| `reveal` | the source shows | default kinds |
+| --- | --- | --- |
+| `never` | never (the default) | styles, links, headings, quotes, list markers, task boxes |
+| `caret` | while the selection touches the thing: the caret in it or at one of its ends | the fences of a code block the editor did not make whole (no line, or no closing fence) |
+| `line` | while the selection is on a line of the thing | a rule |
+| `source` | when the thing was **opened** | a table, a component, a formula, a picture: things drawn as one unit |
+
+- **Only while the editor has the focus.** A document nobody is typing in is drawn whole.
+- **A kind of a host may still reveal by the caret**, as long as what it shows takes the room of what it hides.
+
+## The caret among hidden text
+
+Hidden text takes no room, and neither does the bullet of an item, which stands in the margin: the caret at either end of such a range (a **seam**) stands at one place on the screen. A run of seams that touch is one place, and the caret is kept at one position of it (`core/caret.js`), as a part of a drawing says (`part.hide(from, to, { caret })`, `part.widget(…, { caret })`):
+
+| `caret` | the caret stands | for |
+| --- | --- | --- |
+| `before` (the default) | before the seam: what is typed is like the letter left of it | the marks of a style: typed at the end of bold text, bold; at its start, not |
+| `after` | after it, never before it | what leads a line: the indentation and the bullet of an item, the box of a task, the `#` of a heading, the `>` of a quote |
+
+- **Every press of Left or Right moves the caret on the screen**: one letter, over hidden marks in one step. Shift extends the selection the same way.
+- **A press, Up, Down, Home and End** put the caret at the kept position of the place they land on. So a click at the start of an item's text never puts the caret before its bullet, where typing would break the item.
+- **A selection holds what it shows**: its start is kept after the marks before it, its end before the marks after it. A word of bold text selected is the bold text, its marks outside.
+- **Typing leaves the caret where it typed.** After typing the closing `**` of bold text by hand, the caret is after them, and what is typed next is not bold.
+- **Backspace and Delete take the letter on the screen**, never a hidden mark on its own. A seam marked removable (`isRemovable`: the box of a task, the `#` of a heading) is taken away whole by Backspace right after it; after the bullet of an item, Backspace is the list's own command.
+
+## The frame of a thing
+
+What of a thing is hidden is its **frame**: the marks of a style, the brackets and the address of a link, the box of a task, the `#` of a heading, the fences of a code block ([the code block](../src/builtin/code/code.md#its-frame)). A kind says what it is (`frame(thing) -> { partList, contentFrom, contentTo, isEmptyKept, isLineLead }`), and the frame is kept whole (`core/frame.js`):
+
+- **Only the parts a change would alter are held back**: text put right against a part (between the end of a tag and the marks of bold text after it) alters nothing of it, and is typed.
+- **A change that would touch the frame is made without that part.** A selection from inside bold text to beyond it, deleted, keeps the closing marks: `**bo**` is left, never `**bo`.
+- **A change that takes the whole thing is free**, and so is a frame that leads a line (`isLineLead`: the `#` of a heading) for a change coming into the line from before it: two lines joined, the second takes the style of the first.
+- **A thing left empty goes with its frame**: deleting the last letter of bold text deletes its marks, and with them those of a style around it left empty in turn. A heading is kept (`isEmptyKept`): an empty heading line is still a heading, until Backspace.
+- **What the editor writes itself is not held back**: a style toggled, an address set, the text of the host, undo (`filter: false`).
+
+So a thing is added and taken away whole, as a component is ([A component is added and removed as a whole](mdx.md#a-component-is-added-and-removed-as-a-whole)), and only what it holds is typed.
+
+## The source of a unit
+
+A table, a component, a formula and a picture are each drawn as **one unit**, and their source looks nothing like them. So their source never shows because the selection passes over them: a selection dragged across a component leaves it drawn, and so do the arrow keys, which step over it as one thing. Its source is **opened** by an act on the unit itself (`core/source.js`):
+
+| unit | opened by |
+| --- | --- |
+| a component | its **Source** button, in the bar shown while the pointer is over it |
+| a table drawn by the kind `table` (a config without the table component) | a press on a cell: the caret goes into that cell. Where the table is a component it has no source to open: its cells and its grid are edited as a table ([the table](../src/builtin/table/table.md)) |
+| a formula, a picture | a press on it |
+
+The open source is closed when the caret leaves it, when the editor loses the focus, and by Escape; the unit is then drawn from what was typed. One source is open at a time, and an element stays open while the source of something among its children is.
+
+**Opening a source moves nothing** (the geometry lock), the first rule of the editor ([Nothing moves when an edit opens](README.md#nothing-moves-when-an-edit-opens)). The lines of the open source take exactly the room the drawn unit took, measured the moment it is opened; the source holds every line the unit drew (the blank line a table owns too). Once the lock stands, it checks that what follows stands where it stood, and says so in the console when it does not:
+
+<!--renderComp=DiagramText-->
+````text
+drawn                     its source, shorter           its source, taller
+┌───────────────┐         | a | b |                     <!--renderComp=FileTree-->
+│  a  │  b      │         | - | - |                     ```text
+├───────────────┤         | 1 | 2 |                     src/
+│  1  │  2      │                        ◄ the room       index.js
+└───────────────┘                          is kept      ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ◄ the room ends here
+the next line             the next line                 README.md     ◄ painted over
+                                                        ```             what follows
+                                                        the next line (under it)
+````
+
+- **Source that needs less room** leaves the room as it was: what follows stays where it is.
+- **Source that needs more room** goes on downward **over** what follows, on the ground of the page (`--lv-bg`), with a soft edge under its last line; it is covered again when the source is closed.
+- **What is typed may change the unit**, and the unit drawn again takes the room of its new content. That is the document changing, not the editing.
+
+The lock is a matter of the lines' own boxes (`liveLockPlugin`): a line beyond the room is given the height it takes in the flow (none) and moved to where it stands, so the editor still measures what is there. A press on such a line and the Up and Down keys among such lines are answered from where the lines are painted.
+
+## Editing beside a unit
+
+A unit stands on a row of its own, and the caret stands before it or after it, never in it. There it is drawn beside what the unit draws, as tall as it (a layer of the editor, `lv-unit-caret`); the browser's own caret, which has no place beside a block and would stand on the next line, is not shown. Typed text beside it would join its source and break it, so what is typed and deleted at its edges keeps it whole and keeps it what it is (`core/unit.js`):
+
+| where | what | does |
+| --- | --- | --- |
+| beside it (the rest of its row, the room of its place in a list, or the room the editor keeps at its sides, `--lv-side-room`, out in the margin of its host) | a press | on its right: the caret right after it; on its left: right before it |
+| right after it | text typed | a line of its own under it, at its indentation |
+| right before it | text typed | a line of its own above it |
+| right after it | Backspace | it goes, whole: its lines (after a list marker, itself) |
+| right before it | Backspace | right under a list: it goes into the item above it ([Lists](list.md#writing-inside-an-item)); else the caret goes to the end of what stands above it, the unit kept. After a list marker: the list's own Backspace, the marker goes |
+| at the start of the line under it | Backspace | an empty line goes; else the caret goes right after the unit |
+| the line breaks around it | a deletion | never deleted alone: no line joins a unit |
+| right after it | Enter | at the end of an item: the next item, under it ([Lists](list.md#writing-inside-an-item)); else a line of its own under it, at its indentation (a table: after a blank line; a code block: its own Enter, [the code block](../src/builtin/code/code.md#edited)) |
+| right before it | Enter | a line above it, the caret kept before it; beside a bullet, an empty item above it (numbered: it takes the number, the rest counted again); after text on its line, the text and the unit on lines of their own |
+
+**A unit drawn as lines.** A code block is drawn as the document's own lines, so its code is typed in place, and it is still edited as one ([the code block](../src/builtin/code/code.md#its-frame)): its kind says so with `part.unit(from, to)`, which draws nothing. `to` is the end of its closing fence, the place after it; its box is the ground of its lines.
+
+**A table owns the blank line under it.** Markdown reads a line right under a table as a row of it: a table ends at a blank line. The drawing of a table covers that blank line, drawn as nothing, and "right after the table" is the end of it. Text typed there stands right under the table on the page, and in the source after the blank line, never a row; a table with no blank line under it is given one when text is typed after it. Taken away, the table takes its blank line with it.
+
+## A line typed under a quote or an item
+
+Markdown reads a line of text right under the paragraph of a quote or of a list item as more of that paragraph (a *lazy* line), even with no `>` and at no indentation. On the page, the author typed on an empty line under the quote, at its left edge: the line jumping into the quote is not what was meant. So it stays apart (`core/lazy-line.js`):
+
+| typed | becomes |
+| --- | --- |
+| text on an empty line right under the paragraph of a quote or an item, where it is not theirs (no `>`; left of the item's text column) | the text after a blank line written before it: a paragraph of its own |
+| Enter on the last line of a quote that holds only its mark (`> `) | the quote ends: a blank line, then the caret on a line of its own (as Enter on an empty item at the top of a list) |
+
+What may start a block of its own is let be: a line starting with `>` (more of the quote), a list marker or a digit (the next item), `#`, a fence, `<`, `|`. An empty line inside an item (more of the item after it) is the item's, and is not touched.
+
+**The blank line that ends a quote or a list is no line on the page** (`kind-util.js`, `blankAfterPartGet`): it is needed in the text, so that what follows is not read as more of the quote or the list, but on the page what follows stands right under it, apart from it by its own look (the bar of the quote, the bullets of the list). It is hidden from the end of the block's last line over the blank line: the caret at the end of the block stays the block's, Delete there joins what follows to the block, the arrow keys step over it. It is shown where it says something: before another block of the same kind (two quotes, two lists stay two), after a block that ends with no text of its own (a code block, a table, a component: their own edges stay), and on the last line of the text, where the caret stands.
+
+## Drawing by mode
+
+The mode reaches a kind three ways, from the most common to the most special:
+
+1. **The mode's own rule.** A mode says `revealForce: 'never'` (nothing shows its source and nothing is opened: `view`) or `isDrawn: false` (no kind draws: `source`). Kinds do nothing for these.
+2. **`context.mode` in `draw`.** A comment is dimmed where the document is edited and not there where it is read (`context.modeDef.isReadOnly`).
+3. **`drawByMode: { review: fn }`** and `revealByMode`: another drawing, another policy, for one mode.
+
+```js
+const modeReview = modeDefine({ name: 'review', label: 'Review', isReadOnly: true, revealForce: 'never' });
+
+kindDefine({
+  name: 'note',
+  …
+  draw: (thing, context) => …,                      // edit, view
+  drawByMode: { review: (thing) => [ …a slip… ] },  // review
+});
+```
+
+A component gets the mode as `config.mode`, and may hand another component for a mode (`CompByMode`, [Components](mdx.md#components)). The test **Modes** of the test page shows all three.
+
+## How a document is drawn
+
+Two layers, by what a kind draws (`core/draw.js`):
+
+```text
+block layer    kinds of whole lines: a heading, a list item, a code block, a component.
+               read over the whole document, kept in the state of the editor.
+inline layer   kinds in a line: bold, a link, a formula.
+               read only where the document is on screen.
+```
+
+- **Why two.** CodeMirror takes decorations that change which lines exist (a widget in place of lines) only from its state, and such things are few: one pass over the blocks of a document is cheap. What stands in lines is many times more, so it is read only for the lines on screen, and a long document costs what its visible part costs.
+- **What draws again.** A change of the text, of the tree (the parser works on in the background on a long document), of the format, the mode or the config draws again. A move of the caret draws again **only when it changes which things show their source**: each layer keeps the things that can be revealed and compares. Each layer also keeps its seams, for the caret.
+- **Where a line stands is worked out of depth, not of indentation.** A kind tells a line (or a block widget) how deep in lists and quotes it is, and the stylesheet turns the depth into its left edge (`--lv-edge`). This is what lets anything be an element of a list ([Lists](list.md)).
+
+## The look
+
+Everything is drawn from a few CSS variables on `.lv-root` (`LiveEditor.css`): the colors, the face of code, the width of a level of a list (`--lv-li-step`, and for a number `--lv-li-digit`, `--lv-li-num-pad`: [Lists](list.md#how-an-item-is-drawn)). The text itself has the face and size of where the editor stands. A host restyles by setting the variables, or by classes of its own in its kinds.

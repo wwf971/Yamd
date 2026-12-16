@@ -1,0 +1,875 @@
+/* The look of a live editor. Everything is drawn from a few variables, so a
+   host restyles it by setting them on .lv-root (or above it).
+
+   Where a line stands is worked out of how deep it is, not of its
+   indentation in the text: a kind tells a line (or a block widget) its
+   place in lists and quotes (--lv-li-indent, --lv-quote-depth), and
+   --lv-edge is its left edge. */
+
+/* the steps of lists and quotes are lengths worked out where they are set
+   (.lv-root), so a line in a smaller face (code) steps as far as the text */
+@property --lv-li-step { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --lv-li-digit { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --lv-li-num-pad { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --lv-quote-step { syntax: '<length>'; inherits: true; initial-value: 0px; }
+/* the left edge of a line, a length too: what stands beside a code block
+   (core/unit.js) reads where its ground starts */
+@property --lv-edge { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
+.lv-root {
+  --lv-fg: hsl(0, 0%, 9%);
+  --lv-muted: hsl(0, 0%, 46%);
+  --lv-faint: hsl(0, 0%, 64%);
+  --lv-border: hsl(0, 0%, 88%);
+  --lv-accent: hsl(212, 70%, 42%);
+  --lv-code-bg: hsl(0, 0%, 95.5%);
+  --lv-mark-bg: hsl(50, 100%, 78%);
+  /* the ground of the page: what an open source is painted on where it
+     goes over what follows it */
+  --lv-bg: #fff;
+  --lv-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --lv-pad-base: 2px;
+  /* the room of an item of a bullet list (its bullet or its box stands in it);
+     an item of an ordered list takes the room of the longest number of its
+     list: its digits, then the dot and the gap */
+  --lv-li-step: 0.96em;
+  --lv-li-digit: 0.6em;
+  --lv-li-num-pad: 0.62em;
+  /* the bullet of an item, and the space between a bullet or a number and the text */
+  --lv-li-dot-size: 0.4em;
+  --lv-li-mark-gap: 0.32em;
+  --lv-quote-step: 1.1em;
+  --lv-code-pad: 12px;
+  /* the room the editor keeps at its sides, out in the margin of its host:
+     a press there beside a code block, a table, a component puts the caret
+     after it or before it (core/unit.js), and the caret is drawn there. the
+     lines start and end where the host's content does */
+  --lv-side-room: 14px;
+  margin-left: calc(-1 * var(--lv-side-room));
+  margin-right: calc(-1 * var(--lv-side-room));
+  position: relative;
+  /* an editor inside a block of another editor starts at its own left edge */
+  --lv-li-depth: 0;
+  --lv-li-indent: 0px;
+  --lv-quote-depth: 0;
+  min-width: 0;
+  color: var(--lv-fg);
+}
+
+.lv-root .cm-editor {
+  background: transparent;
+  color: inherit;
+}
+
+.lv-root .cm-editor.cm-focused {
+  outline: none;
+}
+
+.lv-root .cm-scroller {
+  font-family: inherit;
+  line-height: 1.7;
+  overflow: visible;
+}
+
+.lv-root .cm-content {
+  position: relative;
+  z-index: 0;
+  padding: 0 var(--lv-side-room);
+  caret-color: var(--lv-fg);
+}
+
+/* an editor inside a block of another editor keeps no room of its own */
+.lv-root .lv-root { --lv-side-room: 0px; }
+
+/* the caret at an edge of a unit (a table, a component on a row of its own):
+   drawn beside it, as tall as it (core/unit.js); the browser's caret, which
+   would stand on the next line, is not shown */
+.lv-root .cm-editor.lv-caret-at-unit .cm-content { caret-color: transparent; }
+.lv-root .lv-unit-caret-layer { pointer-events: none; }
+.lv-root .lv-unit-caret {
+  position: absolute;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--lv-fg);
+  animation: lv-unit-caret-blink 1.2s steps(1) infinite;
+}
+@keyframes lv-unit-caret-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.lv-root .cm-line {
+  --lv-edge: calc(var(--lv-pad-base) + var(--lv-li-indent, 0px) + var(--lv-quote-depth, 0) * var(--lv-quote-step));
+  padding: 0 var(--lv-pad-base) 0 var(--lv-edge);
+}
+
+/* a block widget stands at the edge of the place it is in */
+.lv-root .lv-block {
+  --lv-edge: calc(var(--lv-pad-base) + var(--lv-li-indent, 0px) + var(--lv-quote-depth, 0) * var(--lv-quote-step));
+  display: block;
+  margin-left: var(--lv-edge);
+  margin-right: var(--lv-pad-base);
+}
+
+/* … or, written after something on its first line, takes a row of that line */
+.lv-root .lv-block.lv-block-row {
+  display: inline-block;
+  width: 100%;
+  margin: 0;
+  vertical-align: top;
+}
+
+.lv-root .lv-hidden {
+  height: 0;
+  overflow: hidden;
+}
+
+/* ---------- an open source ----------
+   its lines keep the room the drawn thing took (core/source.js): a line
+   beyond that room takes none and is painted above what follows */
+
+.lv-root .cm-line.lv-lock-line {
+  position: relative;
+  z-index: 3;
+}
+
+/* the ground of a line of an open source: as tall as the line, whatever
+   room its box takes, so what it goes over does not show through */
+.lv-root .cm-line.lv-lock-line::after {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--lv-lock-height, 100%);
+  background: var(--lv-bg);
+  pointer-events: none;
+}
+
+.lv-root .cm-line.lv-lock-line.lv-lock-over::after {
+  box-shadow: 0 8px 10px -8px hsla(0, 0%, 0%, 0.22);
+}
+
+/* ---------- marks of the syntax, shown while a thing is edited ---------- */
+
+.lv-root .lv-syntax {
+  color: var(--lv-faint);
+}
+
+.lv-root .lv-comment,
+.lv-root .cm-line.lv-comment-line {
+  color: var(--lv-faint);
+}
+
+/* ---------- in a line ---------- */
+
+.lv-root .lv-em { font-style: italic; }
+.lv-root .lv-strong { font-weight: 650; }
+.lv-root .lv-underline { text-decoration: underline; text-underline-offset: 2px; }
+.lv-root .lv-strike { text-decoration: line-through; color: var(--lv-muted); }
+
+.lv-root .lv-highlight {
+  border-radius: 3px;
+  background: var(--lv-mark-bg);
+}
+
+.lv-root .lv-code-inline,
+.lv-root .lv-jsx-tag,
+.lv-root .lv-tag {
+  font-family: var(--lv-font-mono);
+  font-size: 0.88em;
+}
+
+.lv-root .lv-code-inline {
+  padding: 0.12em 0.32em;
+  border-radius: 4px;
+  background: var(--lv-code-bg);
+}
+
+.lv-root .lv-jsx-tag,
+.lv-root .lv-tag {
+  color: hsl(280, 38%, 42%);
+}
+
+/* the frame of a component's tag: there, and not typed */
+.lv-root .lv-jsx-fixed,
+.lv-root .lv-jsx-fixed span {
+  color: var(--lv-faint);
+  cursor: default;
+}
+
+.lv-root .lv-link {
+  color: var(--lv-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--lv-accent) 40%, transparent);
+  text-underline-offset: 2px;
+}
+
+.lv-root[data-mode='view'] .lv-link,
+.lv-root .lv-nested .lv-link {
+  cursor: pointer;
+}
+
+.lv-root .lv-image img {
+  max-width: 100%;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+.lv-root .lv-math-source {
+  font-family: var(--lv-font-mono);
+  font-size: 0.88em;
+}
+
+.lv-root .lv-math-block {
+  padding: 6px 0;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.lv-root .cm-line.lv-math-source-line {
+  font-family: var(--lv-font-mono);
+  font-size: 0.88em;
+  color: var(--lv-muted);
+}
+
+/* ---------- headings ---------- */
+
+.lv-root .cm-line.lv-heading { font-weight: 680; letter-spacing: -0.01em; }
+.lv-root .cm-line.lv-h1 { padding-top: 0.5em; padding-bottom: 0.15em; font-size: 1.85em; line-height: 1.25; }
+.lv-root .cm-line.lv-h2 { padding-top: 0.55em; padding-bottom: 0.1em; font-size: 1.45em; line-height: 1.3; }
+.lv-root .cm-line.lv-h3 { padding-top: 0.5em; font-size: 1.2em; line-height: 1.4; }
+.lv-root .cm-line.lv-h4 { padding-top: 0.4em; font-size: 1.05em; }
+.lv-root .cm-line.lv-h5,
+.lv-root .cm-line.lv-h6 { padding-top: 0.3em; font-size: 0.95em; color: var(--lv-muted); }
+
+/* ---------- lists ---------- */
+
+/* the marker of an item stands in the space its line leaves at the left */
+.lv-root .lv-li-mark {
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--lv-li-own, var(--lv-li-step));
+  margin-left: calc(-1 * var(--lv-li-own, var(--lv-li-step)));
+  padding-right: var(--lv-li-mark-gap);
+  color: var(--lv-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* a dot drawn, not a character: its size is the same in every face */
+.lv-root .lv-li-mark.is-dot::before {
+  content: '';
+  display: inline-block;
+  width: var(--lv-li-dot-size);
+  height: var(--lv-li-dot-size);
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+
+.lv-root .lv-task-box {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1.02em;
+  height: 1.02em;
+  margin-right: calc(var(--lv-li-mark-gap) + 0.08em);
+  border: 1.5px solid var(--lv-faint);
+  border-radius: 4px;
+  vertical-align: -0.16em;
+  cursor: pointer;
+}
+
+.lv-root .lv-task-box.is-done {
+  border-color: var(--lv-accent);
+  background: var(--lv-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
+
+/* ---------- quotes ---------- */
+
+.lv-root .cm-line.lv-quote-line {
+  color: var(--lv-muted);
+  background: linear-gradient(to right,
+    transparent calc(var(--lv-edge) - var(--lv-quote-step)),
+    var(--lv-border) calc(var(--lv-edge) - var(--lv-quote-step)),
+    var(--lv-border) calc(var(--lv-edge) - var(--lv-quote-step) + 3px),
+    transparent calc(var(--lv-edge) - var(--lv-quote-step) + 3px));
+}
+
+/* ---------- a rule ---------- */
+
+.lv-root .cm-line.lv-rule {
+  background: linear-gradient(var(--lv-border), var(--lv-border)) no-repeat var(--lv-edge) center / calc(100% - var(--lv-edge) - var(--lv-pad-base)) 1px;
+}
+
+/* ---------- code ---------- */
+
+.lv-root .cm-line.lv-code-line,
+.lv-root .cm-line.lv-html-line,
+.lv-root .cm-line.lv-esm-line,
+.lv-root .cm-line.lv-table-source {
+  font-family: var(--lv-font-mono);
+  font-size: 0.86em;
+  line-height: 1.6;
+}
+
+.lv-root .cm-line.lv-html-line,
+.lv-root .cm-line.lv-esm-line {
+  color: var(--lv-muted);
+}
+
+/* the ground of a code line starts at the edge of its place, so a block of
+   a list item is a block under the text of the item */
+.lv-root .cm-line.lv-code-line {
+  position: relative;
+  padding-left: calc(var(--lv-edge) + var(--lv-code-pad));
+  padding-right: var(--lv-code-pad);
+}
+
+.lv-root .cm-line.lv-code-line::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: var(--lv-pad-base);
+  bottom: 0;
+  left: var(--lv-edge);
+  background: var(--lv-code-bg);
+}
+
+/* the fences of a block are never lines of it: its first and last lines of
+   code give the card its room */
+.lv-root .cm-line.lv-code-first { padding-top: 0.6em; }
+/* its first line wraps before the label: no code under the label */
+.lv-root .cm-line.lv-code-line.lv-code-first { padding-right: calc(var(--lv-code-pad) + 5.5em); }
+.lv-root .cm-line.lv-code-last { padding-bottom: 0.6em; }
+.lv-root .cm-line.lv-code-first::before { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+.lv-root .cm-line.lv-code-last::before { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+
+.lv-root .cm-line.lv-code-line .lv-li-mark {
+  margin-left: calc(-1 * var(--lv-li-own, var(--lv-li-step)) - var(--lv-code-pad));
+  margin-right: var(--lv-code-pad);
+  font-family: inherit;
+}
+
+.lv-root .lv-code-lang {
+  float: right;
+  color: var(--lv-faint);
+  font-size: 0.92em;
+  user-select: none;
+}
+
+/* the label of a code block (builtin/code/CodeLabel.js): at the top right of
+   its card, over the code, taking no room */
+.lv-root .lv-code-label-holder {
+  position: absolute;
+  z-index: 4;
+  top: 0.3em;
+  right: calc(var(--lv-pad-base) + 6px);
+  font-family: var(--tester-font, inherit);
+  line-height: 1;
+}
+
+.lv-root .lv-code-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 11.5px;
+  user-select: none;
+}
+
+.lv-root .lv-code-label-name {
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--lv-faint);
+  cursor: pointer;
+}
+
+.lv-root .lv-code-label-name.is-none {
+  font-style: italic;
+}
+
+.lv-root .lv-code-label-name:hover,
+.lv-root .lv-code-label.is-editing .lv-code-label-name {
+  background: hsl(0, 0%, 90%);
+  color: var(--lv-fg);
+}
+
+.lv-root .lv-code-label.is-read-only .lv-code-label-name {
+  cursor: default;
+}
+
+.lv-root .lv-code-label.is-read-only .lv-code-label-name:hover {
+  background: transparent;
+  color: var(--lv-faint);
+}
+
+.lv-root .lv-code-label-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: hsl(0, 60%, 45%);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.lv-root .lv-code-label:hover .lv-code-label-remove {
+  opacity: 1;
+}
+
+.lv-root .lv-code-label-remove:hover {
+  background: hsl(0, 70%, 94%);
+}
+
+.lv-root .lv-code-label-remove svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+/* the field of the language: below the label, over the code */
+.lv-root .lv-code-label-field {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px hsla(0, 0%, 0%, 0.1);
+}
+
+.lv-root .lv-code-label-field input {
+  width: 150px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid hsl(0, 0%, 88%);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--lv-fg);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.lv-root .lv-code-label-field input:focus {
+  border-color: hsl(212, 60%, 62%);
+}
+
+.lv-root .lv-code-label-hint {
+  color: var(--lv-faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.lv-root .tok-keyword { color: hsl(286, 44%, 40%); }
+.lv-root .tok-string, .lv-root .tok-string2 { color: hsl(140, 42%, 30%); }
+.lv-root .tok-number, .lv-root .tok-bool, .lv-root .tok-atom { color: hsl(24, 78%, 38%); }
+.lv-root .tok-comment { color: var(--lv-faint); font-style: italic; }
+.lv-root .tok-propertyName, .lv-root .tok-typeName, .lv-root .tok-className { color: hsl(205, 62%, 36%); }
+.lv-root .tok-variableName.tok-definition, .lv-root .tok-function { color: hsl(222, 58%, 42%); }
+.lv-root .tok-meta, .lv-root .tok-punctuation { color: var(--lv-muted); }
+
+/* ---------- tables ---------- */
+
+.lv-root .lv-table {
+  padding: 4px 0;
+  overflow-x: auto;
+}
+
+.lv-root .lv-table table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.lv-root .lv-table th,
+.lv-root .lv-table td {
+  padding: 5px 12px;
+  border: 1px solid var(--lv-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.lv-root .lv-table th {
+  background: var(--lv-code-bg);
+  font-weight: 600;
+}
+
+/* ---------- components ---------- */
+
+.lv-root .lv-comp {
+  position: relative;
+}
+
+.lv-root .lv-comp.lv-block {
+  padding: 3px 0;
+}
+
+.lv-root .lv-comp-inline {
+  display: inline-block;
+  vertical-align: baseline;
+}
+
+.lv-root .lv-comp-failed {
+  color: hsl(0, 70%, 45%);
+  font-size: 0.9em;
+}
+
+/* the ways to the source of a component, while the pointer is over it */
+.lv-root .lv-comp-bar {
+  position: absolute;
+  z-index: 5;
+  top: -4px;
+  right: 0;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 3px 0 8px;
+  border: 1px solid var(--lv-border);
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 2px 8px hsla(0, 0%, 0%, 0.08);
+  color: var(--lv-muted);
+  font-size: 11.5px;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.lv-root .lv-comp-bar.is-inline {
+  top: auto;
+  right: auto;
+  bottom: 100%;
+  left: 0;
+}
+
+.lv-root .lv-comp:hover > .lv-comp-bar,
+.lv-root .lv-comp-bar.is-editing {
+  display: inline-flex;
+}
+
+/* while an edit of the component is open: above it, from its left, so that
+   it covers none of what is edited; rows of its own when its tools need them */
+.lv-root .lv-comp-bar.is-editing {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 2px);
+  left: 0;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+
+/* the edit modes of a component: one switch of states, the one it is in marked */
+.lv-root .lv-comp-bar-seg {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 2px;
+  padding: 1px;
+  border-radius: 6px;
+  background: var(--lv-code-bg);
+}
+
+.lv-root .lv-comp-bar-seg-item {
+  padding: 2px 7px;
+  border-radius: 5px;
+  color: var(--lv-muted);
+  cursor: pointer;
+}
+
+.lv-root .lv-comp-bar-seg-item:hover {
+  color: var(--lv-fg);
+}
+
+.lv-root .lv-comp-bar-seg-item.is-selected {
+  background: #fff;
+  box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.12);
+  color: var(--lv-fg);
+  cursor: default;
+}
+
+/* what a component puts in its bar stands among the bar's own items, and
+   wraps with them */
+.lv-root .lv-comp-bar-slot {
+  display: contents;
+}
+
+.lv-root .lv-comp-bar-button.is-disabled,
+.lv-root .lv-comp-bar-seg-item.is-disabled {
+  color: var(--lv-faint);
+  cursor: default;
+}
+
+.lv-root .lv-comp-bar-button.is-disabled:hover {
+  background: none;
+}
+
+.lv-root .lv-comp-bar-label {
+  margin-right: 4px;
+  font-weight: 500;
+}
+
+.lv-root .lv-comp-bar-button {
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--lv-fg);
+  cursor: pointer;
+}
+
+.lv-root .lv-comp-bar-button:hover {
+  background: var(--lv-code-bg);
+}
+
+.lv-root .lv-comp-bar-button.is-danger {
+  color: hsl(0, 66%, 45%);
+}
+
+/* a document drawn inside a component: no ground or frame of its own */
+.lv-root .lv-nested .cm-content {
+  caret-color: transparent;
+}
+
+/* ---------- the slash menu (drawn in the body, outside the editor) ---------- */
+
+/* ---------- the field below a thing (comp/SourceField.jsx; drawn in the body) ---------- */
+
+.lv-source-field {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px hsla(0, 0%, 0%, 0.1), 0 1px 3px hsla(0, 0%, 0%, 0.06);
+  color: hsl(0, 0%, 9%);
+  font-size: 13px;
+}
+
+.lv-source-field-label {
+  flex: none;
+  color: hsl(0, 0%, 46%);
+  font-size: 11.5px;
+}
+
+.lv-source-field-input {
+  flex: 1 1 auto;
+  min-width: 160px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid hsl(0, 0%, 88%);
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.lv-source-field-input:focus {
+  border-color: hsl(212, 60%, 62%);
+}
+
+.lv-source-field-hint {
+  flex: none;
+  color: hsl(0, 0%, 64%);
+  font-size: 11px;
+}
+
+.lv-slash {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-height: 252px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px hsla(0, 0%, 0%, 0.1), 0 1px 3px hsla(0, 0%, 0%, 0.06);
+  color: hsl(0, 0%, 9%);
+  font-size: 13px;
+  line-height: 1.3;
+  overflow: hidden;
+}
+
+.lv-slash-head,
+.lv-slash-foot {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  color: hsl(0, 0%, 46%);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.lv-slash-head { border-bottom: 1px solid hsl(0, 0%, 92%); }
+.lv-slash-foot { border-top: 1px solid hsl(0, 0%, 92%); }
+.lv-slash-head-name { color: hsl(0, 0%, 9%); font-weight: 600; }
+
+.lv-slash-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lv-slash-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lv-slash-item[data-active],
+.lv-slash-item:hover {
+  background: hsl(0, 0%, 94.5%);
+}
+
+.lv-slash-item-name { flex: none; color: hsl(212, 70%, 42%); }
+.lv-slash-item-label { flex: none; font-weight: 500; }
+
+.lv-slash-item-detail {
+  min-width: 0;
+  overflow: hidden;
+  color: hsl(0, 0%, 46%);
+  text-overflow: ellipsis;
+}
+
+.lv-slash-empty {
+  padding: 8px;
+  color: hsl(0, 0%, 46%);
+}
+
+/* ---------- the style bar ----------
+   floating above the text the caret is in (below it when there is no room
+   above), placed against .lv-root so it goes along when the page scrolls */
+
+.lv-root .lv-bar {
+  position: absolute;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 3px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 18px hsla(0, 0%, 0%, 0.1), 0 1px 3px hsla(0, 0%, 0%, 0.06);
+  color: var(--lv-fg);
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateY(-100%);
+  user-select: none;
+}
+
+.lv-root .lv-bar.is-below {
+  transform: none;
+}
+
+.lv-root .lv-bar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.lv-root .lv-bar-group + .lv-bar-group {
+  padding-left: 4px;
+  border-left: 1px solid hsl(0, 0%, 90%);
+}
+
+.lv-root .lv-bar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 5px;
+  box-sizing: border-box;
+  color: var(--lv-muted);
+  cursor: pointer;
+}
+
+.lv-root .lv-bar-button:hover {
+  background: hsl(0, 0%, 95%);
+  color: var(--lv-fg);
+}
+
+.lv-root .lv-bar-button[aria-pressed='true'] {
+  background: hsl(212, 70%, 93%);
+  color: hsl(212, 70%, 34%);
+}
+
+.lv-root .lv-bar-button[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lv-root .lv-bar-button-text {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-root .lv-bar-icon {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+.lv-root .lv-bar-link {
+  gap: 2px;
+}
+
+.lv-root .lv-bar-link-icon {
+  display: inline-flex;
+  padding: 0 2px 0 4px;
+  color: var(--lv-faint);
+}
+
+.lv-root .lv-bar-field {
+  width: 220px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid hsl(0, 0%, 88%);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--lv-fg);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.lv-root .lv-bar-field:focus {
+  border-color: hsl(212, 60%, 62%);
+}

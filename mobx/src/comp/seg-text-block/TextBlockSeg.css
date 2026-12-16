@@ -44,7 +44,7 @@
   background: #f2f2f2;
   color: #1f2937;
   font-size: 13px;
-  font-family: sans-serif;
+  font-family: inherit;
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

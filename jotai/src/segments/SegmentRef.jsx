@@ -1,6 +1,6 @@
 import React, { useRef, useState, useEffect, useLayoutEffect, useCallback } from 'react';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { docsState } from '@/core/DocStore.js';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { docsState } from '../core/DocStore.js';
 import './SegmentRef.css';
 
 /**

@@ -1,0 +1,87 @@
+/* The table component (TableComp.jsx). Its table is drawn by the editor's
+   own table style (.lv-table, LiveEditor.css); an edit mode adds marks that
+   take no room: an outline, a tint, a field floating over a cell. */
+
+/* as wide as its table (a press beside it puts the caret after it), and no
+   wider than its place: a wide table scrolls */
+.lv-root .lv-table-comp {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.lv-root .lv-table-comp td,
+.lv-root .lv-table-comp th {
+  cursor: text;
+}
+
+.lv-root .lv-table-comp.is-grid td,
+.lv-root .lv-table-comp.is-grid th {
+  cursor: pointer;
+}
+
+/* grid: the row and the column of the chosen cell tinted, the cell outlined */
+.lv-root .lv-table-comp .is-line {
+  background: hsla(212, 70%, 42%, 0.05);
+}
+
+.lv-root .lv-table-comp .is-chosen {
+  background: hsla(212, 70%, 42%, 0.1);
+  box-shadow: inset 0 0 0 2px var(--lv-accent);
+}
+
+/* cells: the cell under the field */
+.lv-root .lv-table-comp .is-field {
+  box-shadow: inset 0 0 0 2px var(--lv-accent);
+}
+
+/* the field over a cell: as large as the cell, in its face (drawn in the
+   body), holding an editor of one line */
+.lv-table-field {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  /* as wide as what is typed: its line never breaks for want of room */
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px hsl(212, 70%, 42%);
+  color: hsl(0, 0%, 9%);
+}
+
+/* the Markdown of a cell, drawn (a document in the cell) or edited (in the
+   field): its text where the text of the cell stands, no edge of its own */
+.lv-root.lv-cell,
+.lv-root.lv-cell-editor {
+  --lv-side-room: 0px;
+  --lv-pad-base: 0px;
+  margin: 0;
+}
+
+.lv-root.lv-cell .cm-line,
+.lv-root.lv-cell-editor .cm-line {
+  padding: 0;
+}
+
+.lv-root.lv-cell .cm-content {
+  cursor: inherit;
+}
+
+/* the tools of the grid mode, in the bar of the table */
+.lv-root .lv-table-tools {
+  display: contents;
+}
+
+.lv-root .lv-table-tools-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin: 0 2px;
+  padding-left: 6px;
+  border-left: 1px solid var(--lv-border);
+}
+
+.lv-root .lv-table-tools-name {
+  margin-right: 2px;
+  color: var(--lv-muted);
+}

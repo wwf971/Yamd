@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useLayoutEffect, forwardRef, useImperativeHandle } from 'react';
-import { createBulletEqualityFn, useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { docsBulletState, nodeBulletState } from '@/core/DocStore.js';
+import { createBulletEqualityFn, useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { docsBulletState, nodeBulletState } from '../core/DocStore.js';
 
 /**
  * Anonymous node renderer - skips title completely and renders only children (for nodes with empty textRaw)

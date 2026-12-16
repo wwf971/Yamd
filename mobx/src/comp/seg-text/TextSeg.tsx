@@ -389,7 +389,7 @@ const TextSeg = observer(React.forwardRef<any, TextSegProps>(({ data = {}, confi
       rootEl.style.removeProperty('--mobx-caret-height');
       return;
     }
-    const posCaret = calcCaretOverlayPos(rootEl, offsetLogicalCaret);
+    const posCaret = calcCaretOverlayPos(rootEl, offsetLogicalCaret, !isComposingRef.current);
     rootEl.style.setProperty('--mobx-caret-left', `${posCaret.left}px`);
     rootEl.style.setProperty('--mobx-caret-top', `${posCaret.top}px`);
     rootEl.style.setProperty('--mobx-caret-height', `${posCaret.height}px`);

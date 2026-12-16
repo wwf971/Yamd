@@ -1,7 +1,7 @@
 import React from 'react';
 import NodeImage from './NodeImage.jsx';
-import { getAlignmentStrategy, useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { IMAGE_LIST_SETTINGS } from '@/config/RenderConfig.js';
+import { getAlignmentStrategy, useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { IMAGE_LIST_SETTINGS } from '../config/RenderConfig.js';
 
 /**
  * Component for rendering a list of images in a single row

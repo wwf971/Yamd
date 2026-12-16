@@ -1,0 +1,18 @@
+# The side panel of the documents of Yamd: the README, then the documents of each version.
+sidePanelById:
+  main:
+    tree:
+      - doc: ~yamd/README.md
+        text: Yamd
+      - separator: CodeMirror version
+      - sourceFolder: ~yamd/code-mirror/doc
+      - id: code-mirror-builtin
+        text: Built-in
+        sourceFolder: ~yamd/code-mirror/src/builtin
+      - separator: MobX version
+      - sourceFolder: ~yamd/mobx/doc
+      - id: mobx-comp-doc
+        text: Beside the code
+        sourceFolder: ~yamd/mobx/src
+      - separator: Jotai version
+      - sourceFolder: ~yamd/jotai/doc

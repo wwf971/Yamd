@@ -1,9 +1,9 @@
 import React from 'react';
-import YamdTimeline from '@/components/NodeTimeline.jsx';
-import { LIST_SETTINGS } from '@/config/RenderConfig.js';
-import YamdNode from '@/core/YamdNode.jsx';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { getClosestSegmentForClick } from '@/components/TextUtils.js';
+import YamdTimeline from '../components/NodeTimeline.jsx';
+import { LIST_SETTINGS } from '../config/RenderConfig.js';
+import YamdNode from './YamdNode.jsx';
+import { useRenderUtilsContext } from './RenderUtils.ts';
+import { getClosestSegmentForClick } from '../components/TextUtils.js';
 
 /**
  * Component for rendering children nodes based on childDisplay style from parentInfo

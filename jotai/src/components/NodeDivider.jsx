@@ -1,8 +1,8 @@
 import React, { useRef, useEffect, useLayoutEffect, forwardRef, useImperativeHandle } from 'react';
-import { getNodeClass } from '@/core/YamdNode.jsx';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { createBulletEqualityFn } from '@/core/RenderUtils.ts';
-import { docsBulletState, nodeBulletState } from '@/core/DocStore.js';
+import { getNodeClass } from '../core/YamdNode.jsx';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { createBulletEqualityFn } from '../core/RenderUtils.ts';
+import { docsBulletState, nodeBulletState } from '../core/DocStore.js';
 
 /**
  * Divider node renderer - displays title as a divider line with text

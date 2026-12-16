@@ -1,15 +1,15 @@
 import React, { createContext, useContext } from 'react';
 import { useAtomValue } from 'jotai';
 import { produce as immer } from 'immer';
-import { docsData, docsState, nodeBulletState } from '@/core/DocStore.js';
-import { indentNode as indentNodeUtil, outdentNode as outdentNodeUtil, isCrossSelection, multiNodeIndent, multiNodeOutdent } from '@/core/EditUtils.js';
-import { getCursorPos } from '@/components/TextUtils.js';
+import { docsData, docsState, nodeBulletState } from './DocStore.js';
+import { indentNode as indentNodeUtil, outdentNode as outdentNodeUtil, isCrossSelection, multiNodeIndent, multiNodeOutdent } from './EditUtils.js';
+import { getCursorPos } from '../components/TextUtils.js';
 
 /**
  * Centralized bullet dimensions configuration
  * These values are used directly in inline styles for guaranteed consistency
  */
-import { BULLET_DIMENSIONS, LIST_SETTINGS, TIMELINE_BULLET_SETTINGS } from '@/config/RenderConfig.js';
+import { BULLET_DIMENSIONS, LIST_SETTINGS, TIMELINE_BULLET_SETTINGS } from '../config/RenderConfig.js';
 
 const _captureSegmentSelection = (docId: string, nodeId: string) => {
   let cursorPos: number | undefined = undefined;
@@ -247,7 +247,7 @@ export { BULLET_DIMENSIONS, LIST_SETTINGS };
 export {
   AddListBulletBeforeNode,
   renderListBullet,
-} from '@/core/AddBullet.jsx';
+} from './AddBullet.jsx';
 
 /**
  * Get children display mode for a node

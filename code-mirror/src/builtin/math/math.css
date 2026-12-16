@@ -1,0 +1,34 @@
+/* A formula of the math components (MathFormula.jsx). */
+
+.lv-root .lv-math-formula {
+  display: inline-block;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.lv-root[data-mode='view'] .lv-math-formula {
+  cursor: default;
+}
+
+.lv-root .lv-math-formula.is-block {
+  display: block;
+  padding: 6px 0;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.lv-root .lv-math-formula.is-block .katex-display {
+  margin: 0;
+}
+
+/* a formula with no LaTeX yet, while its field is open */
+.lv-root .lv-math-formula-placeholder {
+  padding: 0 0.3em;
+  color: var(--lv-faint);
+  font-style: italic;
+}
+
+/* the formula being edited: a hairline, nothing that moves */
+.lv-root .lv-comp.is-editing .lv-math-formula {
+  box-shadow: 0 0 0 1px hsla(212, 70%, 42%, 0.32);
+}

@@ -1,15 +1,15 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect, useLayoutEffect } from 'react';
 import { useAtom } from 'jotai';
-import YamdNode from '@/core/YamdNode.jsx';
-import Children from '@/core/Children.jsx';
-import YamdRefHandler from '@/components/NodeRefHandler.jsx';
-import YamdBibsList from '@/components/NodeBibsList.jsx';
-import NodeWrapper from '@/custom/NodeWrapper.jsx';
-import { handleRefClick, handleBibClick, handleBackToSource } from '@/core/YamdDoc.js';
-import { useDocStore, generateDocId, docsData, docsState, nodeBulletState } from '@/core/DocStore.js';
+import YamdNode from './YamdNode.jsx';
+import Children from './Children.jsx';
+import YamdRefHandler from '../components/NodeRefHandler.jsx';
+import YamdBibsList from '../components/NodeBibsList.jsx';
+import NodeWrapper from '../custom/NodeWrapper.jsx';
+import { handleRefClick, handleBibClick, handleBackToSource } from './YamdDoc.js';
+import { useDocStore, generateDocId, docsData, docsState, nodeBulletState } from './DocStore.js';
 // Import RenderUtils context for direct usage
-import { RenderUtilsContext, createRenderUtilsContextValue } from '@/core/RenderUtils.ts';
-import { findSegFromSelection, getFirstSegInTree, getLastSegInTree, findSegIdFromNode } from '@/components/TextUtils.js';
+import { RenderUtilsContext, createRenderUtilsContextValue } from './RenderUtils.ts';
+import { findSegFromSelection, getFirstSegInTree, getLastSegInTree, findSegIdFromNode } from '../components/TextUtils.js';
 
 
 /**

@@ -1,0 +1,30 @@
+import { Callout } from './callout'
+
+# Components in an MDX document
+
+<Callout type="info" title="An element with children">
+What stands between the tags is **Markdown**, drawn the way the document draws it:
+
+- a list
+- with `code`
+</Callout>
+
+A component with props alone: press its buttons, and watch its source at the right.
+
+<Counter count={3} />
+
+In a line: press <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd>, or read the <Badge text="new" /> part.
+
+{/* an MDX comment: dimmed here, not there in the mode View */}
+
+<Callout type="warn">A short one, on one line.</Callout>
+
+<Unknown thing="a tag that names no component stays source" />
+
+The marker form works here too:
+
+<!--renderComp=StockTable-->
+```yaml
+- { name: Apple, price: 182.5, change: 1.2 }
+- { name: Pear, price: 96.1, change: -0.4 }
+```

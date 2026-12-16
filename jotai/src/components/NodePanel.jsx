@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, forwardRef, useImperativeHandle } from 'react';
-import { getNodeClass } from '@/core/YamdNode.jsx';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { createBulletEqualityFn } from '@/core/RenderUtils.ts';
-import { docsBulletState, nodeBulletState } from '@/core/DocStore.js';
+import { getNodeClass } from '../core/YamdNode.jsx';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { createBulletEqualityFn } from '../core/RenderUtils.ts';
+import { docsBulletState, nodeBulletState } from '../core/DocStore.js';
 
 /**
  * Panel node renderer - displays collapsible panel with show/hide functionality

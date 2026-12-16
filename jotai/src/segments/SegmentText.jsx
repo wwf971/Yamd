@@ -1,11 +1,11 @@
 import React, { useRef, useEffect, useCallback, forwardRef } from 'react';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
 import {
   getCursorPageX, getClosestCharIndex,
   setCursorPos, setCursorToEnd, setCursorToBegin,
   getCursorPos, setSelectionRange,
   findSegIdFromNode
-} from '@/components/TextUtils.js';
+} from '../components/TextUtils.js';
 
 // Custom hook that skips effect on initial mount
 function useUpdateEffect(effect, deps) {

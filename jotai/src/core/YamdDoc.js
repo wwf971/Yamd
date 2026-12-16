@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import NodeWrapper from '@/custom/NodeWrapper.jsx';
+import NodeWrapper from '../custom/NodeWrapper.jsx';
 
 /**
  * Handle reference click from SegmentsRef components

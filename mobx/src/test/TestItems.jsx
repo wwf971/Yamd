@@ -2,6 +2,7 @@ import React from 'react';
 import yaml from 'js-yaml';
 import { reaction } from 'mobx';
 import { observer } from 'mobx-react-lite';
+import { RefreshClockwise, RefreshCounterClockwise, RefreshIcon } from '@wwf971/react-comp-misc';
 import {
   registerCompEntry,
   compRegistryGetByName,
@@ -331,25 +332,32 @@ const TestItemDoc = observer(function TestItemDoc({ yamlRaw, isHistoryVisible = 
   if (docTemplate.validationError) {
     return (
       <div className="mobx-test-page notranslate" translate="no" ref={rootElRef} data-mobx-doc-id={docId}>
-        <div className="mobx-test-shell">
-          <div className="mobx-test-note">{docTemplate.validationError}</div>
-        </div>
+        <p className="tester-note" data-error="">{docTemplate.validationError}</p>
       </div>
     );
   }
 
   return (
     <div className="mobx-test-page notranslate" translate="no" ref={rootElRef} data-mobx-doc-id={docId}>
-      <div className="mobx-test-shell">
-        <div className="mobx-doc-meta-row">
-          <div className="mobx-doc-meta-item">Doc: {docId}</div>
-          <div className="mobx-doc-meta-item">Doc Name: {dataDoc.docName}</div>
-          <div className="mobx-doc-meta-item">Mode: {configDoc.isEditable ? 'edit' : 'view'}</div>
+      <div className="tester-facts">
+        <div className="tester-fact">
+          <span className="tester-fact-label">Document</span>
+          <span className="tester-fact-value">{dataDoc.docName}</span>
         </div>
-        <DocStoreProvider value={{ store: storeDocTest, docId }}>
-          <DocCompRenderProvider
-            value={renderContextValue}
-          >
+        <div className="tester-fact">
+          <span className="tester-fact-label">Id</span>
+          <span className="tester-fact-value">{docId}</span>
+        </div>
+        <div className="tester-fact">
+          <span className="tester-fact-label">Mode</span>
+          <span className="tester-fact-value">{configDoc.isEditable ? 'Editable' : 'Read only'}</span>
+        </div>
+      </div>
+      <DocStoreProvider value={{ store: storeDocTest, docId }}>
+        <DocCompRenderProvider
+          value={renderContextValue}
+        >
+          <div className="mobx-test-doc">
             <TestCompById
               compId={docTemplate.compIdRoot}
               storeDocTest={storeDocTest}
@@ -358,15 +366,45 @@ const TestItemDoc = observer(function TestItemDoc({ yamlRaw, isHistoryVisible = 
               onDataChange={handleDataChange}
               setCompRef={setCompRef}
             />
-          </DocCompRenderProvider>
-        </DocStoreProvider>
-        {isHistoryVisible ? (
-          <HistoryPanel store={storeDocTest} docId={docId} />
-        ) : null}
-      </div>
+          </div>
+        </DocCompRenderProvider>
+      </DocStoreProvider>
+      {isHistoryVisible ? (
+        <HistoryPanel store={storeDocTest} docId={docId} />
+      ) : null}
+      {/* mounted once the document is in the store, so its first read finds it */}
+      {storeDocTest.getCompDataById(docId, docTemplate.compIdRoot) ? (
+        <DocDataPanel store={storeDocTest} docId={docId} />
+      ) : null}
     </div>
   );
 });
+
+// the data of the document as YAML, read again on Refresh
+function DocDataPanel({ store, docId }) {
+  const [yamlRaw, setYamlRaw] = React.useState('');
+  const refreshYaml = React.useCallback(() => {
+    setYamlRaw(store.getDocYamlRaw(docId));
+  }, [store, docId]);
+  React.useEffect(() => {
+    refreshYaml();
+  }, [refreshYaml]);
+  return (
+    <section className="tester-panel">
+      <div className="tester-panel-head">
+        <div className="tester-panel-title">Document data</div>
+        <div className="tester-panel-note">YAML, as read at the last refresh</div>
+        <div className="tester-panel-actions">
+          <button type="button" className="tester-button" onClick={refreshYaml}>
+            <span className="tester-button-icon"><RefreshIcon /></span>
+            Refresh
+          </button>
+        </div>
+      </div>
+      <pre className="tester-code mobx-test-yaml">{yamlRaw}</pre>
+    </section>
+  );
+}
 
 const HistoryPanel = observer(function HistoryPanel({ store, docId }) {
   const historyState = store.getDocHistoryState(docId);
@@ -374,71 +412,92 @@ const HistoryPanel = observer(function HistoryPanel({ store, docId }) {
   const nodeCurrent = historyState.nodeById[historyState.nodeIdCurrent];
   const branchList = store.getDocHistoryBranchList(docId);
   return (
-    <div className="mobx-history-panel">
-      <div className="mobx-history-header">
-        <div className="mobx-history-title">Edit history tree</div>
-        <div className="mobx-history-actions">
+    <section className="tester-panel">
+      <div className="tester-panel-head">
+        <div className="tester-panel-title">Edit history</div>
+        <div className="tester-panel-note">undoing then editing starts a branch; a mark at the left shows where redo goes</div>
+        <div className="tester-panel-actions">
+          <div className="tester-button-group">
+            <button
+              type="button"
+              className="tester-button"
+              disabled={!historyState.isUndoAvailable}
+              onClick={() => store.undoDocEdit(docId)}
+            >
+              <span className="tester-button-icon"><RefreshCounterClockwise /></span>
+              Undo
+            </button>
+            <button
+              type="button"
+              className="tester-button"
+              disabled={!historyState.isRedoAvailable}
+              onClick={() => store.redoDocEdit(docId)}
+            >
+              <span className="tester-button-icon"><RefreshClockwise /></span>
+              Redo
+            </button>
+          </div>
           <button
             type="button"
-            className="mobx-history-btn"
-            disabled={!historyState.isUndoAvailable}
-            onClick={() => store.undoDocEdit(docId)}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="mobx-history-btn"
-            disabled={!historyState.isRedoAvailable}
-            onClick={() => store.redoDocEdit(docId)}
-          >
-            Redo
-          </button>
-          <button
-            type="button"
-            className="mobx-history-btn"
+            className="tester-button"
             onClick={() => store.pruneDocHistory(docId, 5)}
           >
             Prune to 5
           </button>
           <button
             type="button"
-            className="mobx-history-btn"
+            className="tester-button"
+            data-danger=""
             onClick={() => store.clearDocHistory(docId)}
           >
-            Reset history
+            Reset
           </button>
         </div>
       </div>
-      <div className="mobx-history-status">
-        Current: {nodeCurrent?.typeEdit || 'root'},
-        nodes: {Object.keys(historyState.nodeById).length},
-        versions: {Object.keys(historyState.versionStore.versionById).length}
-      </div>
-      {branchList.length > 1 ? (
-        <div className="mobx-history-branch-actions">
-          {branchList.map((nodeBranch) => (
-            <button
-              key={nodeBranch.nodeId}
-              type="button"
-              className="mobx-history-btn"
-              onClick={() => store.redoDocEdit(docId, nodeBranch.nodeId)}
-            >
-              Redo {nodeBranch.typeEdit}
-            </button>
-          ))}
+      <div className="tester-panel-body">
+        <div className="tester-facts">
+          <div className="tester-fact">
+            <span className="tester-fact-label">Current</span>
+            <span className="tester-fact-value">{nodeCurrent?.typeEdit || 'root'}</span>
+          </div>
+          <div className="tester-fact">
+            <span className="tester-fact-label">Nodes</span>
+            <span className="tester-fact-value">{Object.keys(historyState.nodeById).length}</span>
+          </div>
+          <div className="tester-fact">
+            <span className="tester-fact-label">Versions</span>
+            <span className="tester-fact-value">{Object.keys(historyState.versionStore.versionById).length}</span>
+          </div>
         </div>
-      ) : null}
-      <div className="mobx-history-tree">
-        {nodeRoot ? (
-          <HistoryNodeView
-            historyState={historyState}
-            nodeId={nodeRoot.nodeId}
-            depth={0}
-          />
+        {branchList.length > 1 ? (
+          <div className="tester-section">
+            <div className="tester-section-label">Redo along a branch</div>
+            <div className="tester-toolbar">
+              {branchList.map((nodeBranch) => (
+                <button
+                  key={nodeBranch.nodeId}
+                  type="button"
+                  className="tester-button"
+                  onClick={() => store.redoDocEdit(docId, nodeBranch.nodeId)}
+                >
+                  <span className="tester-button-icon"><RefreshClockwise /></span>
+                  {nodeBranch.typeEdit}
+                </button>
+              ))}
+            </div>
+          </div>
         ) : null}
+        <div className="mobx-history-tree">
+          {nodeRoot ? (
+            <HistoryNodeView
+              historyState={historyState}
+              nodeId={nodeRoot.nodeId}
+              depth={0}
+            />
+          ) : null}
+        </div>
       </div>
-    </div>
+    </section>
   );
 });
 
@@ -455,15 +514,15 @@ const HistoryNodeView = observer(function HistoryNodeView({ historyState, nodeId
   ].filter(Boolean).join(' ');
   return (
     <div className="mobx-history-node-group">
-      <div className={className}>
-        <div className="mobx-history-node-depth">{depth}</div>
-        <div className="mobx-history-node-type">{node.typeEdit}</div>
-        <div className="mobx-history-node-kind">{node.kindEdit}</div>
-        <div className="mobx-history-node-patch">
+      <div className={className} title={isPreferred ? 'redo goes here' : undefined}>
+        <span className="mobx-history-node-depth">{depth}</span>
+        <span className="mobx-history-node-type">{node.typeEdit}</span>
+        <span className="mobx-history-node-kind">{node.kindEdit}</span>
+        <span className="mobx-history-node-patch">
           {node.changeSet.compChangeList.length} comps
-          {node.changeSet.docChange ? ' +doc' : ''}
-        </div>
-        {isCurrent ? <div className="mobx-history-node-mark">Current</div> : null}
+          {node.changeSet.docChange ? ' + doc' : ''}
+        </span>
+        {isCurrent ? <span className="tester-badge" data-tone="busy">Current</span> : null}
       </div>
       {node.nodeIdChildList.length > 0 ? (
         <div className="mobx-history-node-children">
@@ -536,9 +595,9 @@ const TestCompById = observer(function TestCompById({
   const Comp = compRegistryGetComp(compData.compName);
   if (!Comp) {
     return (
-      <div className="mobx-test-note">
+      <p className="tester-note" data-error="">
         Unsupported compName: {compData.compName}
-      </div>
+      </p>
     );
   }
   return (

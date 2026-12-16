@@ -1,5 +1,5 @@
 import React from 'react';
-import { BULLET_DIMENSIONS, LIST_SETTINGS } from '@/config/RenderConfig.js';
+import { BULLET_DIMENSIONS, LIST_SETTINGS } from '../config/RenderConfig.js';
 import { formatYPos, useRenderUtilsContext } from './RenderUtils.ts';
 import { docsBulletState, nodeBulletState } from './DocStore.js';
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import NodeVideo from './NodeVideo.jsx';
-import { getAlignmentStrategy, useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { VIDEO_LIST_SETTINGS } from '@/config/RenderConfig.js';
+import { getAlignmentStrategy, useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { VIDEO_LIST_SETTINGS } from '../config/RenderConfig.js';
 
 /**
  * Component for rendering a list of videos in a single row

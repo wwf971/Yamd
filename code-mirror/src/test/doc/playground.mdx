@@ -1,0 +1,25 @@
+# Live editor
+
+Markdown and MDX as **text**, drawn while you type. The source at the right is the same text in the mode Source: type in either.
+
+## What to try
+
+- [ ] click into **bold** or a [link](https://codemirror.net/): nothing moves, the bar is above it
+- [ ] press Tab and Shift + Tab on an item, Enter at the end of one
+- [x] type `/` at the end of a line to add a component
+
+<Callout type="info" title="A component">
+Its children are Markdown, and it is an element of whatever holds it.
+</Callout>
+
+1. a list holds anything:
+   ```js
+   const text = 'the only truth';
+   ```
+2. a component: <Counter count={2} />
+3. a table:
+   | a | b |
+   | --- | --- |
+   | 1 | 2 |
+
+> Switch the mode above to View or Source.

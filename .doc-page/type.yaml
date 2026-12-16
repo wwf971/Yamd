@@ -1,0 +1,34 @@
+# The types of the doc page of Yamd (@react-doc/main/doc_page_impl_type.md).
+#
+# yamd.tester: the test page. It keeps no data: the object is there to provide the portals, one
+# per part of Yamd (a version of it), each the tests of that part in the whole window
+# (@react-doc/main/doc_page_impl_portal.md). All are drawn by one component, told its part by
+# the parameter of the portal. A new version is a portal here, and a part in
+# tester/TesterShell.jsx (testerPartList).
+typeList:
+  - id: yamd.tester
+    label: Yamd tests
+    description: the tests of the versions of Yamd, a portal per version
+    icon: flask-conical
+    portalList:
+      - id: code-mirror
+        label: CodeMirror
+        description: "the tests of the CodeMirror version: Markdown and MDX as text in a live editor"
+        color: "#2f6f5e"
+        comp: YamdTesterPortal
+        param: { partId: code-mirror }
+        deviceList: [browser, desktop]
+      - id: mobx
+        label: MobX
+        description: "the tests of the MobX version: documents as data, edited through a store"
+        color: "#b45309"
+        comp: YamdTesterPortal
+        param: { partId: mobx }
+        deviceList: [browser, desktop]
+      - id: jotai
+        label: Jotai
+        description: the tests of the Jotai version, the first one (being deprecated)
+        color: "#57534e"
+        comp: YamdTesterPortal
+        param: { partId: jotai }
+        deviceList: [browser, desktop]

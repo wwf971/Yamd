@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import YamdDoc from '@/core/YamdDoc.jsx';
-import { docsData, useDocStore } from '@/core/DocStore.js';
-import { loadMathJax } from '@/mathjax/MathJaxLoad.js';
+import YamdDoc from '../core/YamdDoc.jsx';
+import { docsData, useDocStore } from '../core/DocStore.js';
+import { loadMathJax } from '../mathjax/MathJaxLoad.js';
 import { 
   parseYamlToJson, 
   formatJson, 
@@ -10,8 +10,8 @@ import {
   processNodes, 
   flattenJson,
   processAllTextSegments
-} from '@/parse/ParseYamd.js';
-import { getCustomComp } from '@/custom/customCompStore.js';
+} from '../parse/ParseYamd.js';
+import { getCustomComp } from '../custom/customCompStore.js';
 import { BoolSlider } from '@wwf971/react-comp-misc';
 import { DocDataDisplay } from './TestUtils.jsx';
 import './TestRender.css';

@@ -65,21 +65,32 @@ const CrossElementSelectTest = () => {
       html: buildCaseHtml(false, false, 'contentEditable=false div elements', 'div')
     }
   ];
-  const cases = [...spanCases, ...divCases];
+  const groupList = [
+    { label: 'Span elements', caseList: spanCases },
+    { label: 'Div elements', caseList: divCases },
+  ];
 
   return (
-    <div className="test-cross-select test-cross-select-wide">
-      <div className="test-cross-select-title">Cross Element Selection</div>
-      <div className="test-cross-select-list">
-        {cases.map((item) => (
-          <HtmlRender
-            key={item.title}
-            title={item.title}
-            rawHtml={item.html}
-            isEditable={false}
-          />
-        ))}
-      </div>
+    <div className="test-cross-select">
+      <p className="tester-note">
+        Each case shows its HTML at the left and the same HTML rendered at the right: drag a selection across the boxes of a case to see where it can go.
+      </p>
+      {groupList.map((group) => (
+        <section key={group.label} className="tester-section">
+          <div className="tester-section-label">{group.label}</div>
+          <div className="test-cross-select-list">
+            {group.caseList.map((item) => (
+              <HtmlRender
+                key={item.title}
+                className="test-cross-select-case"
+                title={item.title}
+                rawHtml={item.html}
+                isEditable={false}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 };

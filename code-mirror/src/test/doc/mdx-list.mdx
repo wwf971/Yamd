@@ -1,0 +1,35 @@
+# Components as elements of a list
+
+- an item that is a component and nothing else:
+- <Counter count={1} />
+- text, then a component under it
+  <Callout type="info">
+  The children of an element in a list: **Markdown** at the text column.
+
+  - a list inside the callout
+    - nested once more
+  </Callout>
+  and the text of the item goes on
+  - second level
+    <Counter count={2} />
+    - third level
+      <Callout type="warn" title="Third level">
+      Still an element of its item.
+      </Callout>
+- a document in an item:
+  <!--renderComp=DocEmbed,format=mdx-->
+  ```mdx
+  ## A document inside an item
+
+  With its own list:
+
+  1. one
+  2. two <Badge text="inner" />
+  ```
+1. an ordered item with props on several lines:
+   <Callout
+     type="info"
+     title="Props on their own lines"
+   >
+   The tag ends where its `>` is.
+   </Callout>

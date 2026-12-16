@@ -1,7 +1,7 @@
 import React, { useRef, useImperativeHandle, forwardRef, useEffect, useState, useCallback } from 'react';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { getMoveUpTargetId, getMoveDownTargetId } from '@/core/EditUtils.js';
-import { getClosestCharIndex, setCursorPos, setCursorToBegin, setCursorToEnd } from '@/components/TextUtils.js';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { getMoveUpTargetId, getMoveDownTargetId } from '../core/EditUtils.js';
+import { getClosestCharIndex, setCursorPos, setCursorToBegin, setCursorToEnd } from '../components/TextUtils.js';
 import './NodeCustomBox.css';
 
 /**

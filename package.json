@@ -5,10 +5,8 @@
   "main": "jotai/src/index.js",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "start": "vite",
-    "preview": "vite preview"
+    "dev": "react-doc dev . --port 45471",
+    "test": "node --test \"code-mirror/src/**/*.test.js\""
   },
   "keywords": [
     "yaml",
@@ -21,15 +19,27 @@
   "license": "ISC",
   "packageManager": "pnpm@10.12.1",
   "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/language": "^6.11.3",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.42.1",
+    "@lezer/common": "^1.5.2",
+    "@lezer/highlight": "^1.2.3",
+    "@lezer/markdown": "^1.8.1",
     "@wwf971/react-comp-misc": "workspace:*",
     "immer": "^10.1.1",
     "jotai": "^2.15.1",
     "js-yaml": "^4.1.0",
+    "katex": "^0.16.47",
     "mobx": "^6.15.0",
     "mobx-react-lite": "^4.1.1",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^4.3.4",

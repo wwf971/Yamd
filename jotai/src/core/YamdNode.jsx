@@ -1,18 +1,18 @@
 import React from 'react';
 import './YamdNode.css';
-import NodePanel from '@/components/NodePanel.jsx';
-import NodeDivider from '@/components/NodeDivider.jsx';
-import YamdNodeKey from '@/components/NodeKey.jsx';
-import YamdNodeTopRight from '@/components/NodeTopRight.jsx';
-import YamdNodeAnonym from '@/components/NodeAnonym.jsx';
-import ListItem from '@/components/ListItem.jsx';
-import SegmentLaTeX from '@/segments/SegmentLaTeX.jsx';
-import NodeImage from '@/components/NodeImage.jsx';
-import NodeVideo from '@/components/NodeVideo.jsx';
-import YamdImageList from '@/components/NodeImageList.jsx';
-import YamdVideoList from '@/components/NodeVideoList.jsx';
-import { AddListBulletBeforeNode } from '@/core/AddBullet.jsx';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
+import NodePanel from '../components/NodePanel.jsx';
+import NodeDivider from '../components/NodeDivider.jsx';
+import YamdNodeKey from '../components/NodeKey.jsx';
+import YamdNodeTopRight from '../components/NodeTopRight.jsx';
+import YamdNodeAnonym from '../components/NodeAnonym.jsx';
+import ListItem from '../components/ListItem.jsx';
+import SegmentLaTeX from '../segments/SegmentLaTeX.jsx';
+import NodeImage from '../components/NodeImage.jsx';
+import NodeVideo from '../components/NodeVideo.jsx';
+import YamdImageList from '../components/NodeImageList.jsx';
+import YamdVideoList from '../components/NodeVideoList.jsx';
+import { AddListBulletBeforeNode } from './AddBullet.jsx';
+import { useRenderUtilsContext } from './RenderUtils.ts';
 
 
 

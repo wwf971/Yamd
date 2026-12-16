@@ -183,149 +183,161 @@ const StyleTester = observer(({ data = {} }: StyleTesterProps) => {
   const fontSizeLabel = fontSizeCurrent > 0 ? String(fontSizeCurrent) : 'Default';
 
   return (
-    <div
+    <section
       ref={rootRef}
-      className="style-tester-root"
+      className="tester-panel style-tester-root"
       data-mobx-comp-id={compId}
       data-mobx-comp-name="StyleTester"
     >
-      <div className="style-tester-title-row">
-        <div className="style-tester-title">Style Tester</div>
-        <div className="style-tester-note">
+      <div className="tester-panel-head">
+        <div className="tester-panel-title">Style tester</div>
+        <div className="tester-panel-note">
           {isSelectionStyleable
-            ? `selection covers ${countSegCovered} styleable seg(s)`
-            : 'select text below to enable the toolbar'}
+            ? `the selection covers ${countSegCovered} styleable segment${countSegCovered === 1 ? '' : 's'}`
+            : 'select text in the document to style it'}
         </div>
       </div>
-
-      {/* The toolbar acts on the current doc selection; data-mobx-doc-control
-          keeps the doc unfocus boundary from clearing the selection when a
-          toolbar control is pressed. The container-level mousedown
-          preventDefault keeps the DOM selection alive even when the press
-          lands on a disabled button (which fires no mouse events itself) or
-          between the buttons. */}
-      <div
-        className="style-toolbar"
-        data-mobx-doc-control="true"
-        onMouseDown={preventSelectionLoss}
-        onMouseUp={stopMouseUpBubble}
-      >
-        {styleToggleList.map(({ fieldName, label, Icon }) => (
-          <button
-            key={fieldName}
-            type="button"
-            className={`style-btn ${styleCommon[fieldName] === true ? 'is-active' : ''}`}
-            disabled={!isSelectionStyleable}
-            title={label}
-            aria-label={label}
-            onMouseDown={preventSelectionLoss}
-            onClick={() => applyStylePatch({ [fieldName]: !(styleCommon[fieldName] === true) })}
-          >
-            <Icon size={14} />
-          </button>
-        ))}
-
-        <button
-          type="button"
-          className="style-btn"
-          disabled={!isSelectionStyleable}
-          title="Text color"
-          aria-label="Text color"
+      <div className="tester-panel-body">
+        {/* The toolbar acts on the current doc selection; data-mobx-doc-control
+            keeps the doc unfocus boundary from clearing the selection when a
+            toolbar control is pressed. The container-level mousedown
+            preventDefault keeps the DOM selection alive even when the press
+            lands on a disabled button (which fires no mouse events itself) or
+            between the buttons. */}
+        <div
+          className="tester-toolbar"
+          data-mobx-doc-control="true"
           onMouseDown={preventSelectionLoss}
-          onClick={() => uiState.openPicker(
-            'colorText',
-            String(styleCommon.colorText || '#000000FF'),
-            cloneSelectionState(),
-          )}
+          onMouseUp={stopMouseUpBubble}
         >
-          <TextColorIcon size={14} colorBar={String(styleCommon.colorText || '#00000033')} />
-        </button>
-        <button
-          type="button"
-          className="style-btn"
-          disabled={!isSelectionStyleable}
-          title="Background color"
-          aria-label="Background color"
-          onMouseDown={preventSelectionLoss}
-          onClick={() => uiState.openPicker(
-            'colorBackground',
-            String(styleCommon.colorBackground || '#FFFF00FF'),
-            cloneSelectionState(),
-          )}
-        >
-          <BgColorIcon size={14} colorBar={String(styleCommon.colorBackground || '#00000033')} />
-        </button>
+          <div className="tester-button-group">
+            {styleToggleList.map(({ fieldName, label, Icon }) => (
+              <button
+                key={fieldName}
+                type="button"
+                className="tester-button"
+                aria-pressed={styleCommon[fieldName] === true}
+                disabled={!isSelectionStyleable}
+                title={label}
+                aria-label={label}
+                onMouseDown={preventSelectionLoss}
+                onClick={() => applyStylePatch({ [fieldName]: !(styleCommon[fieldName] === true) })}
+              >
+                <Icon size={14} />
+              </button>
+            ))}
+          </div>
 
-        <div className="style-dropdown-wrap">
-          <button
-            type="button"
-            className="style-btn style-btn-text"
-            disabled={!isSelectionStyleable}
-            onMouseDown={preventSelectionLoss}
-            onClick={() => uiState.toggleDropdown('fontFamily')}
-          >
-            Font: {fontFamilyLabel}
-          </button>
-          {uiState.dropdownOpen === 'fontFamily' ? (
-            <div className="style-dropdown-list">
-              {fontFamilyOptionList.map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  className={`style-dropdown-option ${option.value === fontFamilyCurrent ? 'is-active' : ''}`}
-                  onMouseDown={preventSelectionLoss}
-                  onClick={() => {
-                    applyStylePatch({ fontFamily: option.value || null });
-                    uiState.closeDropdown();
-                  }}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <div className="tester-button-group">
+            <button
+              type="button"
+              className="tester-button"
+              disabled={!isSelectionStyleable}
+              title="Text color"
+              aria-label="Text color"
+              onMouseDown={preventSelectionLoss}
+              onClick={() => uiState.openPicker(
+                'colorText',
+                String(styleCommon.colorText || '#000000FF'),
+                cloneSelectionState(),
+              )}
+            >
+              <TextColorIcon size={14} colorBar={String(styleCommon.colorText || '#00000033')} />
+            </button>
+            <button
+              type="button"
+              className="tester-button"
+              disabled={!isSelectionStyleable}
+              title="Background color"
+              aria-label="Background color"
+              onMouseDown={preventSelectionLoss}
+              onClick={() => uiState.openPicker(
+                'colorBackground',
+                String(styleCommon.colorBackground || '#FFFF00FF'),
+                cloneSelectionState(),
+              )}
+            >
+              <BgColorIcon size={14} colorBar={String(styleCommon.colorBackground || '#00000033')} />
+            </button>
+          </div>
+
+          <div className="tester-popover-anchor">
+            <button
+              type="button"
+              className="tester-button"
+              disabled={!isSelectionStyleable}
+              onMouseDown={preventSelectionLoss}
+              onClick={() => uiState.toggleDropdown('fontFamily')}
+            >
+              Font: {fontFamilyLabel}
+              <span className="tester-chevron-down" />
+            </button>
+            {uiState.dropdownOpen === 'fontFamily' ? (
+              <div className="tester-popover" role="menu">
+                {fontFamilyOptionList.map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    className="tester-menu-option"
+                    role="menuitemradio"
+                    aria-checked={option.value === fontFamilyCurrent}
+                    onMouseDown={preventSelectionLoss}
+                    onClick={() => {
+                      applyStylePatch({ fontFamily: option.value || null });
+                      uiState.closeDropdown();
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="tester-popover-anchor">
+            <button
+              type="button"
+              className="tester-button"
+              disabled={!isSelectionStyleable}
+              onMouseDown={preventSelectionLoss}
+              onClick={() => uiState.toggleDropdown('fontSize')}
+            >
+              Size: {fontSizeLabel}
+              <span className="tester-chevron-down" />
+            </button>
+            {uiState.dropdownOpen === 'fontSize' ? (
+              <div className="tester-popover" role="menu">
+                {fontSizeOptionList.map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    className="tester-menu-option"
+                    role="menuitemradio"
+                    aria-checked={option.value === fontSizeCurrent}
+                    onMouseDown={preventSelectionLoss}
+                    onClick={() => {
+                      applyStylePatch({ fontSize: option.value || null });
+                      uiState.closeDropdown();
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
 
-        <div className="style-dropdown-wrap">
-          <button
-            type="button"
-            className="style-btn style-btn-text"
-            disabled={!isSelectionStyleable}
-            onMouseDown={preventSelectionLoss}
-            onClick={() => uiState.toggleDropdown('fontSize')}
-          >
-            Size: {fontSizeLabel}
-          </button>
-          {uiState.dropdownOpen === 'fontSize' ? (
-            <div className="style-dropdown-list">
-              {fontSizeOptionList.map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  className={`style-dropdown-option ${option.value === fontSizeCurrent ? 'is-active' : ''}`}
-                  onMouseDown={preventSelectionLoss}
-                  onClick={() => {
-                    applyStylePatch({ fontSize: option.value || null });
-                    uiState.closeDropdown();
-                  }}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
+        <div ref={docAreaRef} className="tester-paper style-tester-doc-area">
+          {compId ? renderCompListByParentId(compId) : null}
         </div>
-      </div>
 
-      <div ref={docAreaRef} className="style-tester-doc-area">
-        {compId ? renderCompListByParentId(compId) : null}
+        <p className="tester-note style-tester-message">{uiState.messageLast}</p>
       </div>
-
-      <div className="style-tester-message">{uiState.messageLast}</div>
 
       {uiState.dropdownOpen ? (
         <div
-          className="style-dropdown-backdrop"
+          className="tester-backdrop"
           data-mobx-doc-control="true"
           onMouseUp={stopMouseUpBubble}
           onMouseDown={(event) => {
@@ -337,7 +349,7 @@ const StyleTester = observer(({ data = {} }: StyleTesterProps) => {
 
       {uiState.pickerTarget && uiState.pickerStore ? (
         <div
-          className="style-picker-backdrop"
+          className="tester-dialog-backdrop"
           data-mobx-doc-control="true"
           role="presentation"
           onMouseUp={stopMouseUpBubble}
@@ -347,7 +359,10 @@ const StyleTester = observer(({ data = {} }: StyleTesterProps) => {
             }
           }}
         >
-          <div className="style-picker-popup" role="dialog" aria-modal="true" aria-label="Style color picker">
+          <div className="tester-dialog style-picker-popup" role="dialog" aria-modal="true" aria-label="Style color picker">
+            <div className="tester-dialog-title">
+              {uiState.pickerTarget === 'colorText' ? 'Text color' : 'Background color'}
+            </div>
             <ColorPickerComp
               data={{
                 modeOptions: colorPickerModeOptions,
@@ -367,10 +382,11 @@ const StyleTester = observer(({ data = {} }: StyleTesterProps) => {
               }}
               onEvent={uiState.pickerStore.handleEvent}
             />
-            <div className="style-picker-actions">
+            <div className="tester-dialog-actions">
               <button
                 type="button"
-                className="style-btn style-btn-text"
+                className="tester-button"
+                data-quiet=""
                 onClick={() => {
                   applyStylePatch({ [uiState.pickerTarget]: null }, uiState.selectionSnapshot);
                   uiState.closePicker();
@@ -380,14 +396,15 @@ const StyleTester = observer(({ data = {} }: StyleTesterProps) => {
               </button>
               <button
                 type="button"
-                className="style-btn style-btn-text"
+                className="tester-button"
                 onClick={() => uiState.closePicker()}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="style-btn style-btn-text is-primary"
+                className="tester-button"
+                data-primary=""
                 onClick={() => {
                   applyStylePatch(
                     { [uiState.pickerTarget]: uiState.pickerStore.colorCurrentValue },
@@ -402,7 +419,7 @@ const StyleTester = observer(({ data = {} }: StyleTesterProps) => {
           </div>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 });
 

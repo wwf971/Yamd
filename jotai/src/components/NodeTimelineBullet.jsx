@@ -1,8 +1,8 @@
 import React from 'react';
-import { TIMELINE_BULLET_SETTINGS, BULLET_DIMENSIONS } from '@/config/RenderConfig.js';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { formatYPos } from '@/core/RenderUtils.ts';
-import { docsBulletState, nodeBulletState } from '@/core/DocStore.js';
+import { TIMELINE_BULLET_SETTINGS, BULLET_DIMENSIONS } from '../config/RenderConfig.js';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { formatYPos } from '../core/RenderUtils.ts';
+import { docsBulletState, nodeBulletState } from '../core/DocStore.js';
 
 /**
  * Bullet component registry for timeline

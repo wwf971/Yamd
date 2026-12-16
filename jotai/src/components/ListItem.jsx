@@ -1,9 +1,9 @@
 import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
-import { getNodeClass } from '@/core/YamdNode.jsx';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
+import { getNodeClass } from '../core/YamdNode.jsx';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
 import Segments from './Segments.jsx';
-import { createBulletEqualityFn } from '@/core/RenderUtils.ts';
-import { docsBulletState, nodeBulletState } from '@/core/DocStore.js';
+import { createBulletEqualityFn } from '../core/RenderUtils.ts';
+import { docsBulletState, nodeBulletState } from '../core/DocStore.js';
 
 /**
  * render a list item (text node), and then render its children nodes.

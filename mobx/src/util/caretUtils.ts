@@ -153,8 +153,11 @@ export function getClampedMousePoint(
 ) {
   const rect = element.getBoundingClientRect();
   const lineBounds = getTextLineBounds(element);
-  const xMin = rect.left + 1;
-  const xMax = rect.right - 1;
+  // x is kept within the words, not the element's box: a box may hold
+  // generated content that is not text (a render debug label after the
+  // words), and a point over it does not map to a text offset.
+  const xMin = (lineBounds?.left ?? rect.left) + 1;
+  const xMax = (lineBounds?.right ?? rect.right) - 1;
   const yMin = (lineBounds?.top ?? rect.top) + 1;
   const yMax = (lineBounds?.bottom ?? rect.bottom) - 1;
   const xRaw = Number.isFinite(mousePoint.x)
@@ -304,9 +307,13 @@ function getTextLineBounds(element: HTMLElement) {
   }
   let top = rects[0].top;
   let bottom = rects[0].bottom;
+  let left = rects[0].left;
+  let right = rects[0].right;
   for (const rect of rects) {
     if (rect.top < top) top = rect.top;
     if (rect.bottom > bottom) bottom = rect.bottom;
+    if (rect.left < left) left = rect.left;
+    if (rect.right > right) right = rect.right;
   }
-  return { top, bottom };
+  return { top, bottom, left, right };
 }

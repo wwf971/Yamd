@@ -1,7 +1,7 @@
 import React, { useRef, forwardRef, useImperativeHandle, useEffect } from 'react';
-import SegmentText from '@/segments/SegmentText.jsx';
-import SegmentLaTeX from '@/segments/SegmentLaTeX.jsx';
-import SegmentRef from '@/segments/SegmentRef.jsx';
+import SegmentText from '../segments/SegmentText.jsx';
+import SegmentLaTeX from '../segments/SegmentLaTeX.jsx';
+import SegmentRef from '../segments/SegmentRef.jsx';
 import NodeRichTextBib from './NodeRichTextBib.jsx';
 import { 
   calcBulletYPos as _calcBulletYPos, 
@@ -12,8 +12,8 @@ import {
   handleIndentChildEvent,
   handleOutdentChildEvent
 } from './Segments.js';
-import { useRenderUtilsContext } from '@/core/RenderUtils.ts';
-import { getMoveUpTargetId, getMoveDownTargetId } from '@/core/EditUtils.js';
+import { useRenderUtilsContext } from '../core/RenderUtils.ts';
+import { getMoveUpTargetId, getMoveDownTargetId } from '../core/EditUtils.js';
 import { getClosestSegmentIndex, getClosestSegmentForClick, findSegIdFromNode } from './TextUtils.js';
 
 /**

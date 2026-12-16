@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import YamdDoc from '@/core/YamdDoc.jsx';
+import YamdDoc from '../core/YamdDoc.jsx';
 import { PanelDual } from '@wwf971/react-comp-misc';
-import { useDocStore, docsData } from '@/core/DocStore.js';
-import { loadMathJax } from '@/mathjax/MathJaxLoad.js';
+import { useDocStore, docsData } from '../core/DocStore.js';
+import { loadMathJax } from '../mathjax/MathJaxLoad.js';
 import { 
   parseYamlToJson, 
   formatJson, 
@@ -11,7 +11,7 @@ import {
   processNodes, 
   flattenJson,
   processAllTextSegments
-} from '@/parse/ParseYamd.js';
+} from '../parse/ParseYamd.js';
 import { DocDataDisplay } from './TestUtils.jsx';
 import './TestEdit.css';
 

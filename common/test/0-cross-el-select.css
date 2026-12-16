@@ -1,41 +1,85 @@
+/* the cases of the selection test: each a box of the page, its HTML (code)
+   at the left, the HTML rendered at the right */
 .test-cross-select {
-  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  background-color: #fff;
-}
-
-.test-cross-select-wide {
-  max-width: 1200px;
-}
-
-.test-cross-select-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #2c3e50;
+  gap: 20px;
 }
 
 .test-cross-select-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+}
+
+.test-cross-select-case.html-render {
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--tester-border);
+  border-radius: 12px;
+  background: var(--tester-surface);
+}
+
+.test-cross-select-case .html-render-title {
+  color: var(--tester-fg);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.test-cross-select-case .html-render-body {
+  height: 150px;
+}
+
+.test-cross-select-case .panel-dual {
+  border: 0;
+  background: transparent;
+}
+
+.test-cross-select-case .panel-dual-divider-vertical {
+  width: 12px;
+  background: transparent;
+}
+
+.test-cross-select-case .html-render-label {
+  color: var(--tester-muted-fg);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.test-cross-select-case .html-render-textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--tester-border);
+  border-radius: 8px;
+  background: var(--tester-card);
+  color: var(--tester-fg-soft);
+  font-family: var(--tester-font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.test-cross-select-case .html-render-output {
+  padding: 10px 12px;
+  border: 1px solid var(--tester-border);
+  border-radius: 8px;
+  background: var(--tester-paper);
 }
 
 .test-cross-select-parent {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 4px;
-  border: 1px solid #dedede;
-  border-radius: 4px;
-  background-color: #ffffff;
+  padding: 6px;
+  border: 1px dashed var(--tester-border-strong);
+  border-radius: 6px;
+  background: var(--tester-paper);
 }
 
 .test-cross-select-node {
-  padding: 2px 4px;
-  border-radius: 2px;
-  border: 1px solid #e6e6e6;
-  background-color: #f8f8f8;
-  line-height: 1.3;
+  padding: 2px 6px;
+  border: 1px solid hsl(0, 0%, 88%);
+  border-radius: 4px;
+  background: hsl(0, 0%, 97%);
+  line-height: 1.4;
 }

@@ -1,0 +1,7 @@
+# The components of the test page (../.doc-page/comp.yaml names this folder): the portals of the
+# type yamd.tester (../.doc-page/type.yaml: portalList), one per part of Yamd. Each is a component
+# rendered by the host of a portal in the whole window, never written as a block.
+compList:
+  - tagName: YamdTesterPortal
+    entry: ./tester-comp.js
+    export: YamdTesterPortalDefine

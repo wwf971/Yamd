@@ -21,6 +21,6 @@
       "@wwf971/react-comp-misc": ["./../react-comp-misc/mobx/index.js"]
     }
   },
-  "include": ["jotai/src/**/*", "mobx/src/**/*", "common/**/*", "tester/**/*", "vite-env.d.ts"],
+  "include": ["jotai/src/**/*", "mobx/src/**/*", "code-mirror/src/**/*", "common/**/*", "tester/**/*"],
   "exclude": ["node_modules", "build"]
 }
