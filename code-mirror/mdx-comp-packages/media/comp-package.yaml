@@ -1,0 +1,8 @@
+# The package "media": what it is, read by the build (script/package-build.mjs) and written into
+# its manifest. Its components say the rest themselves (compDefine in Media.jsx).
+# design: doc/README.md; the format: code-mirror/doc/comp-package.md#a-package
+name: media
+version: 1.0.0
+label: Media
+says: "Pictures, films, sound and files of a document: each shown in full, or as an icon that opens it. Where a file lies is asked of the host, so a document names it as the host does."
+entry: ./index.js

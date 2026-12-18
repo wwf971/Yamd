@@ -12,7 +12,7 @@ A React-based package renderer and live editor of markdown-like documents based 
 
 Each version lives in its own folder, with its code in `src/` and its documents in `doc/`:
 
-- `code-mirror/`: a live editor of Markdown and MDX **text** on CodeMirror 6: the text is the only thing a document keeps, and it is drawn while it is edited. What is parsed as what, how each parsed thing is drawn, the document modes and the components are a config of the host. Under active development; start from `code-mirror/doc/README.md`.
+- `code-mirror/`: a live editor of Markdown and MDX **text** on CodeMirror 6: the text is the only thing a document keeps, and it is drawn while it is edited. What is parsed as what, how each parsed thing is drawn, the document modes and the components are a config of the host. Under active development; start from `code-mirror/doc/README.md`. Its components can be gathered into packages (`code-mirror/mdx-comp-packages/`) that a page links in or loads once they are published: `code-mirror/doc/comp-package.md`.
 - `mobx/`: the version using mobx, documents as JSON objects. Start from `mobx/doc/doc-mobx.md`.
 - `jotai/`: the version using jotai for global state management. Being gradually deprecated. The package entry (`main` in `package.json`) points to `jotai/src/index.js`.
 - `common/`: what the jotai and mobx versions share. Currently tests of plain browser behavior (contenteditable, selection) both are built on.

@@ -1,13 +1,19 @@
 // The slash menu in the editor: when it opens, what it lists, its keys, and
 // what choosing does to the text. Design: code-mirror/doc/slash.md
 //
-// The state keeps only where the "/" was typed. After every change of the
-// text or the selection, the text from the "/" to the caret is read again
-// and decides the mode (slash-grammar.js), so nothing is tracked key by key.
+// The state keeps only where the "/" (or the first character of a direct
+// trigger) was typed. After every change of the text or the selection, the
+// text from there to the caret is read again and decides the mode
+// (slash-grammar.js), so nothing is tracked key by key.
+//
+// The items of a parameter may be asked of somewhere else: itemListGet then
+// answers a Promise. The state keeps the last list that arrived, the menu
+// shows it while the next one is waited for, and an answer that arrives after
+// the parameter changed is dropped.
 
 import { syntaxTree } from '@codemirror/language';
 import { Prec, StateEffect, StateField } from '@codemirror/state';
-import { keymap } from '@codemirror/view';
+import { keymap, ViewPlugin } from '@codemirror/view';
 import { liveConfigGet } from '../core/config.js';
 import { docPropGet } from '../core/doc-prop.js';
 import { blockInsertGet, listItemNodeAt } from '../list/list-command.js';
@@ -18,18 +24,33 @@ import { liveOneLineIs } from '../core/one-line.js';
 import { runCloseChainAt } from '../style/style-command.js';
 import { slashActionListOfCompGet } from './slash-comp.js';
 import {
-  slashActionByNameBuild, slashActionMatchList, slashEffect, slashTextParse, slashTriggerIs,
+  slashActionByNameBuild, slashActionMatchList, slashEffect, slashTextParse, slashTriggerIs, slashTriggerListBuild, slashTriggerMatch,
   SLASH_EFFECT_ACTION_SET, SLASH_EFFECT_BLOCK, SLASH_EFFECT_CANCEL, SLASH_EFFECT_COMP_EDIT, SLASH_EFFECT_PARAM_SET, SLASH_EFFECT_REPLACE,
   SLASH_MODE_ACTION, SLASH_MODE_END, SLASH_MODE_PARAM,
 } from './slash-grammar.js';
 
 export const slashEnd = StateEffect.define();
 const slashIndexSet = StateEffect.define();
+// a list that was asked of somewhere else arrived: { key, actionName, itemList, isFailed }
+export const slashListSet = StateEffect.define();
 
-// where a "/" must not open the menu: it is content there
-const NODE_NO_SLASH_SET = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'CodeText', 'URL', 'JsxOpenTag', 'JsxSelfTag', 'MdxExpression', 'MdxFlowExpression', 'MdxEsm', 'InlineMath', 'BlockMath', 'HTMLBlock', 'HTMLTag', 'Comment', 'CommentBlock']);
+// where a "/" or a direct trigger must not open the menu: it is content there
+const NODE_NO_SLASH_SET = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'CodeText', 'URL', 'JsxOpenTag', 'JsxSelfTag', 'MdxExpression', 'MdxFlowExpression', 'MdxEsm', 'InlineMath', 'BlockMath', 'HTMLBlock', 'HTMLTag', 'Comment', 'CommentBlock', 'Frontmatter']);
 
-// the open slash menu: { pos, index } (pos: of the "/"; index: the item marked), or null
+// what of the slash menu outlives a state of the editor: the list being asked
+// of somewhere else. one object for the life of the editor, changed in place
+//   ask            { action, param, key, result (a Promise), controller, isWaited } | null
+//   choosePending  { isTab } | null: Enter was pressed while the list was waited for
+const slashStoreField = StateField.define({
+  create: () => ({ ask: null, choosePending: null }),
+  update: (value) => value,
+});
+
+// the open slash menu, or null:
+//   pos     of the "/", or of the first character of the direct trigger
+//   index   the item marked
+//   list    the last list that arrived from somewhere else:
+//           { key, actionName, itemList, isFailed } | null
 export const slashField = StateField.define({
   create: () => null,
   update(value, transaction) {
@@ -37,13 +58,16 @@ export const slashField = StateField.define({
     let valueNext = value;
     for (const effect of transaction.effects) if (effect.is(slashEnd)) return null;
     if (valueNext) {
-      if (transaction.docChanged) valueNext = { pos: transaction.changes.mapPos(valueNext.pos, 1), index: 0 };
-      for (const effect of transaction.effects) if (effect.is(slashIndexSet)) valueNext = { ...valueNext, index: effect.value };
+      if (transaction.docChanged) valueNext = { ...valueNext, pos: transaction.changes.mapPos(valueNext.pos, 1), index: 0 };
+      for (const effect of transaction.effects) {
+        if (effect.is(slashIndexSet)) valueNext = { ...valueNext, index: effect.value };
+        else if (effect.is(slashListSet)) valueNext = { ...valueNext, index: 0, list: effect.value };
+      }
       if (!slashRead(state, valueNext.pos)) valueNext = null;
     }
     if (!valueNext && transaction.docChanged && transaction.isUserEvent('input.type')) {
       const pos = slashStartPosGet(state);
-      if (pos >= 0) valueNext = { pos, index: 0 };
+      if (pos >= 0) valueNext = { pos, index: 0, list: null };
     }
     return valueNext;
   },
@@ -74,7 +98,20 @@ function slashContextGet(state, pos) {
   };
 }
 
-// the position of a "/" just typed that opens the menu, or -1
+// the actions offered at a place, by their names, and the direct triggers
+// whose action is among them
+function slashOfferGet(state, context) {
+  const config = liveConfigGet(state);
+  // a document of one line offers only what stands in a line
+  const actionList = slashActionListGet(config)
+    .filter((action) => (!context.isOneLine || action.isInLine) && (!action.isOffered || action.isOffered(context)));
+  const actionByName = slashActionByNameBuild(actionList);
+  const actionGet = (name) => actionByName.get(name);
+  return { actionList, actionGet, triggerList: slashTriggerListBuild(config.slashTriggerList, actionGet) };
+}
+
+// the position of a "/" just typed that opens the menu, or of the first
+// character of a direct trigger just typed; -1 when nothing opens
 function slashStartPosGet(state) {
   const config = liveConfigGet(state);
   if (config.isSlashEnabled === false || state.readOnly) return -1;
@@ -83,15 +120,23 @@ function slashStartPosGet(state) {
   if (!range.empty || range.head === 0) return -1;
   const line = state.doc.lineAt(range.head);
   const lineBefore = state.doc.sliceString(line.from, range.head);
-  if (!lineBefore.endsWith('/')) return -1;
-  // what follows on the screen: the closing marks of styled text are not
-  // shown, so a "/" typed at the end of bold text has nothing after it
-  const afterFrom = runCloseChainAt(state, range.head).to;
-  if (!slashTriggerIs(lineBefore, state.doc.sliceString(afterFrom, Math.min(line.to, afterFrom + 1)))) return -1;
+  let pos = -1;
+  if (lineBefore.endsWith('/')) {
+    // what follows on the screen: the closing marks of styled text are not
+    // shown, so a "/" typed at the end of bold text has nothing after it
+    const afterFrom = runCloseChainAt(state, range.head).to;
+    if (slashTriggerIs(lineBefore, state.doc.sliceString(afterFrom, Math.min(line.to, afterFrom + 1)))) pos = range.head - 1;
+  }
+  if (pos < 0) {
+    if (!Array.isArray(config.slashTriggerList) || config.slashTriggerList.length === 0) return -1;
+    const trigger = slashTriggerMatch(lineBefore, slashOfferGet(state, slashContextGet(state, range.head)).triggerList);
+    if (!trigger) return -1;
+    pos = range.head - trigger.text.length;
+  }
   for (let node = syntaxTree(state).resolveInner(range.head, -1); node; node = node.parent) {
     if (NODE_NO_SLASH_SET.has(node.name)) return -1;
   }
-  return range.head - 1;
+  return pos;
 }
 
 // the slash text of an open menu read: { pos, head, text, parsed, context,
@@ -99,24 +144,59 @@ function slashStartPosGet(state) {
 function slashRead(state, pos) {
   const range = state.selection.main;
   if (!range.empty || range.head <= pos) return undefined;
-  if (state.doc.sliceString(pos, pos + 1) !== '/') return undefined;
   if (state.doc.lineAt(pos).to < range.head) return undefined;
   const context = slashContextGet(state, pos);
-  // a document of one line offers only what stands in a line
-  const actionList = slashActionListGet(liveConfigGet(state))
-    .filter((action) => (!context.isOneLine || action.isInLine) && (!action.isOffered || action.isOffered(context)));
-  const actionByName = slashActionByNameBuild(actionList);
+  const { actionList, actionGet, triggerList } = slashOfferGet(state, context);
   const text = state.doc.sliceString(pos, range.head);
-  const parsed = slashTextParse(text, (name) => actionByName.get(name));
+  const parsed = slashTextParse(text, actionGet, triggerList);
   if (parsed.mode === SLASH_MODE_END) return undefined;
   return { pos, head: range.head, text, parsed, context, actionList };
+}
+
+const thenableIs = (value) => Boolean(value) && typeof value.then === 'function';
+
+const itemListNormalize = (itemList) => (Array.isArray(itemList) ? itemList : [])
+  .filter(Boolean)
+  .map((item) => ({ id: String(item.id), label: item.label ?? String(item.id), detail: item.detail || '', item }));
+
+// the items of a parameter: { itemList, isLoading, isFailed }
+// a list answered at once is asked again for every state, as cheap as it is;
+// one answered as a Promise is asked once for a parameter: while it is waited
+// for, the last list that arrived for this action stays
+function slashItemListAsk(state, value, parsed, context) {
+  const store = state.field(slashStoreField);
+  const key = `${parsed.action.name}\n${parsed.param}`;
+  let { ask } = store;
+  if (!ask || ask.key !== key || ask.action !== parsed.action) {
+    // the answer of the parameter before is no longer waited for
+    if (ask) ask.controller.abort();
+    store.ask = null;
+    if (ask) store.choosePending = null;
+    const controller = new AbortController();
+    let result;
+    try {
+      result = parsed.action.param.itemListGet(parsed.param, { ...context, signal: controller.signal });
+    } catch (error) {
+      console.warn(`[live-editor] the slash action "${parsed.action.name}" failed to list`, error);
+      result = [];
+    }
+    if (!thenableIs(result)) return { itemList: itemListNormalize(result), isLoading: false, isFailed: false };
+    ask = { action: parsed.action, param: parsed.param, key, result, controller, isWaited: false };
+    store.ask = ask;
+  }
+  const list = value.list && value.list.actionName === parsed.action.name ? value.list : null;
+  if (list && list.key === key) return { itemList: list.itemList, isLoading: false, isFailed: list.isFailed === true };
+  return { itemList: list ? list.itemList : [], isLoading: true, isFailed: false };
 }
 
 const slashViewByState = new WeakMap();
 
 // what the menu shows for a state, or undefined when it is closed:
-//   { pos, head, mode, query | action + param, itemList, index, context }
+//   { pos, head, mode, query | action + param, trigger, itemList, index, context,
+//     isLoading, isFailed }
 // itemList: [{ id, label, detail, action? , item? }]
+// isLoading: its list is asked of somewhere else and has not arrived (itemList
+// is then the list it had); isFailed: it could not be asked
 export function slashViewGet(state) {
   const value = state.field(slashField, false);
   if (!value) return undefined;
@@ -125,18 +205,14 @@ export function slashViewGet(state) {
   let view;
   if (read) {
     const { parsed, context } = read;
-    let itemList = [];
+    let listed = { itemList: [], isLoading: false, isFailed: false };
     if (parsed.mode === SLASH_MODE_ACTION) {
-      itemList = slashActionMatchList(read.actionList, parsed.query)
+      listed.itemList = slashActionMatchList(read.actionList, parsed.query)
         .map((action) => ({ id: action.name, label: action.label, detail: action.description, action }));
     } else {
-      try {
-        itemList = (parsed.action.param.itemListGet(parsed.param, context) || [])
-          .map((item) => ({ id: String(item.id), label: item.label ?? String(item.id), detail: item.detail || '', item }));
-      } catch (error) {
-        console.warn(`[live-editor] the slash action "${parsed.action.name}" failed to list`, error);
-      }
+      listed = slashItemListAsk(state, value, parsed, context);
     }
+    const { itemList } = listed;
     view = {
       pos: read.pos,
       head: read.head,
@@ -144,20 +220,81 @@ export function slashViewGet(state) {
       query: parsed.query,
       action: parsed.action,
       param: parsed.param,
+      trigger: parsed.trigger,
       itemList,
       index: itemList.length === 0 ? 0 : Math.min(value.index, itemList.length - 1),
       context,
+      isLoading: listed.isLoading,
+      isFailed: listed.isFailed,
     };
   }
   slashViewByState.set(state, view);
   return view;
 }
 
+// The lists asked of somewhere else, awaited. A list that arrives is put
+// into the state (slashListSet) when its parameter is still the one typed;
+// else it is dropped. Enter pressed while it was waited for chooses its first
+// item when it arrives.
+const slashAskPlugin = ViewPlugin.fromClass(class {
+  constructor(view) {
+    this.view = view;
+    this.isDestroyed = false;
+  }
+
+  update(update) {
+    const { state } = update;
+    const store = state.field(slashStoreField);
+    const slashView = slashViewGet(state);
+    if (!slashView) {
+      if (store.ask) store.ask.controller.abort();
+      store.ask = null;
+      store.choosePending = null;
+      return;
+    }
+    // back among the actions: no parameter is asked any more
+    if (slashView.mode === SLASH_MODE_ACTION && store.ask) {
+      store.ask.controller.abort();
+      store.ask = null;
+      store.choosePending = null;
+    }
+    const { ask } = store;
+    if (!ask || ask.isWaited) return;
+    ask.isWaited = true;
+    Promise.resolve(ask.result).then(
+      (itemList) => this.arrive(ask, itemList, false),
+      (error) => {
+        if (!ask.controller.signal.aborted) console.warn(`[live-editor] the slash action "${ask.action.name}" failed to list`, error);
+        this.arrive(ask, [], true);
+      },
+    );
+  }
+
+  arrive(ask, itemList, isFailed) {
+    if (this.isDestroyed) return;
+    const { view } = this;
+    const store = view.state.field(slashStoreField);
+    // the parameter changed, or the menu closed, while it was asked: dropped
+    if (store.ask !== ask || !view.state.field(slashField, false)) return;
+    view.dispatch({ effects: slashListSet.of({ key: ask.key, actionName: ask.action.name, itemList: itemListNormalize(itemList), isFailed }) });
+    const pending = store.choosePending;
+    store.choosePending = null;
+    if (pending && !isFailed) slashChoose(view, 0, pending);
+  }
+
+  destroy() {
+    this.isDestroyed = true;
+    const store = this.view.state.field(slashStoreField, false);
+    if (store?.ask) store.ask.controller.abort();
+  }
+});
+
 // an item of the menu chosen: by Enter or a press (isTab false), or by Tab
 export function slashChoose(view, itemIndex, { isTab = false } = {}) {
   const slashView = slashViewGet(view.state);
   const item = slashView?.itemList[itemIndex];
   if (!item) return false;
+  view.state.field(slashStoreField).choosePending = null;
   let effect;
   try {
     if (slashView.mode === SLASH_MODE_ACTION) {
@@ -237,25 +374,27 @@ function slashIndexMove(view, delta) {
   return true;
 }
 
+// Enter or Tab on the menu: the item marked is chosen. while its list is
+// waited for, the key is kept and chooses the first item of the list when it
+// arrives: what was typed is what is searched
+function slashKeyChoose(view, isTab) {
+  const slashView = slashViewGet(view.state);
+  if (!slashView) return false;
+  if (slashView.isLoading) {
+    view.state.field(slashStoreField).choosePending = { isTab };
+    return true;
+  }
+  return slashView.itemList.length > 0 ? slashChoose(view, slashView.index, { isTab }) : false;
+}
+
 // the keys of the menu come before every other key of the editor, and only
-// while the menu lists something; Escape closes the menu alone
+// while the menu lists something (or waits for its list); Escape closes the
+// menu alone
 const slashKeymap = Prec.highest(keymap.of([
   { key: 'ArrowDown', run: (view) => slashIndexMove(view, 1) },
   { key: 'ArrowUp', run: (view) => slashIndexMove(view, -1) },
-  {
-    key: 'Enter',
-    run(view) {
-      const slashView = slashViewGet(view.state);
-      return slashView && slashView.itemList.length > 0 ? slashChoose(view, slashView.index) : false;
-    },
-  },
-  {
-    key: 'Tab',
-    run(view) {
-      const slashView = slashViewGet(view.state);
-      return slashView && slashView.itemList.length > 0 ? slashChoose(view, slashView.index, { isTab: true }) : false;
-    },
-  },
+  { key: 'Enter', run: (view) => slashKeyChoose(view, false) },
+  { key: 'Tab', run: (view) => slashKeyChoose(view, true) },
   {
     key: 'Escape',
     run(view) {
@@ -266,4 +405,4 @@ const slashKeymap = Prec.highest(keymap.of([
   },
 ]));
 
-export const slashExtension = [slashField, slashKeymap];
+export const slashExtension = [slashStoreField, slashField, slashAskPlugin, slashKeymap];

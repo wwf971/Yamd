@@ -4,13 +4,14 @@ import { SLASH_MODE_ACTION } from './slash-grammar.js';
 
 // The slash menu: the actions matching what was typed after "/", or the
 // items of the parameter of an action. It draws the state and nothing
-// else: the keys are the editor's (slash-state.js).
+// else: the keys are the editor's (slash-state.js). A list asked of
+// somewhere else says that it is searching, the list it had kept under it.
 //
 //   data     { slashView, rect }   what to list, and where the "/" is on the screen
 //   onEvent  ('itemChoose', { index })
 export function SlashMenu({ data, onEvent }) {
   const { slashView, rect } = data;
-  const { itemList, index, mode, action } = slashView;
+  const { itemList, index, mode, action, isLoading, isFailed } = slashView;
   const listRef = React.useRef(null);
 
   React.useEffect(() => {
@@ -33,12 +34,14 @@ export function SlashMenu({ data, onEvent }) {
       {mode === SLASH_MODE_ACTION ? null : (
         <div className="lv-slash-head">
           <span className="lv-slash-head-name">{action.label}</span>
-          <span className="lv-slash-head-note">{slashView.param === '' ? (action.param.placeholder || '') : ''}</span>
+          <span className="lv-slash-head-note">{isLoading ? 'Searching…' : slashView.param === '' ? (action.param.placeholder || '') : ''}</span>
         </div>
       )}
-      <div className="lv-slash-list" ref={listRef}>
+      <div className={`lv-slash-list${isLoading ? ' is-loading' : ''}`} ref={listRef}>
         {itemList.length === 0 ? (
-          <div className="lv-slash-empty">{action?.param?.emptyText || 'Nothing matches'}</div>
+          <div className="lv-slash-empty">
+            {isLoading ? 'Searching…' : isFailed ? 'The list could not be read' : slashView.param === '' ? (action?.param?.placeholder || action?.param?.emptyText || 'Nothing matches') : (action?.param?.emptyText || 'Nothing matches')}
+          </div>
         ) : itemList.map((item, itemIndex) => (
           <div
             key={item.id}

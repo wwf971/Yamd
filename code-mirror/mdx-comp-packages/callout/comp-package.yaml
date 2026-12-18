@@ -1,0 +1,8 @@
+# The package "callout": what it is, read by the build (script/package-build.mjs) and written into
+# its manifest. Its components say the rest themselves (compDefine in Callout.jsx).
+# design: doc/README.md; the format: code-mirror/doc/comp-package.md#a-package
+name: callout
+version: 1.0.0
+label: Callout
+says: "A framed note that stands out of the text: for something to know, something done, something to be careful with, something wrong. Its text is Markdown."
+entry: ./index.js

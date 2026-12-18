@@ -1,0 +1,12 @@
+# This file lets a doc page framework find the live editor as a package, by its name: a page that
+# lists the package imports the editor as
+#
+#   import { LiveEditor, liveConfigBuild } from '@react-doc-package/yamd-code-mirror/src/index.js';
+#
+# and needs no path to where this folder lies. Its name and place are fixed (the root of the
+# package), every key is required. The editor itself knows nothing of the framework: what a host
+# imports is src/index.js, documented in doc/README.md.
+name: yamd-code-mirror
+description: "A live editor of Markdown and MDX text on CodeMirror 6: the text is the only thing a document keeps, and it is drawn while it is edited. Syntaxes, kinds, document modes, components and their packages are a config of the host"
+# the packages this one needs: none
+packageDependList: []

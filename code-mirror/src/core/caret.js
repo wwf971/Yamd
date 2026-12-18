@@ -64,13 +64,14 @@ export function seamChainAt(chainList, pos) {
 // selection holds what it shows, not the marks before it (a word of bold
 // text selected is bold text, its marks outside)
 //   isSelectionStart   pos is the start of a selection that is not empty
-//   isEndStopKept      the end of a chain whose last seam is an end stop
-//                      (after a code block) is a place of its own: the arrow
-//                      keys stop there; a press, Up, Down, Home, End do not
+//   isEndStopKept      a stop of the chain is a place of its own: the end of
+//                      a seam that is an end stop (after a code block), a
+//                      position a seam names (stopList: before a code block).
+//                      the arrow keys stop there; a press, Up, Down, Home, End do not
 export function caretCanonicalGet(chainList, pos, isSelectionStart = false, isEndStopKept = false) {
   const chain = seamChainAt(chainList, pos);
   if (!chain) return pos;
-  if (isEndStopKept && pos === chain.to && chain.seamList.some((seam) => seam.to === chain.to && seam.isEndStop)) return pos;
+  if (isEndStopKept && chain.seamList.some((seam) => (seam.isEndStop && seam.to === pos) || (seam.stopList || []).includes(pos))) return pos;
   if (isSelectionStart) return chain.to;
   let canonical = chain.from;
   for (const seam of chain.seamList) {
@@ -109,9 +110,23 @@ function caretMove(view, isForward, isExtended) {
       const moved = atomicSkip(view, view.moveByChar(EditorSelection.cursor(pos), isForward).head, isForward ? 1 : -1);
       if (moved === pos) break;
       pos = moved;
-      if (canonical(pos) !== start) break;
+      // a place on the screen in the way the key goes: a chain may keep the
+      // caret past where the key went (the code after the bullet of an item,
+      // Left from before the block): the key goes on past it
+      const place = canonical(pos);
+      if (place !== start && (isForward ? place > range.head : place < range.head)) break;
     }
-    if (!isExtended || pos === range.anchor) return EditorSelection.cursor(canonical(pos));
+    if (!isExtended || pos === range.anchor) {
+      // a stop of the chain landed in, between where the caret was and where
+      // the chain keeps it, comes first (the place before a code block beside
+      // a bullet, entered from the line above)
+      const place = canonical(pos);
+      const chain = seamChainAt(chainList, pos);
+      const stopList = chain ? chain.seamList.flatMap((seam) => [...(seam.stopList || []), ...(seam.isEndStop ? [seam.to] : [])]) : [];
+      const between = stopList.filter((stop) => (isForward ? stop > range.head && stop < place : stop < range.head && stop > place));
+      if (between.length > 0) return EditorSelection.cursor(isForward ? Math.min(...between) : Math.max(...between));
+      return EditorSelection.cursor(place);
+    }
     const isHeadStart = pos < range.anchor;
     return EditorSelection.range(
       caretCanonicalGet(chainList, range.anchor, !isHeadStart),

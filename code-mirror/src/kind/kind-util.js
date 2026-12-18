@@ -129,12 +129,66 @@ export function lineListGet(doc, from, to, excludeList = []) {
   return result;
 }
 
+// The info of a fence: what stands after its opening marks, on their line.
+// Its first word is the language (a word with no "="); after it, options, a
+// name and a value each, or a name alone:
+//
+//   ```py view=icon title="a.py" lineNumbers=5
+//
+//   { lang: 'py', optionByName: { view: 'icon', title: 'a.py', lineNumbers: '5' } }
+//
+// A value is the text as written, its quotes taken off; a name alone has the
+// value true. The options are kept in their order, so writing them back
+// (fenceInfoWrite) changes only what was changed.
+export function fenceInfoRead(info) {
+  const text = String(info ?? '').trim();
+  const tokenList = [];
+  const pattern = /([^\s=]+)=(?:"([^"]*)"|'([^']*)'|(\S*))|(\S+)/g;
+  for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+    if (match[1] !== undefined) tokenList.push({ name: match[1], value: match[2] ?? match[3] ?? match[4] ?? '' });
+    else tokenList.push({ word: match[5] });
+  }
+  const lang = tokenList.length > 0 && tokenList[0].word !== undefined ? tokenList[0].word : '';
+  const optionByName = {};
+  tokenList.forEach((token, index) => {
+    if (token.name !== undefined) optionByName[token.name] = token.value;
+    else if (index > 0 || lang === '') optionByName[token.word] = true;
+  });
+  return { lang, optionByName };
+}
+
+// the info of a fence written: an option of the value undefined, null or
+// false is left out, one of the value true is its name alone
+export function fenceInfoWrite({ lang = '', optionByName = {} }) {
+  const partList = lang ? [String(lang)] : [];
+  for (const [name, value] of Object.entries(optionByName)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (value === true) partList.push(name);
+    else if (/^[^\s"'=]+$/.test(String(value))) partList.push(`${name}=${value}`);
+    else partList.push(`${name}="${String(value).replace(/"/g, "'")}"`);
+  }
+  return partList.join(' ');
+}
+
+// a change of a range made the smallest: what the old and the new text share
+// at their start and their end is left as it is
+export function changeShrink(state, change) {
+  const old = state.doc.sliceString(change.from, change.to);
+  const insert = String(change.insert ?? '');
+  let start = 0;
+  while (start < old.length && start < insert.length && old[start] === insert[start]) start += 1;
+  let end = 0;
+  while (end < old.length - start && end < insert.length - start && old[old.length - 1 - end] === insert[insert.length - 1 - end]) end += 1;
+  return { from: change.from + start, to: change.to - end, insert: insert.slice(start, insert.length - end) };
+}
+
 // a fenced code block read: its fences, its language, and its lines as the
 // text they are, the indentation of the block taken off
-//   { openFrom, openTo, infoTo, lang, closeFrom, closeTo, isClosed,
+//   { openFrom, openTo, infoTo, lang, optionByName, closeFrom, closeTo, isClosed,
 //     contentFrom, contentTo, indent, raw }
-// contentFrom / contentTo: the lines between the fences (contentTo <
-// contentFrom when there is none)
+// openTo: the end of its opening marks; infoTo: the end of their line (its
+// info stands between the two: fenceInfoRead). contentFrom / contentTo: the
+// lines between the fences (contentTo < contentFrom when there is none)
 export function fenceRead(node, context) {
   const { doc } = context;
   const markList = node.getChildren('CodeMark');
@@ -145,7 +199,7 @@ export function fenceRead(node, context) {
   const close = markList.length > 1 && doc.lineAt(markList[markList.length - 1].from).number > lineOpen.number
     ? markList[markList.length - 1]
     : undefined;
-  const info = node.getChild('CodeInfo');
+  const info = fenceInfoRead(doc.sliceString(open.to, lineOpen.to));
   const indent = open.from - lineOpen.from;
   const lineContentLast = close ? doc.lineAt(close.from).number - 1 : lineLast.number;
   const lineTextList = [];
@@ -160,7 +214,8 @@ export function fenceRead(node, context) {
     openFrom: open.from,
     openTo: open.to,
     infoTo: lineOpen.to,
-    lang: info ? doc.sliceString(info.from, info.to).trim().split(/\s+/)[0] : '',
+    lang: info.lang,
+    optionByName: info.optionByName,
     closeFrom: close?.from,
     closeTo: close?.to,
     isClosed: Boolean(close),

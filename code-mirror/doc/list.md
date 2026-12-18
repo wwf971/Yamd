@@ -87,7 +87,8 @@ What is typed in an item must be read as the item's, by Markdown's own rules ([a
 | a line of code in a block of an item (Shift + Enter, or Enter on a line but the last) | the new line at the item's text column, or at the indentation of the line when it is deeper: never left of the column, where the line would leave the item and close the fence |
 | Enter at the end of the last line of a code block that ends its item | the block is left: the next item ([the code block](../src/builtin/code/code.md#edited)) |
 | text typed after a code block (a press beside it, or Right at the end of its last line) | a line of its own under it, at the item's text column: more of the item |
-| Backspace right before a block (a table, a component, a code block) right under a list | the block goes into the item right above it: its lines at the item's text column (`listUnitJoinGet`); an item with nothing but its marker takes it as its text, beside the bullet. So a block written under a list is made an element of it, and `- ` typed above a block, then Backspace before it, makes it an item of its own |
+| Backspace right before a block (a table, a component, a code block) right under a list | the block goes into the item right above it: its lines at the item's text column (`listUnitJoinGet`); an item with nothing but its marker takes it as its text, beside the bullet. So a block written under a list is made an element of it |
+| `- ` (or `1. `) typed right before a block (the caret on its left) | the `-` goes to a line of its own above the block, then the space makes the block the text of that new item, beside its bullet (`core/unit.js`) |
 | Enter right after a table that ends its item | the table ends: the next item (`4.` after `3.`, the numbers after it counted again) |
 | Enter right after any other block that ends its item (a component, a formula, a picture, a block marked by a comment) | the next item, under the block (`listUnitEnterGet`); with more of the item after the block, a line of its own under it at the text column |
 | Enter right before a block that is the text of an item (beside its bullet) | an empty item above it, the block's item after it (`listUnitEnterBeforeGet`) |
@@ -100,6 +101,15 @@ What is typed in an item must be read as the item's, by Markdown's own rules ([a
 | a block put by the slash | every line at the text column ([above](#editing)) |
 
 A change the editor makes itself (a level, a block put, a code block's fences) moves whole lines and is written as it is meant (`filter: false`); the frames of things keep what the author types from breaking a block ([The frame of a thing](kind.md#the-frame-of-a-thing)).
+
+## Moving by dragging
+
+A list item, with all it holds, and a block on lines of its own (a code block, a table, a component, a formula on a row) are moved by dragging (`list/block-drag.js`):
+
+- **The grip** shows beside the thing the pointer is over: left of the bullet of an item, left of a block. Pressed and moved, it drags the thing; what is dragged is shaded where it stands, and a line shows where it would go. Escape leaves it where it was.
+- **Where it goes** is the place nearest the pointer: between the items of a list, before or after a list, between blocks outside lists (never inside a block drawn as one). **How deep** follows the pointer going right or left: dragged right, it is a child of the item above; left, an item of a list further out. The line starts where its marker would stand.
+- **What it becomes**: an item stays an item, of the list it is dropped in (its marker that list's own: a bullet, or the next number, the numbers counted again), or of a new list of its own between blocks. A block dropped in a list becomes an item of it, the block beside the bullet; dropped between blocks outside lists, it stays a block.
+- **One change of the text**, one step of undo: the thing taken out (a blank line it would leave double goes with it; a numbered list it leaves keeps its first number), written where it is dropped at the indentation of its place (what it holds keeps its own indentation within it), blank lines put where Markdown needs them, none between items.
 
 ## A task
 

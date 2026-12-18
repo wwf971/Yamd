@@ -2,6 +2,8 @@
 
 In an `.mdx` document the default syntaxes also read JSX, `{expressions}` and import / export lines (`syntax/syntax-mdx.js`), and a tag that names a **component** of the config is drawn as that component. A Markdown document names components by a **marker comment** instead, and a component may also be named by a **Markdown form of its own** (`$a^2$` names a formula). All three forms reach a component the same way.
 
+This document is about how a component is written in a document and how the editor treats its source. The contract of a component in one place (what it is given, its views, its properties) and how components are gathered into packages are in [Components and their packages](comp-package.md).
+
 ## What is read
 
 ```text
@@ -54,6 +56,8 @@ compDefine(Callout, {
   form,                                  // optional: a Markdown form of its own (below)
   isEditOwn: false,                      // it edits its data itself (below)
   editModeList,                          // the ways it is edited (below)
+  viewList,                              // the ways it is displayed (below)
+  propDefineList,                        // its properties, declared (below)
 });
 ```
 
@@ -67,6 +71,8 @@ compDefine(Callout, {
 | `form` | a Markdown form of its own instead of a tag ([below](#a-markdown-form-of-its-own)) |
 | `isEditOwn` | it changes its data itself, where it stands ([below](#a-component-that-edits-itself)) |
 | `editModeList` | the ways it is edited, the first its default ([below](#edit-modes)) |
+| `viewList` | the ways it is displayed, the first its default ([below](#views)) |
+| `propDefineList` | its properties, declared: their names, types and defaults ([below](#properties)) |
 
 A component is given the three props of every component here:
 
@@ -76,16 +82,21 @@ data     { compName, form, props, children, raw, lang }
            what stands between the tags, as text. raw, lang: the marked block, or the text its
            Markdown form holds
 data.parsed   what its Markdown form read of the syntax tree to draw it (never written back)
-config   { mode, format, isReadOnly, isInline, isEditing, editMode, editModeList, isNew, place,
-           label, ChildrenRender, liveConfig }
+config   { mode, format, isReadOnly, isInline, isEditing, editMode, editModeList, view, viewList,
+           propDefineList, isNew, place, label, ChildrenRender, ChildrenEdit, liveConfig, assetUrlGet }
            the document it is drawn in. isInline: it is drawn in a line. isEditing: an edit of its
-           own is open, editMode its name ('' when none); isNew: it is not in the text yet.
+           own is open, editMode its name ('' when none); view: the name of the view this instance
+           is displayed in ('' for a component that declares none); isNew: it is not in the text yet.
            ChildrenRender { text, className }: Markdown drawn the way the document draws it.
            ChildrenEdit { text, className, extensionList, onEvent }: Markdown edited the way the
            document edits it, an editor of its config and format (a field of the component: the
-           cell of a table). liveConfig: for a component holding an editor of its own
+           cell of a table). liveConfig: for a component holding an editor of its own.
+           assetUrlGet: where what the document names lies, as the host says
+           (comp-package.md#addresses)
 onEvent  what it asks of the document
-           ('propsChange', { props })        its props, merged a key at a time
+           ('propsChange', { props })        its props, merged a key at a time (a value undefined
+                                             takes a prop away)
+           ('viewSet', { view })             the view of this instance, written into its source
            ('rawChange', { raw })            the text of its marked block, or of its form
            ('childrenChange', { children })  what stands between its tags
            ('sourceReveal')                  its source opened, in the room it took
@@ -114,6 +125,40 @@ How a component stands among the text is its own, not the document's: one layout
 | `inline` | as wide as it draws, in a line of text: a counter, a badge, a key, a formula | at the caret, in the line |
 
 **An inline component written alone on a line is still inline.** `- <Counter count={1} />` is an item whose text is a counter: the counter is as wide as it draws, the caret after it stands right after it, and text typed there goes on in its line (`- <Counter count={1} /> clicks`), as MDX reads it. It never takes the row of its item.
+
+### Views
+
+A component may be displayed in more than one way: a callout in full or as one tight block, a picture or an icon that opens it. It declares the ways, the first one its default:
+
+```js
+compDefine(Picture, {
+  viewList: [
+    { name: 'full', label: 'Full', description: 'shown where it stands' },
+    { name: 'icon', label: 'Icon', description: 'a tile that opens it' },
+  ],
+});
+```
+
+- **The view of one instance is kept in its source**: the prop `view` of its tag (`<Picture src="…" view="icon" />`), `view=` of its marker, or a `props.view` its Markdown form reads and writes. The default view is written by leaving the prop out.
+- **The component is told** (`config.view`) and draws that way.
+- **The bar of the component offers its views** as one switch; choosing one writes it (`viewSet`). Where the document is only read, a reader sees the view the author chose.
+
+A view is part of what the document says, so choosing one changes the text and may change the height of the component. That is the document changing. An edit mode (below) is different: opening one moves nothing.
+
+### Properties
+
+A component declares its properties, so that the editor can offer them and a list of components can show them:
+
+```js
+compDefine(Callout, {
+  propDefineList: [
+    { name: 'kind', type: 'choice', label: 'Kind', default: 'info', choiceList: ['info', 'success', 'warning', 'error'] },
+    { name: 'title', type: 'text', label: 'Title', default: '' },
+  ],
+});
+```
+
+A type is `text`, `number`, `boolean`, `choice` or `address`. The bar of the component has a button **Properties**: a small panel floats under the bar, one field a property, and what is set there is written into the source (a property set to its default is left out). A component reads its props by its declarations with `compPropRead(comp, props)`, which answers each property with its type and its default. The details are in [Properties](comp-package.md#properties).
 
 ### A Markdown form of its own
 
@@ -195,7 +240,7 @@ A field of a component in which Markdown is typed (the cell of a table) is an ed
 | state | drawn |
 | --- | --- |
 | read, or edited and not opened | the component in place of its source, as one unit, as its [layout](#layout) says: a selection dragged across it and the arrow keys leave it drawn |
-| the pointer over it, in an edited document | a small bar: its label, the switch of its own [edit modes](#edit-modes) when it has any, **Source** when it offers it, **Remove** |
+| the pointer over it, in an edited document | a small bar: its label, the switch of its [views](#views) when it has more than one, the switch of its own [edit modes](#edit-modes) when it has any, **Properties** when it declares some, **Source** when it offers it, **Remove** |
 | an edit of its own open | drawn by the component for that mode, in the room it took; the bar stays, with the tools of the mode |
 | its source opened (**Source**) | its source, **in the room the component took**: tags as tags, what stands between them as the Markdown it is, the marked block as code. Nothing around it moves ([The source of a unit](kind.md#the-source-of-a-unit)) |
 | a tag naming no component of the config | its source, as a tag |

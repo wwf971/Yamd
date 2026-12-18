@@ -16,6 +16,14 @@ import { modeListDefault } from './doc-prop.js';
 //   extension          a MarkdownConfig of @lezer/markdown (or a list of them)
 //   compositeNodeList  its block nodes that hold blocks (a JSX element holds
 //                      paragraphs and lists), so the blocks inside are read
+//   reparseKeyGet(doc) optional, for a syntax that reads the start of a text by
+//                      what stands further down (a block of properties is one
+//                      only once its closing line is there). the parser keeps
+//                      what it read of a part of the text that did not change,
+//                      so such a start would stay as it was read: when the key
+//                      this answers (a text) changes, the document is parsed anew
+//   editorExtension    optional: CodeMirror extensions an editor reading this
+//                      syntax needs (a key of its own)
 export function syntaxDefine(options) {
   const name = String(options?.name || '').trim();
   if (!name) throw new Error('syntaxDefine: a syntax needs a name');
@@ -24,6 +32,8 @@ export function syntaxDefine(options) {
     formatList: Array.isArray(options.formatList) ? options.formatList.map(String) : undefined,
     extension: options.extension,
     compositeNodeList: Array.isArray(options.compositeNodeList) ? options.compositeNodeList.map(String) : [],
+    reparseKeyGet: typeof options.reparseKeyGet === 'function' ? options.reparseKeyGet : undefined,
+    editorExtension: options.editorExtension || [],
   });
 }
 

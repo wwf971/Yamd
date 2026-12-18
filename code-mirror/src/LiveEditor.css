@@ -12,6 +12,13 @@
 @property --lv-li-digit { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --lv-li-num-pad { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @property --lv-quote-step { syntax: '<length>'; inherits: true; initial-value: 0px; }
+/* the bullet and the room after a marker too: a bullet beside a line of
+   code (a code block that is the text of an item) is as large as beside text */
+@property --lv-li-dot-size { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --lv-li-mark-gap { syntax: '<length>'; inherits: true; initial-value: 0px; }
+/* where the code of a line of code starts, worked out on the line: the bullet
+   in it, in the size of the text, stands back by as much */
+@property --lv-code-lead { syntax: '<length>'; inherits: true; initial-value: 0px; }
 /* the left edge of a line, a length too: what stands beside a code block
    (core/unit.js) reads where its ground starts */
 @property --lv-edge { syntax: '<length>'; inherits: true; initial-value: 0px; }
@@ -23,6 +30,8 @@
   --lv-border: hsl(0, 0%, 88%);
   --lv-accent: hsl(212, 70%, 42%);
   --lv-code-bg: hsl(0, 0%, 95.5%);
+  /* the ground of the properties of a document (frontmatter) */
+  --lv-fm-bg: hsl(210, 25%, 98%);
   --lv-mark-bg: hsl(50, 100%, 78%);
   /* the ground of the page: what an open source is painted on where it
      goes over what follows it */
@@ -212,10 +221,101 @@
   cursor: pointer;
 }
 
-.lv-root .lv-image img {
+/* ---------- pictures (builtin/picture/picture.md) ---------- */
+
+/* one unit, as wide as it draws: a block of its own inline, so that it never
+   breaks away from the bullet before it, and its box is the caret's height */
+.lv-root .lv-picture {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  line-height: 0;
+}
+/* leading its line (alone, or right after a list marker): its top on the first
+   row, beside the bullet */
+.lv-root .lv-picture.is-leading { vertical-align: top; }
+/* on a row of its own: the whole row, the picture placed in it */
+.lv-root .lv-picture.is-row { width: 100%; vertical-align: top; }
+.lv-root .lv-picture.is-left { text-align: left; }
+.lv-root .lv-picture.is-center { text-align: center; }
+.lv-root .lv-picture.is-right { text-align: right; }
+
+.lv-root .lv-picture-frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  line-height: 0;
+  vertical-align: top;
+}
+.lv-root .lv-picture-frame img {
   max-width: 100%;
   border-radius: 6px;
-  vertical-align: middle;
+  object-fit: contain;
+}
+.lv-root .lv-picture-missing {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--lv-code-bg);
+  color: var(--lv-muted);
+  font-size: 0.88em;
+  line-height: 1.5;
+}
+.lv-root .lv-picture-wait,
+.lv-root .lv-picture-frame.is-empty {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 6px;
+  background: var(--lv-code-bg);
+}
+
+/* its bar: over its top left corner while the pointer is on it, taking no room */
+.lv-root .lv-comp-bar.lv-picture-bar {
+  top: 6px;
+  right: auto;
+  left: 6px;
+}
+.lv-root .lv-picture-frame:hover > .lv-picture-bar,
+.lv-root .lv-picture-bar.is-open {
+  display: inline-flex;
+}
+.lv-root .lv-picture-remove {
+  padding-right: 7px;
+  padding-left: 7px;
+  font-size: 13px;
+}
+
+/* a picture on its way (picture-upload.js): the preview dimmed, a spinning circle over it */
+.lv-root .lv-picture-upload .lv-picture-frame img { opacity: 0.45; }
+.lv-root .lv-picture-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2.5px solid hsla(0, 0%, 0%, 0.14);
+  border-top-color: var(--lv-accent);
+  border-radius: 50%;
+  animation: lv-picture-spin 0.8s linear infinite;
+}
+@keyframes lv-picture-spin {
+  to { transform: rotate(360deg); }
+}
+.lv-root .lv-picture-upload-message {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 1px 4px hsla(0, 0%, 0%, 0.12);
+  color: hsl(3, 70%, 44%);
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .lv-root .lv-math-source {
@@ -323,11 +423,17 @@
 }
 
 /* the ground of a code line starts at the edge of its place, so a block of
-   a list item is a block under the text of the item */
+   a list item is a block under the text of the item.
+   --lv-code-side   the room between the ground and the code, at each side
+   --lv-ln-room     the room of the numbers of its lines, when they are numbered
+   --lv-code-lead   both: how far the code starts from the edge of its place */
 .lv-root .cm-line.lv-code-line {
+  --lv-code-side: var(--lv-code-pad);
+  --lv-ln-room: 0px;
+  --lv-code-lead: calc(var(--lv-code-side) + var(--lv-ln-room));
   position: relative;
-  padding-left: calc(var(--lv-edge) + var(--lv-code-pad));
-  padding-right: var(--lv-code-pad);
+  padding-left: calc(var(--lv-edge) + var(--lv-code-lead));
+  padding-right: var(--lv-code-side);
 }
 
 .lv-root .cm-line.lv-code-line::before {
@@ -345,15 +451,45 @@
    code give the card its room */
 .lv-root .cm-line.lv-code-first { padding-top: 0.6em; }
 /* its first line wraps before the label: no code under the label */
-.lv-root .cm-line.lv-code-line.lv-code-first { padding-right: calc(var(--lv-code-pad) + 5.5em); }
+.lv-root .cm-line.lv-code-line.lv-code-first { padding-right: calc(var(--lv-code-side) + 5.5em); }
 .lv-root .cm-line.lv-code-last { padding-bottom: 0.6em; }
 .lv-root .cm-line.lv-code-first::before { border-top-left-radius: 8px; border-top-right-radius: 8px; }
 .lv-root .cm-line.lv-code-last::before { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
 
+/* the view "plain": its lines alone, no ground and no room around them */
+.lv-root .cm-line.lv-code-line.lv-code-plain { --lv-code-side: 0px; }
+.lv-root .cm-line.lv-code-line.lv-code-plain::before { background: none; }
+.lv-root .cm-line.lv-code-plain.lv-code-first { padding-top: 0; }
+.lv-root .cm-line.lv-code-plain.lv-code-last { padding-bottom: 0; }
+
+/* numbered lines: each line says its number (data-ln) at its left, in the
+   room of the longest number of the block (--lv-ln-digit: its digits) */
+.lv-root .cm-line.lv-code-line.lv-code-numbered {
+  --lv-ln-room: calc(var(--lv-ln-digit) * 0.62em + 1em);
+}
+
+.lv-root .cm-line.lv-code-numbered::after {
+  content: attr(data-ln);
+  position: absolute;
+  top: 0;
+  left: calc(var(--lv-edge) + var(--lv-code-side));
+  width: calc(var(--lv-ln-digit) * 0.62em);
+  color: var(--lv-faint);
+  text-align: right;
+  pointer-events: none;
+  user-select: none;
+}
+
+.lv-root .cm-line.lv-code-first.lv-code-numbered::after { top: 0.6em; }
+.lv-root .cm-line.lv-code-plain.lv-code-first.lv-code-numbered::after { top: 0; }
+
 .lv-root .cm-line.lv-code-line .lv-li-mark {
-  margin-left: calc(-1 * var(--lv-li-own, var(--lv-li-step)) - var(--lv-code-pad));
-  margin-right: var(--lv-code-pad);
-  font-family: inherit;
+  margin-left: calc(-1 * var(--lv-li-own, var(--lv-li-step)) - var(--lv-code-lead));
+  margin-right: var(--lv-code-lead);
+  /* the number of an item in the size of the text, not of the code (0.86em) */
+  font-family: var(--lv-font-text, inherit);
+  font-size: calc(1em / 0.86);
+  line-height: 1;
 }
 
 .lv-root .lv-code-lang {
@@ -405,6 +541,81 @@
   cursor: default;
 }
 
+/* its title, before its language */
+.lv-root .lv-code-label-title {
+  max-width: 16em;
+  overflow: hidden;
+  padding: 3px 2px 3px 6px;
+  color: var(--lv-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* what is shown while the pointer is on the label: how the block is
+   displayed, whether its lines are numbered, and the button that takes it away */
+.lv-root .lv-code-label-tool {
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.lv-root .lv-code-label:hover .lv-code-label-tool,
+.lv-root .lv-code-label.is-editing .lv-code-label-tool {
+  display: inline-flex;
+}
+
+.lv-root .lv-code-label:hover,
+.lv-root .lv-code-label.is-editing {
+  border-radius: 6px;
+  background: var(--lv-bg);
+  box-shadow: 0 1px 4px hsla(0, 0%, 0%, 0.12);
+}
+
+.lv-root .lv-code-label-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px;
+  border-radius: 5px;
+  background: var(--lv-code-bg);
+}
+
+.lv-root .lv-code-label-seg-item,
+.lv-root .lv-code-label-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--lv-muted);
+  cursor: pointer;
+}
+
+.lv-root .lv-code-label-seg-item svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+
+.lv-root .lv-code-label-seg-item:hover,
+.lv-root .lv-code-label-button:hover {
+  color: var(--lv-fg);
+}
+
+.lv-root .lv-code-label-seg-item.is-selected {
+  background: #fff;
+  box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.12);
+  color: var(--lv-fg);
+  cursor: default;
+}
+
+.lv-root .lv-code-label-button { font-weight: 600; }
+
+.lv-root .lv-code-label-button.is-selected {
+  background: var(--lv-code-bg);
+  color: var(--lv-accent);
+}
+
 .lv-root .lv-code-label.is-read-only .lv-code-label-name:hover {
   background: transparent;
   color: var(--lv-faint);
@@ -422,7 +633,8 @@
   opacity: 0;
 }
 
-.lv-root .lv-code-label:hover .lv-code-label-remove {
+.lv-root .lv-code-label:hover .lv-code-label-remove,
+.lv-root .lv-code-label.is-editing .lv-code-label-remove {
   opacity: 1;
 }
 
@@ -452,6 +664,8 @@
   box-shadow: 0 8px 24px hsla(0, 0%, 0%, 0.1);
 }
 
+.lv-root .lv-code-label-field input.is-title { width: 170px; }
+
 .lv-root .lv-code-label-field input {
   width: 150px;
   height: 22px;
@@ -474,6 +688,278 @@
   font-size: 11px;
   white-space: nowrap;
 }
+
+/* ---------- frontmatter: the properties of a document ----------
+   its own lines on a framed ground, in the face of the page (a property is
+   a name and a value, not code); the two lines of hyphens are never shown */
+
+.lv-root .cm-line.lv-fm-line {
+  position: relative;
+  padding-left: calc(var(--lv-edge) + var(--lv-code-pad));
+  padding-right: var(--lv-code-pad);
+  font-size: 0.92em;
+  line-height: 1.7;
+}
+
+.lv-root .cm-line.lv-fm-line::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: var(--lv-pad-base);
+  bottom: 0;
+  left: var(--lv-edge);
+  border-right: 1px solid var(--lv-border);
+  border-left: 1px solid var(--lv-border);
+  background: var(--lv-fm-bg);
+}
+
+.lv-root .cm-line.lv-fm-first { padding-top: 0.45em; }
+/* its first line wraps before the caption */
+.lv-root .cm-line.lv-fm-line.lv-fm-first { padding-right: calc(var(--lv-code-pad) + 6em); }
+.lv-root .cm-line.lv-fm-last { padding-bottom: 0.45em; }
+.lv-root .cm-line.lv-fm-first::before { border-top: 1px solid var(--lv-border); border-top-left-radius: 8px; border-top-right-radius: 8px; }
+.lv-root .cm-line.lv-fm-last::before { border-bottom: 1px solid var(--lv-border); border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+
+/* a block with no line between its two lines of hyphens: shown as written */
+.lv-root .cm-line.lv-fm-line.lv-fm-bare { color: var(--lv-faint); }
+.lv-root .cm-line.lv-fm-line.lv-fm-bare::before { border: none; background: transparent; }
+
+.lv-root .lv-fm-name { color: var(--lv-muted); }
+.lv-root .lv-fm-dash { color: var(--lv-faint); }
+
+/* its caption: at the top right of its ground, taking no room */
+.lv-root .lv-fm-caption {
+  position: absolute;
+  z-index: 4;
+  top: 0.55em;
+  right: calc(var(--lv-pad-base) + 12px);
+  color: var(--lv-faint);
+  font-size: 11.5px;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ---------- a code block in its icon view (builtin/code/CodeIcon.js) ----------
+   a tile in place of its lines; its code opens in a panel floating under it */
+
+.lv-root .lv-code-icon-holder {
+  padding-left: var(--lv-edge);
+}
+
+.lv-root .lv-block-row.lv-code-icon-holder { padding-left: 0; }
+
+.lv-root .lv-code-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 2px 0;
+}
+
+.lv-root .lv-code-icon-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--lv-border);
+  border-radius: 8px;
+  background: var(--lv-code-bg);
+  color: var(--lv-fg);
+  font-size: 0.9em;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-root .lv-code-icon-tile:hover,
+.lv-root .lv-code-icon.is-open .lv-code-icon-tile {
+  border-color: hsl(212, 45%, 72%);
+  background: hsl(212, 60%, 97%);
+}
+
+.lv-root .lv-code-icon-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--lv-bg);
+  color: var(--lv-accent);
+}
+
+.lv-root .lv-code-icon-glyph svg { width: 13px; height: 13px; }
+
+.lv-root .lv-code-icon-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lv-root .lv-code-icon-count {
+  flex: none;
+  color: var(--lv-faint);
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+/* the label of the block stands beside its tile; shown with the pointer on either */
+.lv-root .lv-code-icon > .lv-code-label { opacity: 0; }
+.lv-root .lv-code-icon:hover > .lv-code-label,
+.lv-root .lv-code-icon > .lv-code-label.is-editing { opacity: 1; }
+.lv-root .lv-code-icon > .lv-code-label .lv-code-label-name { display: none; }
+.lv-root .lv-code-icon:hover > .lv-code-label .lv-code-label-tool { display: inline-flex; }
+.lv-root .lv-code-icon > .lv-code-label .lv-code-label-field { right: auto; left: 0; }
+
+/* ---------- a panel floating beside an element (comp/FloatPanel.js) ----------
+   drawn at the top of the page (a portal), so it carries its own colors */
+
+.lv-float-panel {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 14px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 30px hsla(0, 0%, 0%, 0.12), 0 1px 3px hsla(0, 0%, 0%, 0.06);
+  color: hsl(0, 0%, 9%);
+  font-size: 14px;
+}
+
+/* a picture: whether to take it away (builtin/picture) */
+.lv-float-panel.lv-picture-ask { padding: 10px 12px; }
+.lv-picture-ask-text { margin-bottom: 9px; font-size: 13.5px; }
+.lv-picture-ask-row { display: flex; justify-content: flex-end; gap: 6px; }
+.lv-picture-ask-button {
+  padding: 4px 11px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.lv-picture-ask-button:hover { background: hsl(0, 0%, 96%); }
+.lv-picture-ask-button.is-danger { border-color: hsl(3, 70%, 50%); background: hsl(3, 70%, 50%); color: #fff; }
+.lv-picture-ask-button.is-danger:hover { background: hsl(3, 70%, 45%); }
+
+/* a picture opened large, over the page (builtin/picture) */
+.lv-picture-popup {
+  position: fixed;
+  z-index: 2000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: hsla(0, 0%, 0%, 0.72);
+}
+.lv-picture-popup-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 92vw;
+  margin: 0;
+}
+.lv-picture-popup-body img {
+  max-width: 92vw;
+  max-height: 84vh;
+  border-radius: 6px;
+  background: #fff;
+  object-fit: contain;
+}
+.lv-picture-popup-body figcaption { color: hsl(0, 0%, 90%); font-size: 13px; }
+.lv-picture-popup-close {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  color: #fff;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* the properties of a component (comp/CompPropPanel.jsx) */
+.lv-float-panel.lv-prop-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  font-size: 12.5px;
+}
+
+.lv-prop-head {
+  margin-bottom: 2px;
+  color: hsl(0, 0%, 46%);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.lv-prop-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+}
+
+.lv-prop-label { flex: 0 0 24%; color: hsl(0, 0%, 30%); }
+.lv-prop-value { flex: 1 1 auto; display: flex; justify-content: flex-end; min-width: 0; }
+
+.lv-prop-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid hsl(0, 0%, 86%);
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  outline: none;
+}
+
+.lv-prop-input:focus { border-color: hsl(212, 60%, 62%); }
+
+.lv-prop-choice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 6px;
+  background: hsl(0, 0%, 95.5%);
+}
+
+.lv-prop-choice-item {
+  padding: 3px 8px;
+  border-radius: 5px;
+  color: hsl(0, 0%, 40%);
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-prop-choice-item:hover { color: hsl(0, 0%, 9%); }
+
+.lv-prop-choice-item.is-selected {
+  background: #fff;
+  box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.12);
+  color: hsl(0, 0%, 9%);
+  cursor: default;
+}
+
+/* the code of a tile: one code block, edited as in a document */
+.lv-float-panel.lv-code-panel { padding: 8px 14px; }
 
 .lv-root .tok-keyword { color: hsl(286, 44%, 40%); }
 .lv-root .tok-string, .lv-root .tok-string2 { color: hsl(140, 42%, 30%); }
@@ -558,8 +1044,14 @@
 }
 
 .lv-root .lv-comp:hover > .lv-comp-bar,
-.lv-root .lv-comp-bar.is-editing {
+.lv-root .lv-comp-bar.is-editing,
+.lv-root .lv-comp-bar.is-open {
   display: inline-flex;
+}
+
+.lv-root .lv-comp-bar-button.is-selected {
+  background: var(--lv-code-bg);
+  color: var(--lv-fg);
 }
 
 /* while an edit of the component is open: above it, from its left, so that
@@ -755,7 +1247,17 @@
 }
 
 .lv-slash-item-name { flex: none; color: hsl(212, 70%, 42%); }
-.lv-slash-item-label { flex: none; font-weight: 500; }
+/* a long label (the title of a note) gives way before its detail is lost */
+.lv-slash-item-label {
+  flex: 0 1 auto;
+  min-width: 3em;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+/* a list waited for: the list it had stays, dimmed, until the new one arrives */
+.lv-slash-list.is-loading .lv-slash-item { opacity: 0.55; }
 
 .lv-slash-item-detail {
   min-width: 0;
@@ -872,4 +1374,81 @@
 
 .lv-root .lv-bar-field:focus {
   border-color: hsl(212, 60%, 62%);
+}
+
+/* ---------- moving a thing by dragging (list/block-drag.js) ---------- */
+
+/* the grip beside a list item or a block: shown while the pointer is over it */
+.lv-root .lv-drag-grip {
+  position: absolute;
+  z-index: 6;
+  display: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--lv-faint);
+  cursor: grab;
+  touch-action: none;
+  background:
+    radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 4px 3px / 5px 5px repeat-y,
+    radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 9px 3px / 5px 5px repeat-y;
+  background-clip: content-box;
+  padding: 0 2px;
+  box-sizing: border-box;
+}
+
+.lv-root .lv-drag-grip.is-shown {
+  display: block;
+}
+
+.lv-root .lv-drag-grip:hover {
+  background-color: var(--lv-code-bg);
+  color: var(--lv-muted);
+}
+
+body.lv-dragging,
+body.lv-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* where it would go: a line at the place, from where its marker would stand */
+.lv-root .lv-drag-line {
+  position: absolute;
+  z-index: 7;
+  display: none;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--lv-accent);
+  pointer-events: none;
+}
+
+.lv-root .lv-drag-line::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid var(--lv-accent);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.lv-root .lv-drag-line.is-shown {
+  display: block;
+}
+
+/* what is dragged, shaded where it stands */
+.lv-root .lv-drag-shade {
+  position: absolute;
+  z-index: 0;
+  display: none;
+  border-radius: 6px;
+  background: hsla(212, 70%, 42%, 0.07);
+  pointer-events: none;
+}
+
+.lv-root .lv-drag-shade.is-shown {
+  display: block;
 }

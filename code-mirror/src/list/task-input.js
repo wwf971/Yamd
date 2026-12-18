@@ -19,7 +19,7 @@ const TASK_TYPED = /^(\s*(?:>\s?)*\s*)((?:[-+*]|\d{1,9}[.)])[ \t]+)?\[([ xX]?)$/
 
 // where the text is not Markdown text: a "[" there is what it is
 const NODE_CODE_SET = new Set(['FencedCode', 'CodeBlock', 'InlineCode', 'CodeText', 'HTMLBlock', 'CommentBlock', 'Comment',
-  'MdxEsm', 'MdxFlowExpression', 'MdxExpression', 'JsxOpenTag', 'JsxSelfTag', 'BlockMath', 'InlineMath']);
+  'MdxEsm', 'MdxFlowExpression', 'MdxExpression', 'JsxOpenTag', 'JsxSelfTag', 'BlockMath', 'InlineMath', 'Frontmatter']);
 
 export function taskTypedChangeGet(state, pos) {
   const line = state.doc.lineAt(pos);

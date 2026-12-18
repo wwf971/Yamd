@@ -27,7 +27,7 @@ import { compEditField } from '../comp/comp-edit.js';
 import { LiveWidget } from './widget.js';
 
 const layerEmpty = Object.freeze({
-  deco: Decoration.none, atomic: Decoration.none, coverList: [], unitList: [], seamList: [], revealList: [], revealKey: '', thingList: [],
+  deco: Decoration.none, atomic: Decoration.none, coverList: [], unitList: [], unitInlineList: [], seamList: [], revealList: [], revealKey: '', thingList: [],
 });
 
 // parts drawn that no node of the tree stands for (a component put at the
@@ -47,6 +47,15 @@ function extraPartListGet(context, layer) {
   return partList;
 }
 
+// What a kind draws by, beyond the text, the mode and the selection: a state
+// of its own (the block whose language field is open). A function (state) ->
+// value for each; when the value of one changes, both layers draw again.
+export const liveDrawDependFacet = Facet.define();
+
+function drawDependChangedIs(state, startState) {
+  return state.facet(liveDrawDependFacet).some((get) => get(state) !== get(startState));
+}
+
 // ---- the block layer ----
 
 export const liveBlockField = StateField.define({
@@ -59,6 +68,7 @@ export const liveBlockField = StateField.define({
       || state.field(docPropField) !== startState.field(docPropField)
       || state.facet(liveConfigFacet) !== startState.facet(liveConfigFacet)
       || state.field(compEditField, false) !== startState.field(compEditField, false)
+      || drawDependChangedIs(state, startState)
     ) {
       return blockLayerBuild(state);
     }
@@ -141,6 +151,11 @@ export function liveUnitListGet(state) {
   return state.field(liveBlockField, false)?.unitList || [];
 }
 
+// the units drawn in a line, of what is on screen (a picture): [{ from, to, type }]
+export function liveInlineUnitListGet(view) {
+  return view.plugin(liveInlinePlugin)?.layer.unitInlineList || [];
+}
+
 function blockLayerBuild(state) {
   const context = contextBuild(state);
   if (!context.modeDef || context.modeDef.isDrawn === false) return layerEmpty;
@@ -211,6 +226,7 @@ export const liveInlinePlugin = ViewPlugin.fromClass(class {
       || state.field(docPropField) !== startState.field(docPropField)
       || state.field(liveBlockField) !== startState.field(liveBlockField)
       || state.field(compEditField, false) !== startState.field(compEditField, false)
+      || drawDependChangedIs(state, startState)
       || state.facet(liveConfigFacet) !== startState.facet(liveConfigFacet);
     const isRevealChanged = update.selectionSet
       || state.field(liveFocusField, false) !== startState.field(liveFocusField, false)
@@ -407,7 +423,7 @@ function decoBuild(partListRaw, state, isInlineLayer) {
       if (isInlineLayer && doc.lineAt(from).to < to) continue;
       decoList.push(Decoration.replace({}).range(from, to));
       atomicList.push(atomicMark.range(from, to));
-      seamList.push({ from, to, caret: item.caret === 'after' ? 'after' : 'before', isRemovable: item.isRemovable === true, isIndent: item.isIndent === true, isEndStop: item.isEndStop === true });
+      seamList.push({ from, to, caret: item.caret === 'after' ? 'after' : 'before', isRemovable: item.isRemovable === true, isIndent: item.isIndent === true, isEndStop: item.isEndStop === true, stopList: item.stopList || [] });
     } else if (item.type === 'widget') {
       const widget = new LiveWidget(item.widget);
       if (to > from) {
@@ -447,6 +463,11 @@ function decoBuild(partListRaw, state, isInlineLayer) {
         if (item.type === 'block') return { from: doc.lineAt(item.from).from, to: doc.lineAt(item.to).to, type: item.widget?.type || '', isLineAfterTaken };
         return { from: item.from, to: item.to, type: item.widget?.type || '', isLineAfterTaken };
       }),
+    // what is edited as one in a line (a picture): the caret stands before it or
+    // after it, drawn as tall as it (core/unit.js)
+    unitInlineList: partList
+      .filter((item) => item.type === 'widget' && item.to > item.from && item.widget.isUnitInline === true)
+      .map((item) => ({ from: item.from, to: item.to, type: item.widget.type || '' })),
   };
 }
 

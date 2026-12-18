@@ -113,3 +113,17 @@ test('Enter right before a component: a line above it; beside a bullet, an item 
   assert.equal(entered('text\n\n§<Callout>\nkids\n</Callout>\n'), 'text\n\n\n§<Callout>\nkids\n</Callout>\n');
   assert.equal(entered('1. §<Callout>\n   kids\n   </Callout>\n'), '1. \n2. §<Callout>\n   kids\n   </Callout>\n');
 });
+
+test('"- " typed right above a unit makes it the text of a new item', () => {
+  const state = testStateBuild('text\n\n-\n```js\nx\n```\n');
+  const pos = state.doc.toString().indexOf('-\n') + 1;
+  const next = state.update({ changes: { from: pos, insert: ' ' }, selection: { anchor: pos + 1 }, userEvent: 'input.type' }).state;
+  assert.equal(next.doc.toString(), 'text\n\n- ```js\n  x\n  ```\n');
+});
+
+test('a position a seam names is a stop of its chain for the arrow keys only', () => {
+  const chainList = seamChainListBuild([{ from: 0, to: 2, caret: 'after' }, { from: 2, to: 6, caret: 'after', stopList: [0] }]);
+  assert.equal(caretCanonicalGet(chainList, 0), 6);
+  assert.equal(caretCanonicalGet(chainList, 0, false, true), 0);
+  assert.equal(caretCanonicalGet(chainList, 2, false, true), 6);
+});

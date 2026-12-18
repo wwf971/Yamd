@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   slashActionByNameBuild, slashActionDefine, slashActionMatchList, slashEffect, slashItemMatchList, slashTextParse, slashTriggerIs,
+  slashTriggerListBuild, slashTriggerMatch,
   SLASH_MODE_ACTION, SLASH_MODE_END, SLASH_MODE_PARAM,
 } from './slash-grammar.js';
 
@@ -57,4 +58,53 @@ test('items are matched by every word typed', () => {
 test('an action needs a name and something to do', () => {
   assert.throws(() => slashActionDefine({ name: 'two words', run: () => slashEffect.cancel() }));
   assert.throws(() => slashActionDefine({ name: 'empty' }));
+});
+
+// ---- direct triggers ----
+
+const actionGet = (name) => actionByName.get(name);
+const triggerList = slashTriggerListBuild([
+  { text: '[[', action: 'link', endList: [']'] },
+  { text: '[[#', action: link },
+  // left out: an action that is not there, one that takes no parameter, a text with a space, one starting with "/"
+  { text: '{{', action: 'nothing' },
+  { text: '((', action: 'callout' },
+  { text: '[ [', action: 'link' },
+  { text: '/x', action: 'link' },
+], actionGet);
+const parseTrigger = (text) => slashTextParse(text, actionGet, triggerList);
+
+test('the direct triggers of a config: their action by its name or itself, the longest first', () => {
+  assert.deepEqual(triggerList.map((trigger) => trigger.text), ['[[#', '[[']);
+  assert.equal(triggerList[1].action, link);
+  assert.deepEqual(triggerList[1].endList, [']']);
+});
+
+test('a direct trigger is matched at the end of what was typed, the longest winning', () => {
+  assert.equal(slashTriggerMatch('see [[', triggerList).text, '[[');
+  assert.equal(slashTriggerMatch('[[#', triggerList).text, '[[#');
+  assert.equal(slashTriggerMatch('see [', triggerList), undefined);
+  assert.equal(slashTriggerMatch('[[ ', triggerList), undefined);
+});
+
+test('a text starting with a direct trigger is the param mode of its action', () => {
+  const empty = parseTrigger('[[');
+  assert.equal(empty.mode, SLASH_MODE_PARAM);
+  assert.equal(empty.action, link);
+  assert.equal(empty.param, '');
+  assert.equal(empty.trigger.text, '[[');
+  assert.equal(parseTrigger('[[max well').param, 'max well');
+  // the longer trigger takes over
+  assert.equal(parseTrigger('[[#head').trigger.text, '[[#');
+  assert.equal(parseTrigger('[[#head').param, 'head');
+});
+
+test('a direct trigger is ended by a character of its endList, two spaces, a line break', () => {
+  assert.equal(parseTrigger('[[max]').mode, SLASH_MODE_END);
+  assert.equal(parseTrigger('[[max  ').mode, SLASH_MODE_END);
+  assert.equal(parseTrigger('[[max\nwell').mode, SLASH_MODE_END);
+  // without the triggers the text is no slash text at all
+  assert.equal(parse('[[max').mode, SLASH_MODE_END);
+  // what stands before the trigger is not part of the slash text: a single bracket is none
+  assert.equal(parseTrigger('[max').mode, SLASH_MODE_END);
 });

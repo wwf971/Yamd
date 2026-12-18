@@ -14,7 +14,7 @@ const total = price * count;
 
 | part | what it is |
 | --- | --- |
-| the opening fence | three backquotes or more, the language after them (`js`, `python`, any word); none for plain lines |
+| the opening fence | three backquotes or more, then its **info**: the language (`js`, `python`, any word; none for plain lines), and after it options ([Its views](#its-views)) |
 | the lines | the code, as it is; in a list item, each at the item's text column (the column is not part of the code) |
 | the closing fence | as many backquotes as the opening one, or more |
 
@@ -22,15 +22,48 @@ An indented block of code (four spaces) is read and drawn too, as code with no l
 
 ## Its data
 
-What a reader of the text finds in it (`fenceRead` of `kind/kind-util.js`): `{ lang, raw }`, `raw` being its lines with the indentation of its place taken off. A component marked by a comment (`<!--renderComp=StockTable-->` before the block) takes the block as its data instead: the block is then that component's, not a code block ([The marker form](../../../doc/mdx.md#the-marker-form)).
+What a reader of the text finds in it (`fenceRead` of `kind/kind-util.js`): `{ lang, optionByName, raw }`, `raw` being its lines with the indentation of its place taken off, and `optionByName` the options of its info. A component marked by a comment (`<!--renderComp=StockTable-->` before the block) takes the block as its data instead: the block is then that component's, not a code block ([The marker form](../../../doc/mdx.md#the-marker-form)).
+
+## Its views
+
+A code block is displayed in one of three **views**, and its lines may be numbered. Both are written in its info, after the language, as options:
+
+````markdown
+```py view=icon title="area.py" lineNumbers=5
+def area(width, height):
+    return width * height
+```
+````
+
+| option | values | what it says |
+| --- | --- | --- |
+| `view` | `card`, `plain`, `icon` | how the block is displayed (below) |
+| `lineNumbers` | alone, a number, `false` | its lines are numbered; with a number, that is the number of its first line |
+| `title` | a text (in quotes when it has a space) | what the block is: shown on its label, and on its tile in the icon view |
+
+| view | drawn |
+| --- | --- |
+| `card` | its lines on a ground of their own, its label at the top right. The default |
+| `plain` | its lines alone: no ground, no room around them |
+| `icon` | a tile in place of its lines, with its title (or its language) and how many lines it has. A press opens the code ([The icon view](#the-icon-view)) |
+
+**What holds where the info says nothing** is the host's choice, in the config: `codeView` (`card` unless said otherwise) and `codeLineNumbers` (`false` unless said otherwise). A block switched to the view of the config is written by taking the option away, so documents stay as plain as they can.
+
+**Lines are never numbered in the icon view**: its tile shows no line. The code it opens is numbered when the block says so.
+
+**Its language is the first word of its info.** An option is never read as a language, so `title="main.js"` on a Python block does not color it as JavaScript.
+
+Other options a document may write are kept as they are: the editor reads the three above and writes the rest back unchanged (`fenceInfoRead`, `fenceInfoWrite`).
 
 ## Drawn
 
 | mode | drawn |
 | --- | --- |
-| edit | its lines of code on a ground of code; the fences are not lines of it (hidden with their line breaks), so the first line of code stands where the opening fence stood, beside the bullet when the block is the text of an item; a label at the top right: its language, or *code* |
-| view | the same, the label not pressed |
+| edit | in the views `card` and `plain`: its lines of code; the fences are not lines of it (hidden with their line breaks), so the first line of code stands where the opening fence stood, beside the bullet when the block is the text of an item; a label at the top right: its title, and its language or *code*. In the view `icon`: its tile |
+| view | the same, the label not pressed; a tile still opens its code, which is then not typed in |
 | source | the text as written |
+
+Line numbers are drawn at the left of each line, in the room of the longest number of the block. They are no text: they are not selected or copied with the code.
 
 The lines are colored by the language when the config knows it (`codeLanguageList` of the config: `LanguageDescription` of `@codemirror/language`; a page gets the usual ones from `@codemirror/language-data`). A language the config does not know leaves the lines plain.
 
@@ -61,7 +94,7 @@ The caret never stands on a fence: the opening one leads the first line of code 
 | Enter | as at the end of the last line: the next item when the block ends its item, else a line under it |
 | Backspace | the block goes, whole |
 
-**Before the block** is the start of its first line: a press on its left (in the room of its place in a list, or the room the editor keeps at its sides) puts the caret there, drawn as tall as the block. Text typed there goes to a line of its own above it; Backspace there takes the block into the list item right above it, or moves the caret to the end of what stands above it.
+**Before the block** is the start of its first line (beside a bullet, the start of its fence): a press on its left (in the room of its place in a list, or the room the editor keeps at its sides), Left at the start of its code, and Right from the end of the line above put the caret there, drawn as tall as the block (the opening fence is a hidden range that names that place a stop of its own, `stopList`). Text typed there goes to a line of its own above it; Backspace there takes the block into the list item right above it, or moves the caret to the end of what stands above it.
 
 ## Edited
 
@@ -79,7 +112,25 @@ Typed where it stands, as lines. Enter at the end of the block leaves it, as in 
 | Delete | at the end of the last line | nothing |
 | Up, Down, Left, Right | at its edges | into the lines around it, over the fences; Right at the end of the last line stops after the block first |
 
-**The label** (`CodeLabel.js`, drawn by React, written without JSX so the kind loads in node): a press on its name opens a field for the language below it (Enter writes it, Escape leaves it, an empty one takes the language away); the cross beside it, shown while the pointer is on the label, takes the block away whole.
+**The label** (`CodeLabel.js`, drawn by React, written without JSX so the kind loads in node) is where everything of a block that is not its code is set:
+
+| on the label | does |
+| --- | --- |
+| a press on its name | opens a field below it for the language and the title (Enter writes both, Escape leaves it, an empty language or title takes it away) |
+| three small buttons, shown while the pointer is on the label | the view: card, plain lines, icon. The one it is in is marked |
+| `#`, shown while the pointer is on the label | numbers its lines, or takes the numbers away |
+| the cross, shown while the pointer is on the label | takes the block away whole |
+
+What the pointer brings stands left of the name, and the label is held at its right end: the name does not move from under the pointer.
+
+## The icon view
+
+In the view `icon` the block is a **tile** in place of its lines (`CodeIcon.js`): a document with long listings stays short, and a reader opens the ones of interest.
+
+- **A press on the tile opens the code in a panel floating under it.** Nothing on the page moves: the panel takes no room. Escape, or a press outside it, closes it.
+- **The code is edited in the panel as a code block of its own.** The panel holds an editor of the document's kind on one fenced block, so everything of this document holds there: the keys, the colors, its label. What is typed in it is written into the block of the document as it is typed.
+- **Where the document is only read**, the tile still opens the code, which is then not typed in.
+- **The tile is one unit**, like a component: the caret stands before it or after it, Backspace right after it takes the block away whole, and its label (the view switch, the cross) is shown beside it while the pointer is on it.
 
 ## Adding one
 

@@ -1,0 +1,96 @@
+/* The look of the package "callout". Every class starts with lvp-callout
+   (lvp: a package of the live editor), so nothing here meets a class of a
+   page. The colors of a kind are three variables on the callout. */
+
+.lvp-callout {
+  --lvp-callout-fg: hsl(212, 70%, 36%);
+  --lvp-callout-bg: hsl(212, 80%, 97.5%);
+  --lvp-callout-border: hsl(212, 60%, 88%);
+  margin: 4px 0;
+  border: 1px solid var(--lvp-callout-border);
+  border-radius: 8px;
+  background: var(--lvp-callout-bg);
+}
+
+.lvp-callout[data-kind='success'] {
+  --lvp-callout-fg: hsl(150, 60%, 28%);
+  --lvp-callout-bg: hsl(150, 50%, 96.5%);
+  --lvp-callout-border: hsl(150, 40%, 84%);
+}
+
+.lvp-callout[data-kind='warning'] {
+  --lvp-callout-fg: hsl(32, 85%, 34%);
+  --lvp-callout-bg: hsl(42, 100%, 95.5%);
+  --lvp-callout-border: hsl(40, 80%, 80%);
+}
+
+.lvp-callout[data-kind='error'] {
+  --lvp-callout-fg: hsl(2, 68%, 42%);
+  --lvp-callout-bg: hsl(4, 90%, 97.5%);
+  --lvp-callout-border: hsl(4, 70%, 88%);
+}
+
+.lvp-callout-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 0;
+  color: var(--lvp-callout-fg);
+  font-weight: 600;
+  line-height: 1.4;
+  user-select: none;
+}
+
+.lvp-callout.is-foldable .lvp-callout-head { cursor: pointer; }
+/* folded: the title is all of it */
+.lvp-callout.is-foldable:not(.is-open) .lvp-callout-head { padding-bottom: 8px; }
+
+.lvp-callout-icon {
+  flex: none;
+  display: inline-flex;
+  width: 1.15em;
+  height: 1.15em;
+  color: var(--lvp-callout-fg);
+}
+
+.lvp-callout-icon svg,
+.lvp-callout-fold svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lvp-callout-title { min-width: 0; }
+
+.lvp-callout-fold {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-left: auto;
+  opacity: 0.7;
+  transition: transform 0.12s ease;
+}
+
+.lvp-callout.is-open .lvp-callout-fold { transform: rotate(90deg); }
+
+.lvp-callout-body {
+  min-width: 0;
+  padding: 2px 12px 8px;
+}
+
+/* compact: the icon, then its title and its text in one block */
+.lvp-callout.is-compact {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 10px;
+}
+
+.lvp-callout.is-compact .lvp-callout-icon { margin-top: 0.32em; }
+.lvp-callout.is-compact .lvp-callout-body { flex: 1 1 auto; padding: 0; }
+
+.lvp-callout.is-compact .lvp-callout-title {
+  display: block;
+  color: var(--lvp-callout-fg);
+  font-weight: 600;
+}

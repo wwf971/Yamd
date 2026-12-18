@@ -8,19 +8,33 @@
 // typing "```" at the start of a line makes a closed block at once, its
 // language field open, so a fence is never left open to swallow the lines
 // after it.
+//
+// It is displayed in one of three views, written in its info as an option
+// (```py view=icon title="a.py" lineNumbers=5), the config saying what holds
+// where the info says nothing (codeView, codeLineNumbers):
+//
+//   card    its lines on a ground of their own (the default)
+//   plain   its lines alone
+//   icon    a tile in place of its lines, which opens the code in a panel
+//           floating under it (CodeIcon.js)
+//
+// lineNumbers numbers its lines (a value: the number of its first line);
+// never in the icon view, whose tile shows no line.
 
 import { syntaxTree } from '@codemirror/language';
 import { EditorView, keymap } from '@codemirror/view';
 import { Prec, StateEffect, StateField } from '@codemirror/state';
 import { kindDefine, part, KIND_LAYER_BLOCK, REVEAL_CARET } from '../../core/kind.js';
 import { liveConfigGet } from '../../core/config.js';
+import { liveDrawDependFacet } from '../../core/draw.js';
 import { docPropGet } from '../../core/doc-prop.js';
-import { fenceLinePartListGet, fenceRead } from '../../kind/kind-util.js';
+import { blockPartBuild, changeShrink, fenceInfoWrite, fenceLinePartListGet, fenceRead } from '../../kind/kind-util.js';
 import { insertNewlineAndIndent } from '@codemirror/commands';
 import { blockInsertGet } from '../../list/list-command.js';
 import { listContentEnterGet, listItemNextGet } from '../../list/list-content.js';
 import { listItemRead } from '../../kind/kind-list.js';
-import { CodeLabel } from './CodeLabel.js';
+import { CodeLabel, CODE_VIEW_CARD, CODE_VIEW_ICON, CODE_VIEW_PLAIN } from './CodeLabel.js';
+import { CodeIcon } from './CodeIcon.js';
 
 // ---- the field of the language ----
 
@@ -62,6 +76,28 @@ function codeFrameGet(fence, doc) {
 // a block drawn as code lines with its fences hidden: a closed one, with lines
 const fenceFramedIs = (fence) => fence && fence.isClosed && fence.hasContent;
 
+const CODE_VIEW_NAME_LIST = [CODE_VIEW_CARD, CODE_VIEW_PLAIN, CODE_VIEW_ICON];
+
+// how a block is displayed: what its info says, else what the config says
+// (codeView), else as a card
+export function codeViewGet(fence, config) {
+  const written = fence?.optionByName?.view;
+  if (CODE_VIEW_NAME_LIST.includes(written)) return written;
+  return CODE_VIEW_NAME_LIST.includes(config?.codeView) ? config.codeView : CODE_VIEW_CARD;
+}
+
+// whether its lines are numbered, and from which number: what its info says
+// (lineNumbers, lineNumbers=5, lineNumbers=false), else what the config says
+// (codeLineNumbers). answers { isOn, start }
+export function codeLineNumbersGet(fence, config) {
+  const written = fence?.optionByName?.lineNumbers;
+  if (written === undefined) return { isOn: config?.codeLineNumbers === true, start: 1 };
+  if (written === true || written === 'true' || written === '') return { isOn: true, start: 1 };
+  if (written === 'false' || written === false) return { isOn: false, start: 1 };
+  const start = Number(written);
+  return Number.isInteger(start) ? { isOn: true, start } : { isOn: false, start: 1 };
+}
+
 export const kindCode = kindDefine({
   name: 'code',
   layer: KIND_LAYER_BLOCK,
@@ -84,49 +120,82 @@ export const kindCode = kindDefine({
     const { isFenced, fence } = thing.data;
     if (!isFenced) return { partList: [part.line(thing.from, thing.to, { class: 'lv-code-line lv-code-indented' })], isChildSkipped: true };
     if (!fenceFramedIs(fence)) return { partList: fenceLinePartListGet(fence, thing.from, thing.to, true), isChildSkipped: true };
+    const view = codeViewGet(fence, context.config);
+    const edit = context.state.field(codeLangEditField, false);
+    const isReadOnly = context.modeDef.isReadOnly;
+    const isEditing = Boolean(edit) && edit.from === fence.openFrom && !isReadOnly;
+    const { doc } = context;
+    const lineFirst = doc.lineAt(fence.contentFrom);
+    const lineLast = doc.lineAt(fence.contentTo);
+    const lineCount = lineLast.number - lineFirst.number + 1;
+    // the icon view: a tile in place of its lines, as one unit
+    if (view === CODE_VIEW_ICON) {
+      const data = { lang: fence.lang, title: String(fence.optionByName.title ?? ''), raw: fence.raw, lineCount, lineNumbers: fence.optionByName.lineNumbers };
+      const config = { isReadOnly, isEditing, format: context.format };
+      return {
+        partList: [blockPartBuild(context, fence.openFrom, fence.closeTo, {
+          type: 'codeIcon',
+          key: JSON.stringify([data, config, thing.place?.liDepth]),
+          className: 'lv-code-icon-holder',
+          Comp: CodeIcon,
+          props: { data, config },
+          eventHandle: codeEventHandle,
+          textFallback: fence.lang || 'code',
+        }).part],
+        isChildSkipped: true,
+      };
+    }
     // the opening fence goes with its line break, so the first line of code
     // stands where the fence stood (beside the bullet, when the block is the
-    // text of a list item); the closing one the same way
-    const edit = context.state.field(codeLangEditField, false);
+    // text of a list item); the closing one the same way.
     // the first line of code is drawn on the line of the opening fence; a block
     // of one line is that line alone, first and last
-    const { doc } = context;
-    const lastFrom = doc.lineAt(fence.contentTo).number === doc.lineAt(fence.contentFrom).number ? thing.from : fence.contentTo;
+    const lastFrom = lineLast.number === lineFirst.number ? thing.from : fence.contentTo;
+    const lineClass = `lv-code-line${view === CODE_VIEW_PLAIN ? ' lv-code-plain' : ''}`;
     // the block is a unit (core/unit.js): the end of its closing fence is the
     // place after it, where the caret stands beside the block and what is
     // typed goes under it, in its item
     const { isFenceLeading } = codeFrameGet(fence, doc);
-    return {
-      partList: [
-        part.line(thing.from, thing.to, { class: 'lv-code-line' }),
-        part.line(thing.from, thing.from, { class: 'lv-code-first' }),
-        part.line(lastFrom, lastFrom, { class: 'lv-code-last' }),
-        part.hide(fence.openFrom, fence.contentFrom, { caret: 'after' }),
-        part.hide(fence.contentTo, fence.closeTo, { isEndStop: true }),
-        part.unit(isFenceLeading ? doc.lineAt(fence.openFrom).from : fence.openFrom, fence.closeTo, { type: 'code' }),
-        part.widget(fence.openFrom, fence.openFrom, codeLabelWidgetGet(fence, {
-          isReadOnly: context.modeDef.isReadOnly,
-          isEditing: Boolean(edit) && edit.from === fence.openFrom && !context.modeDef.isReadOnly,
-        }), { side: -1 }),
-      ],
-      isChildSkipped: true,
-    };
+    const numbers = codeLineNumbersGet(fence, context.config);
+    const partList = [
+      part.line(thing.from, thing.to, { class: lineClass }),
+      part.line(thing.from, thing.from, { class: 'lv-code-first' }),
+      part.line(lastFrom, lastFrom, { class: 'lv-code-last' }),
+      // the start of the block (its line, or the fence beside a bullet) is
+      // the place before it: Left at the start of its code stops there
+      part.hide(fence.openFrom, fence.contentFrom, { caret: 'after', stopList: [isFenceLeading ? doc.lineAt(fence.openFrom).from : fence.openFrom] }),
+      part.hide(fence.contentTo, fence.closeTo, { isEndStop: true }),
+      part.unit(isFenceLeading ? doc.lineAt(fence.openFrom).from : fence.openFrom, fence.closeTo, { type: 'code' }),
+      part.widget(fence.openFrom, fence.openFrom, codeLabelWidgetGet(fence, { view, isNumbered: numbers.isOn }, { isReadOnly, isEditing }), { side: -1 }),
+    ];
+    if (numbers.isOn) {
+      // each line says its number; the first line of code is drawn on the line of the opening fence
+      const digitCount = String(Math.max(numbers.start, numbers.start + lineCount - 1)).length;
+      for (let index = 0; index < lineCount; index += 1) {
+        const from = index === 0 ? thing.from : doc.line(lineFirst.number + index).from;
+        partList.push(part.line(from, from, { class: 'lv-code-numbered', attributes: { 'data-ln': String(numbers.start + index), style: `--lv-ln-digit:${digitCount}` } }));
+      }
+    }
+    return { partList, isChildSkipped: true };
   },
 });
 
-function codeLabelWidgetGet(fence, config) {
+function codeLabelWidgetGet(fence, shown, config) {
+  const data = { lang: fence.lang, title: String(fence.optionByName.title ?? ''), view: shown.view, isNumbered: shown.isNumbered };
   return {
     type: 'codeLabel',
-    key: JSON.stringify([fence.lang, config]),
+    key: JSON.stringify([data, config]),
     className: 'lv-code-label-holder',
     Comp: CodeLabel,
-    props: { data: { lang: fence.lang }, config },
-    eventHandle: codeLabelEventHandle,
+    props: { data, config },
+    eventHandle: codeEventHandle,
     textFallback: fence.lang,
   };
 }
 
-// the fenced block at a position of a state: { node, fence }, or undefined
+// the fenced block at a position of a state: { node, fence }, or undefined.
+// the block the position is in; else the first one that starts on its line
+// (a tile in place of the lines of a block stands at the start of its line)
 function codeBlockAt(state, pos) {
   const context = contextOfState(state);
   for (let node = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) {
@@ -134,7 +203,19 @@ function codeBlockAt(state, pos) {
     const fence = fenceRead(node, context);
     return fence ? { node, fence } : undefined;
   }
-  return undefined;
+  let found;
+  syntaxTree(state).iterate({
+    from: pos,
+    to: state.doc.lineAt(pos).to,
+    enter(node) {
+      if (found) return false;
+      if (node.name !== 'FencedCode' || node.from < pos) return undefined;
+      const fence = fenceRead(node.node, context);
+      if (fence) found = { node: node.node, fence };
+      return false;
+    },
+  });
+  return found;
 }
 
 // the fenced block that ends at or holds a position, looked for before it
@@ -165,7 +246,20 @@ export function codeBlockRemoveChangeGet(state, fence) {
   return { from: Math.max(0, from - 1), to };
 }
 
-function codeLabelEventHandle(eventType, eventData, { view, el }) {
+// the info of a block written anew with some of it changed: its language,
+// and options (a value undefined takes an option away)
+function codeInfoChangeGet(fence, { lang = fence.lang, option = {} }) {
+  const langText = String(lang ?? '').trim().replace(/[\s`~=]+/g, '-');
+  const optionByName = { ...fence.optionByName };
+  for (const [name, value] of Object.entries(option)) {
+    if (value === undefined) delete optionByName[name];
+    else optionByName[name] = value;
+  }
+  return { from: fence.openTo, to: fence.infoTo, insert: fenceInfoWrite({ lang: langText, optionByName }) };
+}
+
+// what the label of a code block, or its tile in the icon view, reports
+function codeEventHandle(eventType, eventData, { view, el }) {
   const { state } = view;
   const found = codeBlockAt(state, view.posAtDOM(el));
   if (!found) return { code: -1, message: 'the code block is no longer in the text' };
@@ -176,22 +270,54 @@ function codeLabelEventHandle(eventType, eventData, { view, el }) {
     return { code: 0 };
   }
   const close = codeLangEditClose.of(null);
-  // the caret where the code starts
-  const anchor = fence.contentFrom + Math.min(fence.indent, /^[ \t]*/.exec(state.doc.lineAt(fence.contentFrom).text)[0].length);
+  const isIcon = codeViewGet(fence, liveConfigGet(state)) === CODE_VIEW_ICON;
+  // the caret where the code starts; beside its tile, in the icon view
+  const anchor = isIcon ? fence.closeTo : fence.contentFrom + Math.min(fence.indent, /^[ \t]*/.exec(state.doc.lineAt(fence.contentFrom).text)[0].length);
   if (eventType === 'langEditEnd') {
     view.dispatch({ effects: close, selection: { anchor } });
-  } else if (eventType === 'langSet') {
-    const lang = String(eventData?.lang ?? '').trim().replace(/[\s`~]+/g, '-');
-    const changes = lang === fence.lang ? [] : [{ from: fence.openTo, to: fence.infoTo, insert: lang }];
-    const changeSet = state.changes(changes);
-    view.dispatch({ changes: changeSet, effects: close, selection: { anchor: changeSet.mapPos(anchor) }, userEvent: 'input.code', filter: false });
-  } else if (eventType === 'remove') {
-    if (state.readOnly) return { code: -1, message: 'the document is read only' };
-    const change = codeBlockRemoveChangeGet(state, fence);
-    view.dispatch({ changes: change, effects: close, selection: { anchor: change.from }, userEvent: 'delete.code', filter: false });
-  } else {
-    return { code: -1, message: `the label of a code block takes no "${eventType}"` };
+    view.focus();
+    return { code: 0 };
   }
+  if (state.readOnly) return { code: -1, message: 'the document is read only' };
+  let change;
+  let isFocusKept = false;
+  if (eventType === 'infoSet' || eventType === 'langSet') {
+    const title = eventType === 'infoSet' ? String(eventData?.title ?? '').trim() : undefined;
+    change = codeInfoChangeGet(fence, { lang: eventData?.lang, option: eventType === 'infoSet' ? { title: title === '' ? undefined : title } : {} });
+  } else if (eventType === 'viewSet') {
+    const config = liveConfigGet(state);
+    const viewName = String(eventData?.view ?? '');
+    // the view the config gives where the info says nothing is written by saying nothing
+    const viewDefault = codeViewGet({ optionByName: {} }, config);
+    change = codeInfoChangeGet(fence, { option: { view: CODE_VIEW_NAME_LIST.includes(viewName) && viewName !== viewDefault ? viewName : undefined } });
+  } else if (eventType === 'lineNumbersSet') {
+    const isOn = eventData?.isOn === true;
+    const isOnDefault = liveConfigGet(state).codeLineNumbers === true;
+    // the number of the first line, once written, is kept while the numbers stay
+    const written = fence.optionByName.lineNumbers;
+    const start = Number.isInteger(Number(written)) && written !== true ? written : true;
+    change = codeInfoChangeGet(fence, { option: { lineNumbers: isOn ? (isOnDefault && start === true ? undefined : start) : (isOnDefault ? 'false' : undefined) } });
+  } else if (eventType === 'rawChange') {
+    // the lines of the block written anew, each at the column of its fence
+    const pad = ' '.repeat(fence.indent);
+    const text = String(eventData?.raw ?? '').split('\n').map((line) => (line === '' ? '' : pad + line)).join('\n');
+    change = fence.hasContent ? { from: fence.contentFrom, to: fence.contentTo, insert: text } : { from: fence.infoTo, to: fence.infoTo, insert: `\n${text}` };
+    // typed in the panel of its tile: the caret stays there
+    isFocusKept = true;
+  } else if (eventType === 'remove') {
+    const removed = codeBlockRemoveChangeGet(state, fence);
+    view.dispatch({ changes: removed, effects: close, selection: { anchor: removed.from }, userEvent: 'delete.code', filter: false });
+    view.focus();
+    return { code: 0 };
+  } else {
+    return { code: -1, message: `a code block takes no "${eventType}"` };
+  }
+  const changeSet = state.changes(changeShrink(state, change));
+  if (isFocusKept) {
+    view.dispatch({ changes: changeSet, userEvent: 'input.code', filter: false });
+    return { code: 0 };
+  }
+  view.dispatch({ changes: changeSet, effects: close, selection: { anchor: changeSet.mapPos(anchor) }, userEvent: 'input.code', filter: false });
   view.focus();
   return { code: 0 };
 }
@@ -316,7 +442,7 @@ export function codeTypedChangeGet(state, pos, text) {
   const match = FENCE_TYPED.exec(line.text.slice(0, pos - line.from));
   if (!match || match[2][0] !== text) return null;
   for (let node = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
-    if (['FencedCode', 'CodeBlock', 'InlineCode', 'CodeText', 'HTMLBlock', 'CommentBlock', 'BlockMath', 'MdxEsm', 'MdxFlowExpression'].includes(node.name)) return null;
+    if (['FencedCode', 'CodeBlock', 'InlineCode', 'CodeText', 'HTMLBlock', 'CommentBlock', 'BlockMath', 'MdxEsm', 'MdxFlowExpression', 'Frontmatter'].includes(node.name)) return null;
   }
   const fenceFrom = line.from + match[1].length;
   const fence = text.repeat(3);
@@ -344,6 +470,8 @@ const codeInputHandler = EditorView.inputHandler.of((view, from, to, text) => {
 
 export const codeExtension = [
   codeLangEditField,
+  // the label of a block is drawn with its field open or not: drawn again when that changes
+  liveDrawDependFacet.of((state) => state.field(codeLangEditField, false)),
   codeInputHandler,
   // before the keys of the caret and of the lists
   Prec.highest(keymap.of([

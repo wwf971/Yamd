@@ -29,6 +29,7 @@ The author points at the thing they want to change. If the page jumps when it op
 | the source of a unit (its **Source**; a cell of a table drawn without its component) | the geometry lock: its lines take exactly the room the unit took, all of them (the blank line a table owns is part of its source) ([The source of a unit](kind.md#the-source-of-a-unit)) |
 | an edit mode of a component (the table's **Cells** and **Grid**) | it draws in the room the component took: marks that take no room (an outline is an inset shadow, a tint is a background), fields floating over it (the field of a cell is the cell's box, in its face), tools in the bar of the component, which floats ([Edit modes](mdx.md#edit-modes)) |
 | a component that edits itself (a formula) | its field floats below it (`comp/SourceField.jsx`) |
+| the properties of a component, the code a tile opens (a code block in its icon view), what a component opens itself (a picture behind its icon) | a panel floating beside it (`comp/FloatPanel.js`): it takes no room, and follows what it belongs to |
 | the caret on a style, a link, a task box, a heading | no mark is ever shown ([The caret among hidden text](kind.md#the-caret-among-hidden-text)) |
 
 **It is checked as the editor runs.** Two checks say so in the console (`console.error`, `[live-editor] …`) when it does not hold:
@@ -97,19 +98,55 @@ The component follows the usual contract: `data` is the document, `config` how i
 
 | option | meaning | default |
 | --- | --- | --- |
-| `syntaxList` | syntaxes beside the default ones ([A syntax](kind.md#a-syntax)) | GFM, `==highlight==`, `<u>underline</u>`, math, MDX (in `.mdx` only) |
+| `syntaxList` | syntaxes beside the default ones ([A syntax](kind.md#a-syntax)): `syntaxWikiLink`, `syntaxFrontmatter`, a host's own | GFM, `==highlight==`, `<u>underline</u>`, math, MDX (in `.mdx` only) |
 | `kindList` | kinds beside the default ones; a kind of the name of a default one replaces it ([Kinds](kind.md)) | every thing of the default syntaxes |
 | `modeList` | the document modes | `edit`, `view`, `source` |
 | `compByName` | the components of documents, by name ([Components](mdx.md#components)) | the built-in ones (the formula, in a page) |
-| `slashActionList` | slash actions beside the default ones and those of the components ([Slash](slash.md)) | `/code` (`isSlashActionDefaultIncluded: false` leaves it out) |
+| `slashActionList` | slash actions beside the default ones and those of the components ([Slash](slash.md)) | `/code`, `/table` (`isSlashActionDefaultIncluded: false` leaves them out) |
+| `slashTriggerList` | texts that open the items of one action at once: `[{ text: '[[', action: 'link', endList: [']'] }]` ([Slash](slash.md#the-grammar)) | none |
 | `isBuiltinCompIncluded` | the built-in components and their actions: the formula and `/math` (`live-config-full.js` only) | `true` |
 | `isSlashEnabled`, `slashFormatList` | whether, and in which formats, `/` opens the menu | on, every format |
-| `assetUrlGet(src)` | the address of a picture a document names | the name itself |
+| `assetUrlGet(src)` | the address of a picture or a file a document names; it may answer a Promise ([Addresses](comp-package.md#addresses)) | the name itself |
+| `pictureRemoveConfirm({ src, alt })` | asked before a picture is taken away by its bar, answers a Promise of true or false: the host's own dialog ([the picture](../src/builtin/picture/picture.md#the-bar)) | the editor asks in a small panel of its own |
+| `codeView`, `codeLineNumbers` | how a code block is displayed where its info says nothing: `card`, `plain` or `icon`; its lines numbered or not ([the code block](../src/builtin/code/code.md#its-views)) | `card`, `false` |
+| `frontmatterView` | how frontmatter is shown where the document is only read: `block` or `hidden` ([Frontmatter](kind.md#frontmatter)) | `block` |
 | `isSyntaxDefaultIncluded`, `isKindDefaultIncluded` | `false`: only what the host gives | `true` |
 
 A config is built once and handed over; a new config makes a new editor. Everything that parses or draws reads the config from the state of the editor (`liveConfigGet(state)`), never from a module-level variable, so two editors with two configs live on one page.
 
+Components come from the host's own code, or from **packages**: `compPackageListMerge(packageList, options)` puts the components of linked or loaded packages into these options ([Components and their packages](comp-package.md)).
+
 There are two builders of the same name. `live-config.js` is the base: it loads without React, KaTeX or the languages of code blocks, for tests and for anything that only reads a syntax tree. `live-config-full.js` (what `index.js` exports) adds the languages of code blocks, colors the JavaScript inside MDX, and brings the built-in components.
+
+## Drafts
+
+The text of a document is the host's: the editor reports a change and shows what it is given. A host that saves on a button, not on every keystroke, has text between two saves that lives nowhere but in the page. The **draft keeper** is a small place for it, in the browser, so that what was typed is still there after a reload or a closed tab (`src/draft/draft-keeper.js`).
+
+```js
+const keeper = draftKeeperCreate({ name: 'my-notes' });
+
+await keeper.set('vault-1/note-9', { text, base: 12 });   // as it is typed; the host decides how often
+const draft = await keeper.get('vault-1/note-9');         // when the note is opened: { text, base, timeMs, extra } or null
+await keeper.remove('vault-1/note-9');                    // once it is saved, or given up
+const draftList = await keeper.list('vault-1/');          // what is not saved yet, the last kept first
+```
+
+| | |
+| --- | --- |
+| `key` | any text. A host names its documents with it (`{vault}/{note}`), so `list('vault-1/')` answers the drafts of one vault |
+| `text` | the text not saved yet |
+| `base` | what the text was typed over: the version, the hash or the time of the saved document. When the document is opened again and what is saved has changed since, the draft and the document differ in two ways, and the host asks the person |
+| `timeMs` | when the draft was last kept |
+| `extra` | anything else the host keeps with it, as JSON: a name not saved yet |
+
+- **Where it keeps them**: IndexedDB. Where that is not there or refuses (some private windows), localStorage; where that refuses too, the memory of the page. `keeper.storageKindGet()` says which, so a host can tell the person when drafts are lost with the page.
+- **Two hosts of one origin** with two names never see each other's drafts.
+- A host may hand a storage of its own: `draftKeeperCreate({ name, storage })`, with `get`, `set`, `remove`, `keyList`, all async.
+- The keeper knows nothing of the editor and nothing of saving. The test **Drafts** of the test page shows a note with a Save button built on it.
+
+## As a package of a documentation framework
+
+`doc-package.yaml` at the root of this folder lets a documentation framework find the editor by a name, `yamd-code-mirror`, so that a page built with it imports the editor without a path to where this folder lies. The editor itself knows nothing of any framework: what a host imports is `src/index.js`.
 
 ## What is where
 
@@ -132,21 +169,32 @@ code-mirror/src/
 │   ├── one-line.js          a document of one line: the field of a component (a cell)
 │   ├── widget.js            widgets as data; React widgets through one host
 │   └── extension.js         the extensions put together: language, keys, drawing
-├── syntax/                  text to nodes: Markdown extras, MDX, the marker comment of a component
-├── kind/                    nodes to drawings: in a line, blocks, lists, math, components
-├── list/                    lists edited as text: levels, numbers, a block put into an item; "[]" typed
+├── syntax/                  text to nodes: Markdown extras, frontmatter, MDX, the marker comment of a component
+├── kind/                    nodes to drawings: in a line, blocks, frontmatter, lists, math, components
+├── list/                    lists edited as text: levels, numbers, a block put into an item; "[]" typed;
+│                            items and blocks moved by dragging
 ├── style/                   styles given and taken away, links, heading levels; the style bar
-├── slash/                   the slash menu: grammar, state, menu, the actions of components
-├── comp/                    compDefine; the bar of a component; its tags kept whole; the
-│                            component that edits itself, and the field below it
+├── slash/                   the slash menu: grammar (with direct triggers), state (with lists
+│                            that arrive later), menu, the actions of components
+├── comp/                    compDefine (views, edit modes, properties); the bar of a component
+│                            and its properties panel; its tags kept whole; the component that
+│                            edits itself, and the field below it; a panel floating beside an
+│                            element; the address of what a document names
+├── comp-package/            packages of components: the one module a component imports, the
+│                            host bridge, the manifest, the loader
+├── draft/                   the draft keeper: text typed and not saved yet
 ├── builtin/                 what the editor brings, each with its document: the code block
-│                            (its kind, /code), the formula (its components, forms, /math),
-│                            the table (its component, edit modes, /table)
+│                            (its kind, its views, /code), the formula (its components, forms,
+│                            /math), the table (its component, edit modes, /table), the picture
+│                            (its kind, its bar, its display options, a picture on its way)
 └── test/                    the tests of the test page: documents, components, the bench
+
+code-mirror/mdx-comp-packages/   packages of components (callout, media), and the script that
+                                 builds them into what a page loads
 ```
 
-The documents: [Kinds](kind.md) (syntaxes, kinds, parts, modes, the caret, frames, how a document is drawn), [Styles](style.md) (the style bar), [Lists](list.md) (anything as an element of an item, editing, tasks), [MDX and components](mdx.md) (layout, forms, components that edit themselves), [Slash](slash.md). The built-in things have theirs beside their code: [the code block](../src/builtin/code/code.md), [the formula](../src/builtin/math/math.md), [the table](../src/builtin/table/table.md).
+The documents: [Kinds](kind.md) (syntaxes, kinds, parts, modes, the caret, frames, frontmatter, how a document is drawn), [Styles](style.md) (the style bar), [Lists](list.md) (anything as an element of an item, editing, tasks), [MDX and components](mdx.md) (layout, forms, views, properties, components that edit themselves), [Components and their packages](comp-package.md) (the contract of a component, packages, building, loading), [Slash](slash.md) (actions, direct triggers, lists that arrive later). The built-in things have theirs beside their code: [the code block](../src/builtin/code/code.md), [the formula](../src/builtin/math/math.md), [the table](../src/builtin/table/table.md), [the picture](../src/builtin/picture/picture.md).
 
 ## Tests
 
-The pure parts are tested with node (`pnpm test`): the grammar of MDX, components read from the tree, the open source of a unit, frames, styles toggled, tasks typed, list editing, the slash grammar, the built-in components. The rest is tried by hand on the test page, the portal **CodeMirror** of the doc page of Yamd (`launch-dev yamd`): each test is one document on a bench with what to check written above it, its source or its syntax tree beside it.
+The pure parts are tested with node (`pnpm test`): the grammar of MDX, components read from the tree, the open source of a unit, frames, styles toggled, tasks typed, list editing, the slash grammar and its state (triggers, lists that arrive later), frontmatter, the views of a code block, the definition of a component, the packages (their manifest, their build, their loading), the draft keeper, the built-in components. The rest is tried by hand on the test page, the portal **CodeMirror** of the doc page of Yamd (`launch-dev yamd`): each test is one document on a bench with what to check written above it, its source or its syntax tree beside it.

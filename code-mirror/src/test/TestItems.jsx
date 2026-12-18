@@ -1,6 +1,6 @@
 import React from 'react';
 import { LiveBench } from './LiveBench.jsx';
-import { testConfig, testConfigKind, testConfigMode } from './test-config.js';
+import { testConfig, testConfigFrontmatter, testConfigKind, testConfigMode, testConfigTrigger } from './test-config.js';
 import DOC_PLAYGROUND from './doc/playground.mdx?raw';
 import DOC_MARKDOWN_INLINE from './doc/markdown-inline.md?raw';
 import DOC_MARKDOWN_BLOCK from './doc/markdown-block.md?raw';
@@ -10,7 +10,13 @@ import DOC_MDX_COMP from './doc/mdx-comp.mdx?raw';
 import DOC_MDX_LIST from './doc/mdx-list.mdx?raw';
 import DOC_MDX_SLASH from './doc/mdx-slash.mdx?raw';
 import DOC_CONFIG_MODE from './doc/config-mode.mdx?raw';
+import DOC_SLASH_TRIGGER from './doc/slash-trigger.md?raw';
+import DOC_MARKDOWN_FRONTMATTER from './doc/markdown-frontmatter.md?raw';
+import DOC_CODE_VIEW from './doc/code-view.md?raw';
 import DOC_CONFIG_KIND from './doc/config-kind.md?raw';
+import { TestPackageLinked, TestPackageLoaded } from './TestPackage.jsx';
+import { TestDraft } from './TestDraft.jsx';
+import { TestPicture } from './TestPicture.jsx';
 import './test-cm.css';
 
 // The tests of the CodeMirror version, as the tester shows them: a tree of
@@ -43,7 +49,7 @@ const testList = [
       'Make "2" bold, type "/" at its end: the slash menu opens; Escape, then type "2": "**2/2**", never "**2/**2" with its stars shown.',
       'Click into a link: its address is in the bar, to be changed (Enter) or opened. Select words and press Ctrl or Cmd + K to make a link.',
       'Delete the letters of bold text one by one: with the last one its marks go too. The marks themselves cannot be typed in or deleted.',
-      'Click the formula: its LaTeX is in a field below it, the formula follows what is typed; Enter writes, Escape leaves it. Click the picture: its source opens in the room it took.',
+      'Click the formula: its LaTeX is in a field below it, the formula follows what is typed; Enter writes, Escape leaves it. Click the picture: the caret beside it, as tall as it (the test Pictures has more).',
     ],
   },
   {
@@ -54,6 +60,8 @@ const testList = [
     text: DOC_MARKDOWN_BLOCK,
     format: 'md',
     tryList: [
+      'Click left of the code block and type "- ": the code block is the text of a new item, beside its bullet, as large as any bullet. Drag it by its grip between other blocks: a block again.',
+      'Caret at the start of the code, Left: the caret before the block, as tall as it; Left again: the line above; Right: before the block again, then the code. At the end of the code, Right: after the block.',
       'Click a heading: nothing moves, its # is never shown, and the bar offers its level (H1, H2, H3, ¶ for a paragraph). Backspace at its start makes it a paragraph.',
       'Type "## " at the start of an empty line: the line becomes a heading of level two at once.',
       'The fences of the code block are never shown: its language is on its label (click it to change it, the cross takes the block away). Backspace at the start of its first line does nothing; a selection from the text above into it, deleted, leaves the block whole.',
@@ -67,6 +75,47 @@ const testList = [
       'With the console open (F12), open every edit of this page: none may say "[live-editor] … moved" or "changed its height".',
       'Click the formula: its field opens below it, and nothing moves.',
       'Drag a selection from above the table to below it: the table stays drawn.',
+    ],
+  },
+  {
+    key: 'cm-code-view',
+    parentKey: 'cm-group-markdown',
+    label: 'The views of a code block',
+    description: 'A code block as a card, as plain lines or as an icon that opens its code, with its lines numbered or not: written in its info, set on its label.',
+    text: DOC_CODE_VIEW,
+    format: 'md',
+    tryList: [
+      'Move the pointer over the label of the first block: three small buttons show it as a card, as plain lines or as an icon; "#" numbers its lines. Each writes the info of the block (see the source).',
+      'The second block is numbered from 5 and has a title; click its language: a field for the language and the title. Type lines in it: the numbers follow.',
+      'Click the tile of the icon block: its code opens in a panel under it, and nothing on the page moves. Type in the panel: the block in the source follows. Escape, or a press outside, closes it.',
+      'Click to the right of the tile: the caret after it, as tall as it. Backspace there takes the block away whole.',
+      'Switch the mode to View: the tile still opens its code, which cannot be typed in; the labels offer nothing.',
+      'In the list, the numbered block stands under the text of its item, and the tile beside its bullet.',
+      'With the console open, switch views and open the tile: no "[live-editor] … moved".',
+    ],
+  },
+  {
+    key: 'cm-picture',
+    parentKey: 'cm-group-markdown',
+    label: 'Pictures',
+    description: 'A picture is one unit: the caret stands before it or after it, as tall as it; a bar over it opens it, and in edit mode sets how it stands and takes it away. A picture on its way is a box at the caret until its text is written.',
+    Comp: TestPicture,
+  },
+  {
+    key: 'cm-markdown-frontmatter',
+    parentKey: 'cm-group-markdown',
+    label: 'Properties (frontmatter)',
+    description: 'The block of YAML a document starts with, turned on by the host: drawn as its own lines, its two lines of hyphens never shown.',
+    text: DOC_MARKDOWN_FRONTMATTER,
+    format: 'md',
+    liveConfig: testConfigFrontmatter,
+    tryList: [
+      'The properties are typed where they stand: change a value, add a line with Enter. Nothing moves when the caret comes.',
+      'Choose Tree beside the document: its first node is Frontmatter, and the rule further down is still a HorizontalRule.',
+      'Backspace at the start of the first property does nothing; a selection from the properties into the heading, deleted, leaves the block whole (see the source: its hyphens stay).',
+      'Click to the right of the block and press Backspace: the block goes whole.',
+      'Then type three hyphens on the first line of the document and press Enter: a block of properties at once, the caret on its empty line.',
+      'In the source beside it, delete a hyphen of the closing line: the block is no properties any more (a rule and text), and is again when the hyphen is typed back.',
     ],
   },
   { key: 'cm-group-list', label: 'Lists' },
@@ -92,6 +141,7 @@ const testList = [
     text: DOC_LIST_EDIT,
     format: 'md',
     tryList: [
+      'Move the pointer over an item: a grip left of its bullet. Drag "bread" above "fruit"; drag "milk" under "apple", then a little right: a child of "apple". Drag "first" between "bread" and "milk": a bullet item. Escape while dragging: nothing moves.',
       'Tab on "pear": it goes under "apple" with its block. Shift + Tab brings it back.',
       'Tab on "second": it goes under "first", and "third", "fourth" are counted again.',
       'Enter at the end of an item makes the next item; Enter on an empty item leaves the list.',
@@ -157,6 +207,38 @@ const testList = [
       'In the format Markdown only the components with a marker form are listed.',
     ],
   },
+  {
+    key: 'cm-slash-trigger',
+    parentKey: 'cm-group-mdx',
+    label: 'Triggers and searches',
+    description: 'A text of the host that opens the items of one action at once ("[["), and a list that arrives later, as a search somewhere else answers.',
+    text: DOC_SLASH_TRIGGER,
+    format: 'md',
+    liveConfig: testConfigTrigger,
+    tryList: [
+      'After "Try it here:" type [[ : the menu opens at once and says it is searching; a third of a second later it lists the notes.',
+      'Type "ma": while the new list is waited for, the list before stays, dimmed. Enter puts the link: [[Maxwell\'s equations]], drawn as a link.',
+      'Type [[ then "new" and press Enter at once, before the list is there: the first note of the list is chosen when it arrives.',
+      'Type [[ at the start of the empty item: it opens the notes, it makes no task box. "[]" there is still a box.',
+      'Type [[x] : the closing bracket ends it, the text stays as typed. Escape ends it too.',
+      '/link (or /note) and a space reaches the same list by its name.',
+    ],
+  },
+  { key: 'cm-group-package', label: 'Packages of components' },
+  {
+    key: 'cm-package-linked',
+    parentKey: 'cm-group-package',
+    label: 'Linked into the page',
+    description: 'The packages callout and media imported as source: components with views and declared properties, and addresses the page looks up.',
+    Comp: TestPackageLinked,
+  },
+  {
+    key: 'cm-package-loaded',
+    parentKey: 'cm-group-package',
+    label: 'Loaded from the build',
+    description: 'The same packages loaded as a page loads them from a registry: the built module of each, checked against its manifest, then imported.',
+    Comp: TestPackageLoaded,
+  },
   { key: 'cm-group-config', label: 'Configuration' },
   {
     key: 'cm-config-mode',
@@ -184,6 +266,14 @@ const testList = [
       'Choose Tree beside the document: the node Mention is in it.',
     ],
   },
+  { key: 'cm-group-host', label: 'For a host' },
+  {
+    key: 'cm-draft',
+    parentKey: 'cm-group-host',
+    label: 'Drafts',
+    description: 'Text typed and not saved yet, kept in the browser by the draft keeper until the host saves it.',
+    Comp: TestDraft,
+  },
 ];
 
 function testCompBuild(test) {
@@ -202,5 +292,5 @@ export const codeMirrorTestItems = testList.map((test) => ({
   label: test.label,
   description: test.description || '',
   parentKey: test.parentKey,
-  ...(test.text !== undefined ? { Comp: testCompBuild(test) } : {}),
+  ...(test.Comp ? { Comp: test.Comp } : test.text !== undefined ? { Comp: testCompBuild(test) } : {}),
 }));

@@ -13,6 +13,12 @@
 //     isSlashEnabled,        default true
 //     slashFormatList,       the document formats the slash menu opens in; default: every format
 //     assetUrlGet(src),      the address of a picture a document names
+//     pictureRemoveConfirm({ src, alt }) -> Promise<boolean>
+//                            asked before a picture is taken away by its bar; absent: the
+//                            editor asks itself (builtin/picture/picture.md)
+//     frontmatterView,       how a block of properties (syntaxFrontmatter) is shown where
+//                            the document is only read: 'block' (default: its lines) or
+//                            'hidden' (a host showing properties in a place of its own)
 //     codeLanguageList,      languages of code blocks (LanguageDescription of
 //                            @codemirror/language); default: none, the editor's
 //                            component adds the usual ones
@@ -23,11 +29,14 @@ import { liveConfigNormalize, syntaxDefine } from './core/config.js';
 import { DOC_FORMAT_MDX, modeListDefault } from './core/doc-prop.js';
 import { highlightSyntax, mathSyntax, taskListSyntax, underlineSyntax, wikiLinkSyntax } from './syntax/syntax-md.js';
 import { mdxSyntaxBuild } from './syntax/syntax-mdx.js';
+import { frontmatterDocIs, frontmatterSyntax } from './syntax/syntax-frontmatter.js';
+import { frontmatterExtension, kindFrontmatter } from './kind/kind-frontmatter.js';
 import { kindListInline } from './kind/kind-inline.js';
 import { kindListBlock } from './kind/kind-block.js';
 import { kindListList } from './kind/kind-list.js';
 import { kindListMath } from './builtin/math/math-kind.js';
 import { kindCode } from './builtin/code/code-kind.js';
+import { kindPicture } from './builtin/picture/picture-kind.js';
 import { compFormKindListBuild, kindListComp } from './kind/kind-comp.js';
 import { codeSlashAction } from './builtin/code/code-slash.js';
 import { tableSlashAction } from './builtin/table/table-form.js';
@@ -39,6 +48,15 @@ export const syntaxHighlight = syntaxDefine({ name: 'highlight', extension: high
 export const syntaxUnderline = syntaxDefine({ name: 'underline', extension: underlineSyntax });
 export const syntaxMath = syntaxDefine({ name: 'math', extension: mathSyntax });
 export const syntaxWikiLink = syntaxDefine({ name: 'wikiLink', extension: wikiLinkSyntax });
+// the block of properties a document starts with (not on by default). it is
+// one only once its closing line is there, so the document is parsed anew
+// when that changes
+export const syntaxFrontmatter = syntaxDefine({
+  name: 'frontmatter',
+  extension: frontmatterSyntax,
+  reparseKeyGet: (doc) => (frontmatterDocIs(doc) ? 'closed' : ''),
+  editorExtension: frontmatterExtension,
+});
 
 // MDX: read in .mdx documents only
 //   jsParser   optional, colors the JavaScript inside (syntax-mdx.js)
@@ -55,7 +73,7 @@ export function syntaxMdxBuild({ jsParser } = {}) {
 export const syntaxListDefault = Object.freeze([syntaxGfm, syntaxHighlight, syntaxUnderline, syntaxMath, syntaxMdxBuild()]);
 
 // the order matters where two kinds read one node: a later kind is asked first
-export const kindListDefault = Object.freeze([...kindListInline, ...kindListBlock, kindCode, ...kindListList, ...kindListMath, ...kindListComp]);
+export const kindListDefault = Object.freeze([...kindListInline, kindPicture, ...kindListBlock, kindFrontmatter, kindCode, ...kindListList, ...kindListMath, ...kindListComp]);
 
 // the slash actions of the built-in things: /code, /table (a GFM table:
 // drawn by the kind table, or by the table component where it is in the config)

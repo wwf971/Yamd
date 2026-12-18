@@ -9,6 +9,9 @@ sidePanelById:
       - id: code-mirror-builtin
         text: Built-in
         sourceFolder: ~yamd/code-mirror/src/builtin
+      - id: code-mirror-package
+        text: Packages of components
+        sourceFolder: ~yamd/code-mirror/mdx-comp-packages
       - separator: MobX version
       - sourceFolder: ~yamd/mobx/doc
       - id: mobx-comp-doc

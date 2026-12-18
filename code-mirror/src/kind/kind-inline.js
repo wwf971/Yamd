@@ -8,8 +8,7 @@
 // style is given and taken away by the style bar and its keys
 // (style/style-command.js), the address of a link is set in the bar.
 
-import { kindDefine, part, KIND_LAYER_INLINE, REVEAL_SOURCE } from '../core/kind.js';
-import { unitSourceOpen } from './kind-util.js';
+import { kindDefine, part, KIND_LAYER_INLINE } from '../core/kind.js';
 import { liveEventEmit } from '../core/config.js';
 
 const CLASS_SYNTAX = 'lv-syntax';
@@ -144,47 +143,6 @@ const kindUrl = kindDefine({
   draw: (thing) => [part.mark(thing.from, thing.to, { class: 'lv-link', attributes: { 'data-href': thing.data.href } })],
 });
 
-// ![alt](src): the picture in place of its source. a press on the picture
-// opens its source, in the room the picture took
-const kindImage = kindDefine({
-  name: 'image',
-  layer: KIND_LAYER_INLINE,
-  nodeList: ['Image'],
-  reveal: REVEAL_SOURCE,
-  read(node, context) {
-    const markList = node.node.getChildren('LinkMark');
-    const url = node.node.getChild('URL');
-    if (!url || markList.length < 2) return undefined;
-    return { src: context.textGet(url.from, url.to), alt: context.textGet(markList[0].to, markList[1].from) };
-  },
-  draw(thing, context) {
-    if (context.isRevealed) return { partList: [part.mark(thing.from, thing.to, { class: CLASS_SYNTAX })], isChildSkipped: true };
-    const { src, alt } = thing.data;
-    const assetUrlGet = context.config.assetUrlGet;
-    return {
-      partList: [part.widget(thing.from, thing.to, {
-        type: 'image',
-        key: `${src}\n${alt}`,
-        className: 'lv-image',
-        domBuild(el, view) {
-          const image = document.createElement('img');
-          image.src = assetUrlGet ? assetUrlGet(src) : src;
-          image.alt = alt;
-          image.title = alt;
-          image.draggable = false;
-          el.appendChild(image);
-          el.addEventListener('mousedown', (event) => {
-            if (view.state.readOnly) return;
-            event.preventDefault();
-            unitSourceOpen(view, el, ['Image'], (found) => found.from + 2);
-          });
-        },
-      })],
-      isChildSkipped: true,
-    };
-  },
-});
-
 // \* : the backslash hidden; the escaped character is its content, and
 // the backslash goes with it
 const kindEscape = kindDefine({
@@ -275,7 +233,7 @@ const kindWikiLink = kindDefine({
 
 export const kindListInline = [
   kindStrong, kindEmphasis, kindUnderline, kindStrike, kindHighlight, kindCodeInline,
-  kindLink, kindAutolink, kindUrl, kindImage, kindEscape, kindComment, kindHtmlTag, kindTaskMarker, kindWikiLink,
+  kindLink, kindAutolink, kindUrl, kindEscape, kindComment, kindHtmlTag, kindTaskMarker, kindWikiLink,
 ];
 
 // a press on a link: in a document that is only read, a click follows it; in

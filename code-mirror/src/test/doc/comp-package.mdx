@@ -1,0 +1,39 @@
+# Packages of components
+
+The components below are not part of the editor. They come from two packages, `callout` and `media`, and each declares how it is displayed and which properties it has.
+
+<Callout kind="info" title="A callout">
+Its text is **Markdown**. Move the pointer over it: its bar offers its views and its properties.
+</Callout>
+
+<Callout kind="warning" view="compact">
+A compact one: one tight block.
+</Callout>
+
+<Callout kind="success" title="Folded when it is first shown" fold="closed">
+A reader opens it with a press on its title.
+</Callout>
+
+A picture, whose address the page looks up:
+
+<Picture src="asset:curl" alt="A vector field with its curl" caption="The curl of a field" width={300} />
+
+The same picture as an icon that opens it:
+
+<Picture src="asset:curl" alt="A vector field with its curl" view="icon" />
+
+<Audio src="asset:beep" title="A short beep" />
+
+A file in a line: <FileCard src="asset:notes.txt" name="Lecture notes" says="plain text" /> and the same as an icon: <FileCard src="asset:notes.txt" view="icon" />.
+
+A film whose address leads nowhere says so:
+
+<Video src="asset:missing.mp4" title="A film that is not there" />
+
+- In a list, a callout is an element of its item:
+  <Callout kind="error" title="In an item">
+  It stands under the text of the item.
+  </Callout>
+- <Picture src="asset:curl" alt="Beside a bullet" view="icon" />
+
+Try it here: 

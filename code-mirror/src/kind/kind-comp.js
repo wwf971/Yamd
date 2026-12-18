@@ -38,9 +38,9 @@ import { liveBlockThingListGet, liveExtraPartFacet, placeAtGet } from '../core/d
 import { liveConfigGet } from '../core/config.js';
 import { commentCompRead, commentCompWrite } from '../syntax/comment-comp.js';
 import { jsxPropsRead, jsxTagScan, jsxTagWrite, JSX_TAG_CLOSE, JSX_TAG_SELF } from '../syntax/jsx-scan.js';
-import { blockPartBuild, fenceLinePartListGet, fenceRead, placeStyleGet } from './kind-util.js';
+import { blockPartBuild, changeShrink, fenceLinePartListGet, fenceRead, placeStyleGet } from './kind-util.js';
 import { hiddenWidgetGet } from './kind-block.js';
-import { compEditModeOwnList, compSourceIsOffered, COMP_EDIT_SOURCE } from '../comp/comp-define.js';
+import { compEditModeOwnList, compSourceIsOffered, compViewGet, COMP_EDIT_SOURCE, COMP_VIEW_PROP } from '../comp/comp-define.js';
 
 const KIND_COMP = 'comp';
 const KIND_COMP_INLINE = 'compInline';
@@ -221,6 +221,8 @@ function compWidgetGet(thing, context, { isInline = false } = {}) {
       config: {
         mode, format, isReadOnly: context.modeDef.isReadOnly, isInline, isEditing, editMode,
         editModeList: comp.editModeList, isNew,
+        // how this instance is displayed: what its source says, among the views of the component
+        view: compViewGet(comp, props), viewList: comp.viewList, propDefineList: comp.propDefineList,
         place: thing.place, label: comp.label || compName,
       },
     },
@@ -509,6 +511,13 @@ function compEventHandle(eventType, eventData, { view, el }) {
     return { code: 0 };
   }
   if (state.readOnly) return { code: -1, message: 'the document is read only' };
+  // its view is a prop of its source; the default one is written by leaving the prop out
+  if (eventType === 'viewSet') {
+    const viewList = data.comp.viewList || [];
+    const viewChosen = viewList.find((one) => one.name === eventData?.view);
+    if (!viewChosen) return { code: -1, message: `the component has no view "${eventData?.view}"` };
+    return compEventHandle('propsChange', { props: { [COMP_VIEW_PROP]: viewChosen === viewList[0] ? undefined : viewChosen.name } }, { view, el });
+  }
   const change = compChangeGet(state, found, eventType, eventData || {});
   if (!change) return { code: -1, message: `a component in the ${data.form} form takes no "${eventType}"` };
   // the request of a component writes its own frame anew: nothing of it is
@@ -516,18 +525,6 @@ function compEventHandle(eventType, eventData, { view, el }) {
   // (an edit open on it, the caret) stays where it is
   view.dispatch({ changes: changeShrink(state, change), userEvent: 'input.comp', filter: false });
   return { code: 0 };
-}
-
-// a change of a range made the smallest: what the old and the new text share
-// at their start and their end is left as it is
-function changeShrink(state, change) {
-  const old = state.doc.sliceString(change.from, change.to);
-  const insert = String(change.insert ?? '');
-  let start = 0;
-  while (start < old.length && start < insert.length && old[start] === insert[start]) start += 1;
-  let end = 0;
-  while (end < old.length - start && end < insert.length - start && old[old.length - 1 - end] === insert[insert.length - 1 - end]) end += 1;
-  return { from: change.from + start, to: change.to - end, insert: insert.slice(start, insert.length - end) };
 }
 
 // where the caret goes in the open source of an element: into what stands
@@ -550,7 +547,9 @@ function compChangeGet(state, found, eventType, eventData) {
   const { doc } = state;
   if (eventType === 'propsChange') {
     const props = { ...data.props, ...(eventData.props || {}) };
-    if (data.form === 'jsx') return { from: data.tagFrom, to: data.tagTo, insert: jsxTagWrite(data.compName, props, { isSelf: data.isSelf }) };
+    if (data.form === 'jsx') return { from: data.tagFrom, to: data.tagTo, insert: jsxTagWrite(data.compName, jsxPropsOut(data.comp, props), { isSelf: data.isSelf }) };
+    // a form of its own writes its props as it reads them
+    if (data.form === 'markdown') return { from: found.from, to: found.to, insert: formTextIndent(state, found.from, data.comp.form.write({ raw: data.raw, props }), data.comp.layout !== 'inline') };
     return { from: data.markerFrom, to: data.markerTo, insert: commentCompWrite(data.compName, props) };
   }
   if (eventType === 'rawChange') {
@@ -584,6 +583,17 @@ function compChangeGet(state, found, eventType, eventData) {
     return { from: found.from, to: found.to, insert: '' };
   }
   return undefined;
+}
+
+// the props of a tag as they are written: a tag says "true" by the name of a
+// prop alone and "false" by leaving it out, so a property declared true by
+// default is written {false} to be false
+function jsxPropsOut(comp, props) {
+  const result = { ...props };
+  for (const define of comp.propDefineList || []) {
+    if (define.type === 'boolean' && define.default === true && result[define.name] === false) result[define.name] = { expression: 'false' };
+  }
+  return result;
 }
 
 // the text of a form written where a component stands: its lines after the

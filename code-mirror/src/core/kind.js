@@ -89,7 +89,9 @@ export const part = Object.freeze({
   // isEndStop: its end is a place of its own, though drawn at the same place:
   // after a unit drawn as lines (a code block, its closing fence hidden). the
   // arrow keys stop there; a press, Up, Down, Home and End do not
-  hide: (from, to, { caret = 'before', isRemovable = false, isIndent = false, isEndStop = false } = {}) => ({ type: 'hide', from, to, caret, isRemovable, isIndent, isEndStop }),
+  // stopList: other positions of its chain that are places of their own for
+  // the arrow keys (before a code block: the start of its line)
+  hide: (from, to, { caret = 'before', isRemovable = false, isIndent = false, isEndStop = false, stopList = [] } = {}) => ({ type: 'hide', from, to, caret, isRemovable, isIndent, isEndStop, stopList }),
   // a widget in place of a range of text; from === to puts it at a position
   // (side: before or after what stands there). caret 'after': it leads its
   // line, the caret never stands before it (the bullet of an item, the box of

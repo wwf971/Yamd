@@ -31,9 +31,17 @@ const mentionSyntax = syntaxDefine({
 | `syntaxUnderline` | `<u>underlined</u>` | `Underline`, `UnderlineMark` |
 | `syntaxMath` | `$a^2$`, `$$ … $$` on lines of its own | `InlineMath`, `BlockMath` |
 | `syntaxWikiLink` | `[[target\|alias]]` (not on by default) | `WikiLink`, `WikiLinkTarget`, `WikiLinkAlias` |
+| `syntaxFrontmatter` | the block of properties a document starts with (not on by default, [Frontmatter](#frontmatter)) | `Frontmatter`, `FrontmatterMark`, `FrontmatterContent` |
 | `syntaxMdxBuild()` | JSX, `{expressions}`, import / export, in `.mdx` only ([MDX](mdx.md)) | `JsxBlock`, `JsxOpenTag`, `MdxExpression` … |
 
 A syntax given again under a name replaces the earlier one. One whose block nodes hold other blocks (a JSX element holds paragraphs) names them in `compositeNodeList`, so the blocks inside are read too.
+
+Two more things a syntax may say, for the rare one that needs them:
+
+| option | what it says |
+| --- | --- |
+| `reparseKeyGet(doc)` | for a syntax that reads the start of a text by what stands further down. The parser keeps what it read of a part of the text that did not change, so such a start would stay as it was first read. When the text this function answers changes, the whole document is parsed anew |
+| `editorExtension` | CodeMirror extensions an editor reading this syntax needs (a key of its own) |
 
 ## A kind
 
@@ -116,6 +124,7 @@ Hidden text takes no room, and neither does the bullet of an item, which stands 
 | `after` | after it, never before it | what leads a line: the indentation and the bullet of an item, the box of a task, the `#` of a heading, the `>` of a quote |
 
 - **Every press of Left or Right moves the caret on the screen**: one letter, over hidden marks in one step. Shift extends the selection the same way.
+- **Stops**: a chain may hold more than one place of its own, places of a thing drawn beside it (before and after a code block: `isEndStop`, `stopList` of a hidden range). The arrow keys stop at each, in the way they go, also one met inside a chain they enter; a press, Up, Down, Home and End do not, and keep the caret at the kept position.
 - **A press, Up, Down, Home and End** put the caret at the kept position of the place they land on. So a click at the start of an item's text never puts the caret before its bullet, where typing would break the item.
 - **A selection holds what it shows**: its start is kept after the marks before it, its end before the marks after it. A word of bold text selected is the bold text, its marks outside.
 - **Typing leaves the caret where it typed.** After typing the closing `**` of bold text by hand, the caret is after them, and what is typed next is not bold.
@@ -141,7 +150,8 @@ A table, a component, a formula and a picture are each drawn as **one unit**, an
 | --- | --- |
 | a component | its **Source** button, in the bar shown while the pointer is over it |
 | a table drawn by the kind `table` (a config without the table component) | a press on a cell: the caret goes into that cell. Where the table is a component it has no source to open: its cells and its grid are edited as a table ([the table](../src/builtin/table/table.md)) |
-| a formula, a picture | a press on it |
+| a formula | a press on it |
+| a picture | its **Source** button, in the bar shown while the pointer is over it: a press on the picture puts the caret beside it ([the picture](../src/builtin/picture/picture.md#edited)) |
 
 The open source is closed when the caret leaves it, when the editor loses the focus, and by Escape; the unit is then drawn from what was typed. One source is open at a time, and an element stays open while the source of something among its children is.
 
@@ -166,9 +176,23 @@ the next line             the next line                 README.md     ◄ painte
 
 The lock is a matter of the lines' own boxes (`liveLockPlugin`): a line beyond the room is given the height it takes in the flow (none) and moved to where it stands, so the editor still measures what is there. A press on such a line and the Up and Down keys among such lines are answered from where the lines are painted.
 
+### A unit of a host's own
+
+A host draws a unit of its own the way the editor draws a table: a kind with `reveal: REVEAL_SOURCE`, whose `draw` answers a widget while the thing is not revealed and its source (classes on its lines, or one mark) while it is. The helpers the default kinds use are handed out for it:
+
+| helper | does |
+| --- | --- |
+| `blockPartBuild(context, from, to, widget) -> { part, offset }` | the part of a widget in place of a block: on lines of its own it takes those lines, moved right as deep as the block stands in lists and quotes; after something on its first line (right after a list marker) it takes a row of that line |
+| `unitSourceOpen(view, el, nodeNameList, anchorGet?)` | the source of the unit drawn in the element `el` opened, in the room it took. Called from the widget when it is pressed (its `domBuild`, or the `eventHandle` of a React widget); its node is found again in the text as it is now, by one of the names |
+| `lineListGet(doc, from, to, excludeList?)` | the lines a block touches, for a class on each (the source of a quote-like unit) |
+| `placeStyleGet(place)` | the style that tells a line or a widget how deep in lists and quotes it stands |
+| `hiddenWidgetGet()` | a widget that shows nothing, for lines that are no part of what is read |
+
+A unit is opened only in a document that is edited: `unitSourceOpen` is asked when `view.state.readOnly` is false.
+
 ## Editing beside a unit
 
-A unit stands on a row of its own, and the caret stands before it or after it, never in it. There it is drawn beside what the unit draws, as tall as it (a layer of the editor, `lv-unit-caret`); the browser's own caret, which has no place beside a block and would stand on the next line, is not shown. Typed text beside it would join its source and break it, so what is typed and deleted at its edges keeps it whole and keeps it what it is (`core/unit.js`):
+A unit stands on a row of its own, and the caret stands before it or after it, never in it. (A picture is a unit that stands in its line: what is typed beside it is typed in the line, and only its caret, as tall as it, is drawn the same way: [the picture](../src/builtin/picture/picture.md#edited).) There it is drawn beside what the unit draws, as tall as it (a layer of the editor, `lv-unit-caret`); the browser's own caret, which has no place beside a block and would stand on the next line, is not shown. Typed text beside it would join its source and break it, so what is typed and deleted at its edges keeps it whole and keeps it what it is (`core/unit.js`):
 
 | where | what | does |
 | --- | --- | --- |
@@ -198,6 +222,39 @@ Markdown reads a line of text right under the paragraph of a quote or of a list 
 What may start a block of its own is let be: a line starting with `>` (more of the quote), a list marker or a digit (the next item), `#`, a fence, `<`, `|`. An empty line inside an item (more of the item after it) is the item's, and is not touched.
 
 **The blank line that ends a quote or a list is no line on the page** (`kind-util.js`, `blankAfterPartGet`): it is needed in the text, so that what follows is not read as more of the quote or the list, but on the page what follows stands right under it, apart from it by its own look (the bar of the quote, the bullets of the list). It is hidden from the end of the block's last line over the blank line: the caret at the end of the block stays the block's, Delete there joins what follows to the block, the arrow keys step over it. It is shown where it says something: before another block of the same kind (two quotes, two lists stay two), after a block that ends with no text of its own (a code block, a table, a component: their own edges stay), and on the last line of the text, where the caret stands.
+
+## Frontmatter
+
+**Frontmatter** is a block of properties at the very top of a document, written as YAML between two lines of three hyphens. Many tools write it, and Markdown itself does not know it: it reads the first line as a rule and the last line as a heading of the line above it. A host whose documents have frontmatter turns the syntax on:
+
+```js
+liveConfigBuild({ syntaxList: [syntaxFrontmatter] });
+```
+
+```markdown
+---
+title: Maxwell's equations
+tags: [physics, field theory]
+---
+
+# Maxwell's equations
+```
+
+- **It is frontmatter only at the very start of the text, and only once its closing line is there.** Without a closing line the text is what Markdown reads. The closing line is three hyphens, or three dots.
+- **It is drawn as the document's own lines**, like a code block: a name and its value a line, on a framed ground with the caption *Properties*, the name of each property dimmed. So a property is typed where it stands, and nothing moves when the caret comes.
+- **The two lines of hyphens are its frame**: never shown, never typed, never deleted on their own. The block is taken away whole (Backspace right after it), and made whole: three hyphens typed on the first line, then Enter, make a closed block with the caret on its empty line.
+- **Where the document is only read** it is drawn the same way, or not at all: `frontmatterView: 'hidden'` in the config, for a host that shows the properties of a document in a place of its own.
+- A block with no line between its two lines of hyphens is drawn as written, dimmed.
+
+A host reads the properties of a text without an editor:
+
+```js
+frontmatterRead(text)
+// -> { from, to, raw, data, contentFrom, contentTo, closeFrom }   or undefined
+//    raw: what stands between the two lines; data: raw read as properties, or undefined
+```
+
+`data` is read by a small reader that knows the YAML properties are written in: texts, numbers, true and false, lists in a line (`[a, b]`) or on lines of their own, texts of several lines (`|`, `>`), and properties inside a property. Anything else (anchors, a list of properties) answers `data: undefined`, never a wrong reading; a host that needs all of YAML reads `raw` with a library of its own.
 
 ## Drawing by mode
 
@@ -232,7 +289,7 @@ inline layer   kinds in a line: bold, a link, a formula.
 ```
 
 - **Why two.** CodeMirror takes decorations that change which lines exist (a widget in place of lines) only from its state, and such things are few: one pass over the blocks of a document is cheap. What stands in lines is many times more, so it is read only for the lines on screen, and a long document costs what its visible part costs.
-- **What draws again.** A change of the text, of the tree (the parser works on in the background on a long document), of the format, the mode or the config draws again. A move of the caret draws again **only when it changes which things show their source**: each layer keeps the things that can be revealed and compares. Each layer also keeps its seams, for the caret.
+- **What draws again.** A change of the text, of the tree (the parser works on in the background on a long document), of the format, the mode or the config draws again. A move of the caret draws again **only when it changes which things show their source**: each layer keeps the things that can be revealed and compares. Each layer also keeps its seams, for the caret. A kind that draws by a state of its own (the code block whose language field is open) names that state (`liveDrawDependFacet`), and both layers draw again when it changes.
 - **Where a line stands is worked out of depth, not of indentation.** A kind tells a line (or a block widget) how deep in lists and quotes it is, and the stylesheet turns the depth into its left edge (`--lv-edge`). This is what lets anything be an element of a list ([Lists](list.md)).
 
 ## The look

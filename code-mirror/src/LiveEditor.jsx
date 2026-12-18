@@ -268,7 +268,8 @@ function WidgetBody({ entry }) {
   }, [liveConfig, format]);
   const Comp = spec.Comp;
   useEditRoomCheck(spec, el);
-  const body = <Comp {...spec.props} config={{ ...spec.props?.config, ChildrenRender, ChildrenEdit, liveConfig }} onEvent={onEvent} />;
+  // assetUrlGet: where what the document names lies, as the host says (comp/asset-url.js)
+  const body = <Comp {...spec.props} config={{ ...spec.props?.config, ChildrenRender, ChildrenEdit, liveConfig, assetUrlGet: liveConfig.assetUrlGet }} onEvent={onEvent} />;
   return (
     <WidgetErrorBoundary name={spec.textFallback}>
       {spec.isFramed ? <CompFrame data={spec.props?.data} config={spec.props?.config} onEvent={onEvent}>{body}</CompFrame> : body}

@@ -13,6 +13,15 @@
 //   /link␣a␣b    still param mode: one space is part of a parameter
 //   /link␣a␣␣    ended: two spaces in a row
 // (␣ stands for a space)
+//
+// A host may also name direct triggers: a text that, typed, enters the param
+// mode of one action at once, without "/" and a name. The trigger text then
+// stands where "/name␣" stands:
+//
+//   [[           param mode of the trigger's action, param ''
+//   [[max        the parameter is 'max'
+//   [[max]       ended: a character of the trigger's endList, two spaces in a
+//                row, a line break
 
 export const SLASH_MODE_ACTION = 'action';
 export const SLASH_MODE_PARAM = 'param';
@@ -64,13 +73,21 @@ export const slashEffect = Object.freeze({
 //   param: {                 chosen with a parameter typed after its name
 //     placeholder, emptyText,
 //     itemListGet(param, context) -> [{ id, label, detail? }]
+//                              or a Promise of that list, for items asked of
+//                              somewhere else (a search): the menu says it is
+//                              searching and keeps the list it had; an answer
+//                              that arrives after the parameter changed is
+//                              dropped. context.signal is aborted then
 //     itemChoose(item, param, context) -> effect
 //   }
 // an action with both runs on Enter and takes its parameter after Tab.
-// context = { format, mode, place, config, isOneLine }   the document, where the caret is
+// context = { format, mode, place, config, isOneLine, signal }
+//                                     the document, where the caret is
 //                                     (place: undefined, or 'inListItem'), the
 //                                     config of the editor (its languages of code, …),
-//                                     and whether the document is one line
+//                                     whether the document is one line, and, for
+//                                     itemListGet, an AbortSignal: aborted when its
+//                                     answer is no longer waited for
 export function slashActionDefine(options) {
   const name = String(options?.name || '').trim();
   if (!/^[\w-]+$/.test(name)) throw new Error(`slashActionDefine: "${name}" is not a name (letters, digits, "_" and "-")`);
@@ -99,12 +116,48 @@ export function slashTriggerIs(lineBefore, charAfter = '') {
   return charAfter === '' || /^\s/.test(charAfter);
 }
 
+// the direct triggers of a config brought into the form the grammar reads:
+// each with its action (given by its name, or as the action itself), the
+// longest text first. one whose action is not there, or takes no parameter,
+// is left out
+//   triggerList   [{ text, action, endList? }]
+//   actionByName  (name) -> action | undefined
+export function slashTriggerListBuild(triggerList, actionByName) {
+  return (Array.isArray(triggerList) ? triggerList : [])
+    .map((trigger) => ({
+      text: typeof trigger?.text === 'string' ? trigger.text : '',
+      action: typeof trigger?.action === 'string' ? actionByName(trigger.action) : trigger?.action,
+      endList: Array.isArray(trigger?.endList) ? trigger.endList.map(String).filter((end) => end !== '') : [],
+    }))
+    .filter((trigger) => trigger.text !== '' && !trigger.text.startsWith('/') && !/\s/.test(trigger.text) && trigger.action?.param)
+    .sort((a, b) => b.text.length - a.text.length);
+}
+
+// the direct trigger just typed: the line up to the caret ends with its
+// text (the longest wins), or undefined
+//   triggerList   of slashTriggerListBuild
+export function slashTriggerMatch(lineBefore, triggerList) {
+  const text = String(lineBefore ?? '');
+  return (triggerList || []).find((trigger) => text.endsWith(trigger.text));
+}
+
 // the mode a slash text is in
-//   text           from the "/" to the caret
+//   text           from the "/" (or the first character of a direct trigger) to the caret
 //   actionByName   (name) -> action | undefined   (names and aliases)
-export function slashTextParse(text, actionByName) {
+//   triggerList    the direct triggers (slashTriggerListBuild): a text starting
+//                  with one is the param mode of its action, what follows the
+//                  trigger text its parameter
+// answers { mode: 'action', query } | { mode: 'param', action, name, param, trigger? } | { mode: 'end' }
+export function slashTextParse(text, actionByName, triggerList = []) {
   const value = String(text ?? '');
-  if (!value.startsWith('/') || value.includes('\n') || value.includes('  ')) return { mode: SLASH_MODE_END };
+  if (!value.startsWith('/')) {
+    const trigger = triggerList.find((one) => value.startsWith(one.text));
+    if (!trigger) return { mode: SLASH_MODE_END };
+    const param = value.slice(trigger.text.length);
+    if (param.includes('\n') || param.includes('  ') || trigger.endList.some((end) => param.includes(end))) return { mode: SLASH_MODE_END };
+    return { mode: SLASH_MODE_PARAM, action: trigger.action, name: trigger.action.name, param, trigger };
+  }
+  if (value.includes('\n') || value.includes('  ')) return { mode: SLASH_MODE_END };
   const indexSpace = value.indexOf(' ');
   if (indexSpace < 0) {
     const query = value.slice(1);

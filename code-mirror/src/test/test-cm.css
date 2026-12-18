@@ -238,3 +238,57 @@
 .cmt-heading-plain {
   color: hsl(212, 70%, 34%);
 }
+
+/* the packages a test loaded: one card each, what its manifest says */
+.cmt-package-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px;
+}
+
+.cmt-package {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cmt-package-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.cmt-package-says {
+  color: var(--tester-muted, hsl(0, 0%, 46%));
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* what a manifest says, a line each: its name, and its value at the right, on as many lines as it needs */
+.cmt-package-fact-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid hsl(0, 0%, 90%);
+  font-size: 13px;
+}
+
+.cmt-package-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 1px solid hsl(0, 0%, 92%);
+}
+
+.cmt-package-fact > span:first-child {
+  flex: none;
+  color: hsl(0, 0%, 46%);
+}
+
+.cmt-package-fact > span:last-child {
+  min-width: 0;
+  text-align: right;
+}

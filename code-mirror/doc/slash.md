@@ -27,9 +27,59 @@ The slash text is ordinary text of the document the whole time, on one line, fro
 /link␣a␣␣    ended: two spaces in a row
 ```
 
+**A direct trigger** is a text of the host that opens the items of one action at once, with no `/` and no name. The trigger text then stands where `/name␣` stands:
+
+```text
+[[           param mode of the trigger's action, the parameter empty
+[[max        the parameter is "max"
+[[max]       ended: a character of the trigger's endList, two spaces in a row, a line break
+```
+
+A host names its triggers in the config, each with the action it opens (by its name) and the characters that end it:
+
+```js
+liveConfigBuild({
+  slashActionList: [linkAction],                                           // an action named "link", with a parameter
+  slashTriggerList: [{ text: '[[', action: 'link', endList: [']'] }],
+});
+```
+
+- The longest trigger wins: with `[[` and `[[#`, typing `[[#` is the second.
+- A trigger whose action is not offered at that place (an action that does not stand in a line, in a field of one line) opens nothing.
+- `[[` at the start of a line, or of the text of a list item, opens the trigger. It makes no task box: the rule of tasks reads one bracket alone (`[]`, `[ ]`, `[x]`), and `[[` followed by `]` is not one.
+- Choosing an item replaces everything from the first character of the trigger (`slashEffect.replace('[[Maxwell]] ')`).
+
 - **Where a `/` opens it**: where no word goes on after it, at the end of its line or before a space, as the page shows it: the closing marks of styled text are not shown, so a `/` typed at the end of bold text opens it (what it puts there stands inside the bold text, without the space a piece in a line is otherwise followed by: a space before the closing marks would close nothing). A `/` typed into a word (`and/or`) opens nothing, and neither does one in code, in a url, in a tag or in a formula, where a `/` is content.
-- **What ends it, the text kept as typed**: Escape (only the menu closes), two spaces in a row, a space after an unknown name, the caret leaving the slash text, the `/` deleted. A query that matches no action shows no menu: the author is writing text that starts with `/`.
-- **The keys** of the menu come before every other key of the editor, and only while the menu lists something: ↑ ↓ move, Enter chooses, Tab chooses (and on an action that both runs and takes a parameter, enters its parameter), Escape closes. A press on an item chooses it without taking the focus from the text.
+- **Where a trigger opens it**: wherever its text is typed, except where the text is content: in code, in a url, in a tag, in a formula, in frontmatter.
+- **What ends it, the text kept as typed**: Escape (only the menu closes), two spaces in a row, a space after an unknown name, a character of a trigger's `endList`, the caret leaving the slash text, the `/` (or a character of the trigger) deleted. A query that matches no action shows no menu: the author is writing text that starts with `/`.
+- **The keys** of the menu come before every other key of the editor, and only while the menu lists something or waits for its list: ↑ ↓ move, Enter chooses, Tab chooses (and on an action that both runs and takes a parameter, enters its parameter), Escape closes. A press on an item chooses it without taking the focus from the text.
+
+## A list that arrives later
+
+The items of a parameter may have to be asked of somewhere else: a search on a server, an index kept at home. `itemListGet` then answers a **Promise** of the list instead of the list:
+
+```js
+param: {
+  itemListGet: (param, context) => fetch(`/search?q=${encodeURIComponent(param)}`, { signal: context.signal })
+    .then((answer) => answer.json())
+    .then((noteList) => noteList.map((note) => ({ id: note.id, label: note.title, detail: note.path }))),
+  itemChoose: (item) => slashEffect.replace(`[[${item.label}]] `),
+}
+```
+
+| while | the menu |
+| --- | --- |
+| the list is waited for | says **Searching…**, and keeps the list it had, dimmed |
+| it arrives, and the parameter is still the one it was asked for | shows it, its first item marked |
+| it arrives after the parameter changed | drops it: the list of what is typed now is the one waited for |
+| it fails | says that the list could not be read |
+
+- **It is asked once for a parameter**, however often the editor reads the menu. How soon after a key it asks (a short wait, so that not every letter is a request) is the action's own business.
+- **`context.signal`** is an `AbortSignal`, aborted as soon as the answer is no longer waited for (the parameter changed, the menu closed). An action hands it to `fetch`, or listens to it.
+- **Enter pressed while the list is waited for** is kept, and chooses the first item of the list when it arrives: what was typed is what is searched, so nobody has to wait before pressing Enter.
+- A list answered at once (an array) works as before, with no waiting.
+
+The test **Triggers and searches** of the test page shows both: `[[` opens the notes of a made-up vault that answers a third of a second later.
 
 ## An action
 
@@ -43,15 +93,17 @@ slashActionDefine({
   run(context) -> effect,                 // chosen with no parameter
   param: {                                // or with a parameter typed after its name
     placeholder, emptyText,
-    itemListGet(param, context) -> [{ id, label, detail }],
+    itemListGet(param, context) -> [{ id, label, detail }],   // or a Promise of it (below)
     itemChoose(item, param, context) -> effect,
   },
 });
 
-context = { format, mode, place, config, isOneLine }
+context = { format, mode, place, config, isOneLine, signal }
                                           // the document; place: undefined, or 'inListItem';
                                           // config: the config of the editor (its languages, its
-                                          // components); isOneLine: a field of one line
+                                          // components); isOneLine: a field of one line; signal
+                                          // (itemListGet only): aborted when its answer is no
+                                          // longer waited for
 ```
 
 An action decides only what it means; it never sees the editor. It answers with an **effect**, and the effects are the whole vocabulary of what an action does to the text:
@@ -114,4 +166,4 @@ So a component of JSX alone answers a source for `.mdx` documents only and is li
 
 ## Limits
 
-The grammar is the one a documentation page built on this would share, kept to what an editor of text needs: actions, parameters, effects. Scopes (`/outer/inner`), direct triggers (a text opening the param mode of one action) and atoms are not part of this version.
+The grammar is the one a documentation page built on this would share, kept to what an editor of text needs: actions, parameters, effects, direct triggers. Scopes (`/outer/inner`) and atoms are not part of this version.

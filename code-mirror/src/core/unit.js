@@ -35,7 +35,7 @@
 
 import { EditorState, Prec, Transaction } from '@codemirror/state';
 import { EditorView, RectangleMarker, ViewPlugin, keymap, layer } from '@codemirror/view';
-import { liveBlockField, liveUnitListGet } from './draw.js';
+import { liveBlockField, liveInlineUnitListGet, liveUnitListGet } from './draw.js';
 import { listContentEnterGet, listUnitEnterBeforeGet, listUnitEnterGet, listUnitJoinGet } from '../list/list-content.js';
 
 const leadingText = (text) => /^[ \t]*/.exec(text)[0];
@@ -130,6 +130,33 @@ const unitInsertFilter = EditorState.transactionFilter.of((transaction) => {
   const spec = unitInsertSpecGet(transaction.startState, change.from, change.text);
   if (!spec) return transaction;
   return [{ ...spec, userEvent: transaction.annotation(Transaction.userEvent), scrollIntoView: true, filter: false }];
+});
+
+// "- " typed right above a unit (a "-" typed before it goes to a line of its
+// own above it, then the space): the unit becomes the text of that new item,
+// beside its bullet, as Backspace before it would make it (list/list-content.js).
+// So a block is made an element of a list by typing a marker before it
+const markerBeforeUnitFilter = EditorState.transactionFilter.of((transaction) => {
+  if (!transaction.docChanged || !transaction.isUserEvent('input.type')) return transaction;
+  let change;
+  let count = 0;
+  transaction.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+    count += 1;
+    change = { from: fromB, to: toB, text: inserted.toString() };
+  });
+  if (count !== 1 || !/^[ \t]$/.test(change.text)) return transaction;
+  const state = transaction.state;
+  const line = state.doc.lineAt(change.to);
+  if (change.to !== line.to || !/^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]$/.test(line.text) || line.number >= state.doc.lines) return transaction;
+  const lineNext = state.doc.line(line.number + 1);
+  const unit = liveUnitListGet(state).find((one) => one.from === lineNext.from && unitLeadsLine(state.doc, one));
+  if (!unit) return transaction;
+  const join = listUnitJoinGet(state, unit.from, unit.to);
+  if (!join) return transaction;
+  return [
+    { changes: transaction.changes, selection: transaction.selection, userEvent: 'input.type' },
+    { changes: join.changes, selection: join.selection, sequential: true, filter: false, scrollIntoView: true },
+  ];
 });
 
 // text typed with the caret at an end of a unit is taken before the browser
@@ -309,7 +336,7 @@ function widgetBoxGet(el) {
 // the box of what a unit draws on the screen: of a widget, its content; of a
 // unit drawn as lines, the ground of its lines (LiveEditor.css: from the edge
 // of its place, --lv-edge, to --lv-pad-base from the right of a line)
-function unitBoxGet(view, unit) {
+export function unitBoxGet(view, unit) {
   if (!unit.isLines) {
     const el = unitElementGet(view, unit);
     return el ? widgetBoxGet(el) : null;
@@ -395,12 +422,70 @@ const unitCaretLayer = layer({
 // the browser's own caret is not shown while the caret stands at a unit
 const unitCaretClass = EditorView.editorAttributes.compute(['selection', liveBlockField], (state) => (unitCaretGet(state) ? { class: 'lv-caret-at-unit' } : {}));
 
+// ---- a unit in a line (a picture) ----
+// It stands in its line, so what is typed beside it is typed in the line, and
+// the caret steps over it as one (the widget in place of its text is atomic).
+// What it shares with a unit of whole lines is the caret: beside it, the
+// browser's caret is as tall as the text, so it is drawn as tall as the unit.
+// The unit marks its element (data-unit-inline) and, inside it, the box of
+// what it draws (data-unit-box).
+
+// the unit in a line the caret stands at an edge of: { unit, side }
+export function unitInlineCaretGet(view) {
+  const { selection } = view.state;
+  if (selection.ranges.length > 1 || !selection.main.empty) return null;
+  const pos = selection.main.head;
+  const unitList = liveInlineUnitListGet(view);
+  const unitBefore = unitList.find((unit) => unit.to === pos);
+  if (unitBefore) return { unit: unitBefore, side: 'after' };
+  const unitAfter = unitList.find((unit) => unit.from === pos);
+  return unitAfter ? { unit: unitAfter, side: 'before' } : null;
+}
+
+function unitInlineBoxGet(view, unit) {
+  for (const el of view.contentDOM.querySelectorAll('[data-unit-inline]')) {
+    let pos;
+    try {
+      pos = view.posAtDOM(el);
+    } catch {
+      continue;
+    }
+    if (pos !== unit.from) continue;
+    return (el.querySelector('[data-unit-box]') || el).getBoundingClientRect();
+  }
+  return null;
+}
+
+const unitInlineCaretLayer = layer({
+  above: true,
+  class: 'lv-unit-caret-layer',
+  update: (update) => update.docChanged || update.selectionSet || update.focusChanged || update.viewportChanged || update.geometryChanged,
+  markers(view) {
+    // beside a unit of whole lines too (a picture right before a table): that one's caret
+    if (!view.hasFocus || unitCaretGet(view.state)) return [];
+    const at = unitInlineCaretGet(view);
+    if (!at) return [];
+    const box = unitInlineBoxGet(view, at.unit);
+    if (!box || box.height === 0) return [];
+    const scrollRect = view.scrollDOM.getBoundingClientRect();
+    const baseLeft = scrollRect.left - view.scrollDOM.scrollLeft * view.scaleX;
+    const baseTop = scrollRect.top - view.scrollDOM.scrollTop * view.scaleY;
+    const left = at.side === 'after' ? box.right + 2 : box.left - 3;
+    return [new RectangleMarker('lv-unit-caret', left - baseLeft, box.top - baseTop, null, box.bottom - box.top)];
+  },
+});
+
+const unitInlineCaretClass = EditorView.editorAttributes.of((view) => (unitInlineCaretGet(view) ? { class: 'lv-caret-at-unit' } : null));
+
 export const unitExtension = [
   unitLineBreakFilter,
   unitInsertFilter,
+  markerBeforeUnitFilter,
   unitInputHandler,
   unitPressPlugin,
   unitCaretLayer,
   unitCaretClass,
+  unitInlineCaretLayer,
+  unitInlineCaretClass,
   Prec.highest(keymap.of([{ key: 'Backspace', run: unitBackspace }, { key: 'Enter', run: unitEnter }])),
 ];
