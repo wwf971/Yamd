@@ -5,7 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { testStateBuild } from '../../test-util.js';
 import { pictureAltRead, pictureAltWrite, pictureIsRow } from './picture-alt.js';
 import { lineLeadGet, pictureAlignSpecGet, pictureFind, pictureListGet, pictureRemoveSpecGet, pictureRowTypedSpecGet, pictureSizeSpecGet } from './picture-edit.js';
-import { pictureLeadsLine, pictureUploadBeginSpecGet, pictureUploadEffect, pictureUploadEndSpecGet, pictureUploadField, pictureUploadListGet } from './picture-upload.js';
+import { fileUploadBeginSpecGet, pictureLeadsLine, pictureUploadBeginSpecGet, pictureUploadEffect, pictureUploadEndSpecGet, pictureUploadField, pictureUploadListGet } from './picture-upload.js';
 
 const stateOf = (text, option = {}) => {
   const state = testStateBuild(text, option);
@@ -16,18 +16,23 @@ const stateOf = (text, option = {}) => {
 const applied = (state, spec) => state.update(spec).state.doc.toString();
 
 test('the display options of a picture: read from its alt text, and written back', () => {
-  assert.deepEqual(pictureAltRead('a field'), { alt: 'a field', align: 'inline', width: null, height: null });
-  assert.deepEqual(pictureAltRead('a field|300'), { alt: 'a field', align: 'inline', width: 300, height: null });
-  assert.deepEqual(pictureAltRead('a field|300x200'), { alt: 'a field', align: 'inline', width: 300, height: 200 });
-  assert.deepEqual(pictureAltRead('a field|center|480'), { alt: 'a field', align: 'center', width: 480, height: null });
-  assert.deepEqual(pictureAltRead('a field| Right '), { alt: 'a field', align: 'right', width: null, height: null }, 'any case, spaces around');
+  assert.deepEqual(pictureAltRead('a field'), { alt: 'a field', align: 'inline', width: null, height: null, view: 'full' });
+  assert.deepEqual(pictureAltRead('a field|300'), { alt: 'a field', align: 'inline', width: 300, height: null, view: 'full' });
+  assert.deepEqual(pictureAltRead('a field|300x200'), { alt: 'a field', align: 'inline', width: 300, height: 200, view: 'full' });
+  assert.deepEqual(pictureAltRead('a field|center|480'), { alt: 'a field', align: 'center', width: 480, height: null, view: 'full' });
+  assert.deepEqual(pictureAltRead('a field| Right '), { alt: 'a field', align: 'right', width: null, height: null, view: 'full' }, 'any case, spaces around');
   // a word that is neither is part of the alt text, where it stands
-  assert.deepEqual(pictureAltRead('a|b|left|c'), { alt: 'a|b|c', align: 'left', width: null, height: null });
-  assert.deepEqual(pictureAltRead('x|0'), { alt: 'x|0', align: 'inline', width: null, height: null }, 'no size of nothing');
+  assert.deepEqual(pictureAltRead('a|b|left|c'), { alt: 'a|b|c', align: 'left', width: null, height: null, view: 'full' });
+  assert.deepEqual(pictureAltRead('x|0'), { alt: 'x|0', align: 'inline', width: null, height: null, view: 'full' }, 'no size of nothing');
   assert.equal(pictureAltWrite({ alt: 'a field' }), 'a field', 'inline and no size write nothing more');
   assert.equal(pictureAltWrite({ alt: 'a field', align: 'center', width: 480 }), 'a field|center|480');
-  assert.equal(pictureAltWrite({ alt: 'a field', align: 'inline', width: 300, height: 200 }), 'a field|300x200');
-  for (const text of ['a field', 'a field|left', 'a field|right|240', 'a field|100x50']) assert.equal(pictureAltWrite(pictureAltRead(text)), text, `"${text}" written back as it was`);
+  assert.equal(pictureAltWrite({ alt: 'a field', align: 'inline', width: 300, height: 200, view: 'full' }), 'a field|300x200');
+  // its view: full (written by saying nothing), label, icon
+  assert.deepEqual(pictureAltRead('a field|icon'), { alt: 'a field', align: 'inline', width: null, height: null, view: 'icon' });
+  assert.deepEqual(pictureAltRead('a field|center|Label|300'), { alt: 'a field', align: 'center', width: 300, height: null, view: 'label' });
+  assert.equal(pictureAltWrite({ alt: 'a field', view: 'full' }), 'a field');
+  assert.equal(pictureAltWrite({ alt: 'a field', align: 'left', view: 'icon', width: 300 }), 'a field|left|icon|300');
+  for (const text of ['a field', 'a field|left', 'a field|right|240', 'a field|100x50', 'a field|label', 'a field|center|icon|480']) assert.equal(pictureAltWrite(pictureAltRead(text)), text, `"${text}" written back as it was`);
   assert.equal(pictureIsRow('center'), true);
   assert.equal(pictureIsRow('inline'), false);
 });
@@ -145,4 +150,57 @@ test('a picture on its way: a box at the caret, mapped through the changes, then
   other = other.update(pictureUploadEndSpecGet(other, 'b', '![b](2)')).state;
   assert.equal(other.doc.toString(), 'adef![b](2)');
   assert.equal(other.selection.main.head, 'adef![b](2)'.length);
+});
+
+test('a file of any kind on its way: its label (or its icon) where it will stand, ended by its text', () => {
+  const state = EditorState.create({ doc: 'See ', selection: { anchor: 4 }, extensions: [pictureUploadField] });
+  const spec = fileUploadBeginSpecGet(state, 'upload-f', { name: 'Report.pdf', type: 'application/pdf', size: 52310 });
+  const begun = state.update(spec).state;
+  const [upload] = pictureUploadListGet(begun);
+  assert.equal(upload.kind, 'file');
+  assert.equal(upload.display, 'label');
+  assert.equal(upload.pos, 4);
+  assert.equal(upload.size, 52310);
+  assert.equal(fileUploadBeginSpecGet(state, 'upload-g', { name: 'a.zip', display: 'icon' }).effects.value.display, 'icon');
+  const ended = begun.update(pictureUploadEndSpecGet(begun, 'upload-f', '<FileLink title="Report.pdf" src="asset:w7q3k2b6c5n" />')).state;
+  assert.equal(ended.doc.toString(), 'See <FileLink title="Report.pdf" src="asset:w7q3k2b6c5n" />');
+  assert.deepEqual(pictureUploadListGet(ended), []);
+});
+
+test('the size of a picture in detail: a draft kept, its proportions followed, written once', async () => {
+  const {
+    pictureSizeDraftBegin, pictureSizeDraftWidthSet, pictureSizeDraftHeightSet, pictureSizeDraftKeptSet,
+    pictureSizeDraftPartSet, pictureSizeDraftPartGet, pictureSizeDraftWrite, pictureSizeDraftIsChanged,
+  } = await import('./picture-size.js');
+  const own = { width: 1600, height: 1200 };
+  // as large as it is: opened with the width it takes on the page
+  const begin = pictureSizeDraftBegin({ width: null, height: null }, { own, shown: { width: 720, height: 540 } });
+  assert.deepEqual([begin.width, begin.height, begin.isRatioKept], [720, 540, true]);
+  assert.equal(pictureSizeDraftIsChanged(begin, begin), false);
+  // its proportions kept: the height follows, only the width is written
+  const wider = pictureSizeDraftWidthSet(begin, 800);
+  assert.deepEqual([wider.width, wider.height], [800, 600]);
+  assert.deepEqual(pictureSizeDraftWrite(wider), { width: 800, height: null });
+  assert.equal(pictureSizeDraftIsChanged(wider, begin), true);
+  assert.deepEqual([pictureSizeDraftHeightSet(begin, 300).width, pictureSizeDraftHeightSet(begin, 300).height], [400, 300]);
+  // free: both written, each on its own
+  const free = pictureSizeDraftHeightSet(pictureSizeDraftKeptSet(wider, false), 300);
+  assert.deepEqual(pictureSizeDraftWrite(free), { width: 800, height: 300 });
+  // kept again: the height follows the width again
+  assert.deepEqual(pictureSizeDraftWrite(pictureSizeDraftKeptSet(free, true)), { width: 800, height: null });
+  assert.equal(pictureSizeDraftKeptSet(free, true).height, 600);
+  // a part of its own size
+  const half = pictureSizeDraftPartSet(begin, 50);
+  assert.deepEqual([half.width, half.height, pictureSizeDraftPartGet(half)], [800, 600, 50]);
+  assert.equal(pictureSizeDraftPartGet(pictureSizeDraftWidthSet(begin, 801)), null);
+  // bounds
+  assert.equal(pictureSizeDraftWidthSet(begin, 2).width, 16);
+  assert.equal(pictureSizeDraftWidthSet(begin, 99999).width, 6000);
+  // a height its proportions would not give: opened free
+  const box = pictureSizeDraftBegin({ width: 480, height: 100 }, { own });
+  assert.deepEqual([box.width, box.height, box.isRatioKept], [480, 100, false]);
+  // its own size not known yet: the width given or shown, the proportions of what is shown
+  const unknown = pictureSizeDraftBegin({ width: 300, height: null }, { own: null, shown: { width: 300, height: 150 } });
+  assert.deepEqual([unknown.width, unknown.height, unknown.isRatioKept, unknown.own], [300, 150, true, null]);
+  assert.equal(pictureSizeDraftPartSet(unknown, 50), unknown);
 });

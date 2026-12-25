@@ -47,16 +47,32 @@ Text can be bold and a link to CodeMirror here.
 
 ## Links
 
+**A link takes no style**: with the caret in it, or its words selected, the bar has its address alone, and the keys of the styles do nothing there. (Marks written there by hand are drawn.) A selection that reaches over a link is styled around it.
+
 The caret in the text of a link shows its address in the bar, in a field:
 
 - **Enter writes the address**, Escape leaves it as it was; an empty address takes the link away.
 - **Open** follows the link (the host is told, `linkOpen`; a host that answers nothing gets the browser's own opening of a url); **Remove** takes the link away and keeps its text.
+- **A right click** on it offers the same, and going there: [The right-click menu](context-menu.md).
 - **A selection becomes a link** by the Link button or Ctrl or Cmd + K: the field opens empty, Enter wraps the selection in `[…](address)`. Nothing is written before there is an address.
 - A wiki link (`[[target|alias]]`) shows its target, set the same way; a kind says where its address is (`kindDefine({ link })`).
 
+## A line break in a line
+
+`<br />` (also `<br>`, `<br/>`) in a line is **drawn as a line break**: the text after it goes on in the next line of the screen, while the text stays one line. It is how a line is broken where Markdown must stay one line: the cell of a table, the text of a [text panel](../src/builtin/label/label.md). GitHub reads it so in a Markdown document, and in MDX it is an element like any other.
+
+- **Its tag is never shown**: it is one place the caret steps over with one press of an arrow key, and Backspace right after it (Delete right before it) takes it away whole (`kindLineBreak` of `kind/kind-inline.js`).
+- **In code it is text**, as everything is there.
+- **In the source** (the mode source) it is its tag.
+- **In a field of one line that keeps line breaks** (the text of a text panel), Enter writes one, and a line break pasted is written as one ([A field of one line](mdx.md#a-field-of-one-line)).
+
+## Enter in styled text
+
+A style never goes over a line break of the author's: its marks would stand in two items or two paragraphs and close nothing (`style/style-enter.js`). At the end of styled text the break is made after its marks, and the new line is plain; in the middle, every style and link around the caret closes before the break and opens again after it, the spaces at the break gone; at its start the whole goes down. The break itself is the one Enter makes there: the next item, the next line of a quote.
+
 ## Headings
 
-The caret on a heading shows its level in the bar: **H1**, **H2**, **H3** (and its own level when deeper), and **¶**, which makes it a paragraph. Its `#` is never shown; typing `## ` at the start of a line makes a heading at once, and Backspace at the start of its text makes it a paragraph again. A `#` with nothing after it, not even a space, is not drawn as a heading yet, so typing `#tag` at the start of a line does not make the line jump.
+The caret on a heading shows its level in the bar: **H1**, **H2**, **H3** (and its own level when deeper), and **¶**, which makes it a paragraph. Its `#` is never shown; typing `## ` at the start of a line makes a heading at once, and Backspace at the start of its text makes it a paragraph again; with an empty line right above it, Backspace first takes that line away, and the heading stays a heading (Markdown needs no empty line before one). Enter at the start of its text puts an empty line above it, the heading moved down as it is; Enter in its text cuts it in two, the part after the caret a paragraph. A `#` with nothing after it, not even a space, is not drawn as a heading yet, so typing `#tag` at the start of a line does not make the line jump.
 
 ## The bar
 

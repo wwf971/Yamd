@@ -14,7 +14,9 @@
   display: block;
   padding: 6px 0;
   text-align: center;
+  /* a wide formula is scrolled sideways alone: what KaTeX draws a hair over its box is no reason for a bar at the side */
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .lv-root .lv-math-formula.is-block .katex-display {

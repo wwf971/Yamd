@@ -1,0 +1,71 @@
+/* The MDX block (./mdx-doc.md): a document in a thin frame: its title on a line
+   of its own with a rule under it, its text in the face of the document around
+   it. Title and text start at the same distance from the edge. No room is kept
+   for the grips of its lines: they stand over the left edge while shown. */
+
+.lv-root .lv-mdx-doc {
+  --lv-mdx-doc-pad: 12px;
+  position: relative;
+  box-sizing: border-box;
+  border: 1px solid var(--lv-border);
+  border-radius: 9px;
+  background: var(--lv-bg);
+  line-height: inherit;
+}
+
+.lv-root .lv-mdx-doc:focus-within { border-color: hsl(212, 45%, 72%); }
+
+.lv-root .lv-mdx-doc-head {
+  box-sizing: border-box;
+  padding: 3px calc(var(--lv-mdx-doc-pad) + 2px);
+  border-bottom: 1px solid var(--lv-border);
+}
+
+/* as wide as its words, clear of the corner */
+.lv-root .lv-mdx-doc-title {
+  width: fit-content;
+  max-width: calc(100% - 3em);
+  font-size: 0.94em;
+  font-weight: 600;
+}
+
+.lv-root .lv-mdx-doc-body { padding: 5px var(--lv-mdx-doc-pad) 6px; }
+.lv-root .lv-mdx-doc:not(:has(> .lv-mdx-doc-head)) > .lv-mdx-doc-body { padding-top: 3px; }
+
+/* the bullet (the number) beside it, at the middle of its first line: its title,
+   or its first row of text */
+.lv-root .cm-line:has(> .lv-comp > .lv-mdx-doc) > .lv-li-mark { transform: translateY(6px); }
+
+/* the editor in it reaches to the edges of the block (its side room is the
+   padding): the pointer goes from a line to its grip without leaving it */
+.lv-root .lv-root.lv-mdx-doc-editor { --lv-side-room: 12px; }
+
+/* a grip over the edge: the edge does not run through its dots */
+.lv-root .lv-mdx-doc-editor > .lv-drag-grip { background-color: var(--lv-bg); }
+
+/* what it is, in its corner; takes no room, and gives way to the bar */
+.lv-root .lv-mdx-doc-format {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  color: var(--lv-faint);
+  font-size: 11.5px;
+  line-height: 1.4;
+  pointer-events: none;
+  user-select: none;
+}
+.lv-root .lv-comp:hover .lv-mdx-doc-format,
+.lv-root .lv-comp:has(> .lv-comp-bar:is(.is-open, .is-editing)) .lv-mdx-doc-format { visibility: hidden; }
+
+.lv-root .lv-mdx-doc-editor .cm-content { caret-color: var(--lv-fg); }
+.lv-root .lv-mdx-doc-editor.lv-nested .cm-content { caret-color: transparent; }
+.lv-root .lv-mdx-doc-editor .cm-placeholder { color: var(--lv-faint); }
+
+/* in the panel of its label: the title of the panel is its title line */
+.lv-compact-panel:has(> .lv-compact-panel-body > .is-in-panel) > .lv-compact-panel-head {
+  margin: 0 -12px 7px;
+  padding: 0 12px 7px;
+  border-bottom: 1px solid hsl(0, 0%, 88%);
+}
+/* a panel shows nothing past its edge: the grips stand right inside it */
+.lv-mdx-doc.is-in-panel .lv-root.lv-mdx-doc-editor { --lv-side-room: 12px; --lv-grip-gap: 0px; }

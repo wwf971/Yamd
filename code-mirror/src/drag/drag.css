@@ -1,0 +1,101 @@
+/* A thing being dragged (drag/): where it would go, its name beside the
+   pointer. Drawn in the body, over the page: nothing moves. */
+
+.lv-drop-mark {
+  position: fixed;
+  z-index: 1010;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* between two things */
+.lv-drop-mark.is-line {
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: hsl(212, 70%, 42%);
+}
+
+.lv-drop-mark.is-line::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid hsl(212, 70%, 42%);
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* into one */
+.lv-drop-mark.is-box {
+  border: 2px solid hsl(212, 70%, 42%);
+  border-radius: 7px;
+  background: hsla(212, 70%, 42%, 0.07);
+}
+
+/* in a line of text */
+.lv-drop-mark.is-caret {
+  width: 2px;
+  border-radius: 1px;
+  background: hsl(212, 70%, 42%);
+}
+
+.lv-drag-ghost {
+  position: fixed;
+  z-index: 1011;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: 320px;
+  padding: 3px 9px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 6px 18px hsla(0, 0%, 0%, 0.14);
+  color: hsl(0, 0%, 9%);
+  font-size: 12.5px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.lv-drag-ghost-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lv-drag-ghost.is-refused .lv-drag-ghost-name { color: hsl(0, 0%, 46%); }
+.lv-drag-ghost-why { color: hsl(24, 80%, 36%); }
+.lv-drag-ghost-note { color: hsl(212, 70%, 42%); }
+.lv-drag-ghost-why:empty,
+.lv-drag-ghost-note:empty { display: none; }
+
+/* what is dragged, where it stands */
+.lv-root .is-dragged { opacity: 0.4; }
+
+/* no bar opens under a pointer that drags */
+body.lv-dragging .lv-comp-bar:not(.is-editing),
+body.lv-dragging .lv-picture-bar { display: none !important; }
+
+/* six dots: what drags the thing it stands on */
+.lv-grip-dots {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 15px;
+  background: radial-gradient(circle, currentColor 1.3px, transparent 1.5px) 0 0 / 5px 5px repeat;
+}
+
+.lv-root .lv-comp-bar-label.is-handle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: -4px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.lv-root .lv-comp-bar-label.is-handle .lv-grip-dots { opacity: 0.55; transform: scale(0.8); }
+.lv-root .lv-comp-bar-label.is-handle:hover .lv-grip-dots { opacity: 1; }

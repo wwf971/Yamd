@@ -25,8 +25,8 @@
 import { deleteCharBackward } from '@codemirror/commands';
 import { deleteMarkupBackward } from '@codemirror/lang-markdown';
 import { EditorSelection, findClusterBreak, Prec } from '@codemirror/state';
-import { EditorView, keymap, ViewPlugin } from '@codemirror/view';
-import { liveSeamListGet } from './draw.js';
+import { EditorView, keymap, layer, RectangleMarker, ViewPlugin } from '@codemirror/view';
+import { liveInlineUnitListGet, liveSeamListGet, liveUnitListGet } from './draw.js';
 
 // the seams of a view joined into chains: [{ from, to, seamList }]
 export function seamChainListBuild(seamList) {
@@ -78,6 +78,18 @@ export function caretCanonicalGet(chainList, pos, isSelectionStart = false, isEn
     if (seam.caret === 'after') canonical = Math.max(canonical, seam.to);
   }
   return canonical;
+}
+
+// what is put at the caret from outside the text (files a host hands over, words it inserts): a caret
+// among the marks that begin a line (before the bullet of an item, the > of a quote; where an editor
+// that never had the focus keeps it, at the start of the text) is first moved where the text of the
+// line starts, as a press would put it, so what is put there never stands before the marks. -> its place
+export function caretTextPlaceSet(view) {
+  const { main, ranges } = view.state.selection;
+  if (ranges.length > 1 || !main.empty) return main.head;
+  const pos = caretCanonicalGet(seamChainListBuild(liveSeamListGet(view)), main.head);
+  if (pos !== main.head) view.dispatch({ selection: { anchor: pos } });
+  return pos;
 }
 
 // a position moved out of the atomic ranges of a view, in a direction
@@ -197,6 +209,29 @@ function seamDelete(view) {
   return true;
 }
 
+// a range of a selection as it is kept: each of its ends at the kept position of its place
+// (null: it is kept as it is).
+// A range whose two ends are in one chain holds nothing that is shown: it is a caret, at the kept
+// position of that place. A press reads its place more than once, and where two positions are one
+// place on the screen (the end of the code of a block, the place after its hidden closing fence) the
+// readings may differ: the selection made of them held the fence alone, the next letter was typed
+// over the fence, which stays, and the letter was lost
+export function rangeCanonicalGet(chainList, range) {
+  const isEmpty = range.empty;
+  if (!isEmpty) {
+    const chain = seamChainAt(chainList, range.from);
+    if (chain && range.to <= chain.to) {
+      const pos = caretCanonicalGet(chainList, range.head);
+      return EditorSelection.cursor(pos, pos === chain.from ? -1 : 1);
+    }
+  }
+  const anchor = caretCanonicalGet(chainList, range.anchor, !isEmpty && range.anchor < range.head);
+  const head = caretCanonicalGet(chainList, range.head, !isEmpty && range.head < range.anchor);
+  if (anchor === range.anchor && head === range.head) return null;
+  if (isEmpty || anchor === head) return EditorSelection.cursor(head, range.assoc, range.bidiLevel ?? undefined, range.goalColumn);
+  return EditorSelection.range(anchor, head, range.goalColumn);
+}
+
 // a press, Up, Down, Home, End: the caret put at the canonical position of
 // the place it landed on, once the view has drawn (the seams of the inline
 // layer are those it drew). what puts the caret where it is kept itself says
@@ -220,21 +255,67 @@ const caretCanonicalPlugin = ViewPlugin.fromClass(class {
       const { selection } = view.state;
       let isChanged = false;
       const rangeList = selection.ranges.map((range) => {
-        const isEmpty = range.empty;
-        const anchor = caretCanonicalGet(chainList, range.anchor, !isEmpty && range.anchor < range.head);
-        const head = caretCanonicalGet(chainList, range.head, !isEmpty && range.head < range.anchor);
-        if (anchor === range.anchor && head === range.head) return range;
+        const kept = rangeCanonicalGet(chainList, range);
+        if (!kept) return range;
         isChanged = true;
-        if (isEmpty || anchor === head) return EditorSelection.cursor(head, range.assoc, range.bidiLevel ?? undefined, range.goalColumn);
-        return EditorSelection.range(anchor, head, range.goalColumn);
+        return kept;
       });
       if (isChanged) view.dispatch({ selection: EditorSelection.create(rangeList, selection.mainIndex), userEvent: 'select.canonical' });
     });
   }
 });
 
+// A line with no text left to show (the marker of an empty item, a box, the marks of
+// a quote or of an empty heading: all of it drawn in place of its text, or hidden; an
+// empty line showing what may be typed there).
+// A browser has no letter there to stand its caret beside, and stands it where it
+// sees fit: Firefox above the line. There the editor draws the caret itself, where
+// the text of the line starts, as tall as the line (beside a unit: core/unit.js; the
+// browser's own caret is not shown while one is drawn, LiveEditor.css)
+export function caretMarksOnlyGet(view) {
+  const { state } = view;
+  const { main, ranges } = state.selection;
+  if (ranges.length > 1 || !main.empty || !view.hasFocus || view.composing) return null;
+  const line = state.doc.lineAt(main.head);
+  if (main.head !== line.to) return null;
+  // an empty line showing what may be typed (a placeholder): the same
+  if (line.text === '') return placeholderLineIs(view, line) ? caretPlaceGet(view, main.head) : null;
+  if (line.text.trim() === '') return null;
+  // beside a unit (the end of a code block, whose closing fence is hidden) the unit draws it
+  if ([...liveUnitListGet(state), ...liveInlineUnitListGet(view)].some((unit) => unit.from === main.head || unit.to === main.head)) return null;
+  const chain = seamChainAt(seamChainListBuild(liveSeamListGet(view)), main.head);
+  if (!chain || chain.from > line.from || chain.to < line.to) return null;
+  return caretPlaceGet(view, main.head);
+}
+
+function caretPlaceGet(view, pos) {
+  const coords = view.coordsAtPos(pos, 1) || view.coordsAtPos(pos, -1);
+  return coords ? { left: coords.left, top: coords.top, height: coords.bottom - coords.top } : null;
+}
+
+function placeholderLineIs(view, line) {
+  const { node } = view.domAtPos(line.from);
+  const lineEl = (node.nodeType === 1 ? node : node.parentElement)?.closest('.cm-line');
+  return Boolean(lineEl?.querySelector(':scope > .cm-placeholder'));
+}
+
+const caretMarksOnlyLayer = layer({
+  above: true,
+  class: 'lv-unit-caret-layer',
+  update: (update) => update.docChanged || update.selectionSet || update.focusChanged || update.viewportChanged || update.geometryChanged,
+  markers(view) {
+    const at = caretMarksOnlyGet(view);
+    if (!at) return [];
+    const scrollRect = view.scrollDOM.getBoundingClientRect();
+    const baseLeft = scrollRect.left - view.scrollDOM.scrollLeft * view.scaleX;
+    const baseTop = scrollRect.top - view.scrollDOM.scrollTop * view.scaleY;
+    return [new RectangleMarker('lv-unit-caret', at.left - baseLeft, at.top - baseTop, null, at.height)];
+  },
+});
+
 export const caretExtension = [
   caretCanonicalPlugin,
+  caretMarksOnlyLayer,
   // before the keys of the lists and the editor's own
   Prec.high(keymap.of([
     { key: 'ArrowLeft', run: (view) => caretMove(view, false, false), shift: (view) => caretMove(view, false, true) },

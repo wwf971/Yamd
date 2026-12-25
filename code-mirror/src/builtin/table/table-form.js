@@ -6,8 +6,14 @@
 //   | --- | :---: |           table (raw), and what is read of each cell to draw
 //   | **bold** | $a^2$ |      it (parsed): whether a cell is plain text, or holds
 //                             Markdown (styles, a formula, an inline component)
+//
+// Its widths stand in a marker comment right over it, only where they are set:
+//
+//   <!--renderComp=Table,width=full,cols=120 auto max240 2fr-->
+//   | Kind | Layer | … |
 
 import { slashActionDefine, slashEffect, slashItemMatchList } from '../../slash/slash-grammar.js';
+import { commentCompRead, commentCompWrite } from '../../syntax/comment-comp.js';
 import { tableModelWrite, tableNew } from './table-model.js';
 
 export const TABLE = 'Table';
@@ -37,10 +43,21 @@ function tableParsedRead(table) {
 }
 
 export const tableForm = {
-  nodeList: ['Table'],
-  read: (node, context) => ({ raw: context.textGet(node.from, node.to), parsed: tableParsedRead(node) }),
+  nodeList: ['Table', 'CommentBlock'],
+  read(node, context) {
+    if (node.name === 'Table') return { raw: context.textGet(node.from, node.to), parsed: tableParsedRead(node) };
+    // the comment that says its widths, the table on the line under it
+    const marker = commentCompRead(context.textGet(node.from, node.to));
+    const table = node.nextSibling;
+    if (marker?.compName !== TABLE || table?.name !== 'Table' || (context.textGet(node.to, table.from).match(/\n/g) || []).length !== 1) return undefined;
+    return { to: table.to, raw: context.textGet(table.from, table.to), parsed: tableParsedRead(table), props: marker.props };
+  },
   // the text is the table's own: the component asks for it written whole (table-model.js)
-  write: ({ raw }) => String(raw ?? ''),
+  write({ raw, props }) {
+    const { width, cols, ...rest } = props || {};
+    const marker = commentCompWrite(TABLE, { width, cols, ...rest });
+    return `${marker === commentCompWrite(TABLE, {}) ? '' : `${marker}\n`}${String(raw ?? '')}`;
+  },
   // Markdown reads the line right under a table as a row of it
   isLineAfterTaken: true,
 };
@@ -62,13 +79,12 @@ const sizeItem = ({ colCount, rowCount }, detail = '') => ({
 });
 
 // a new table, its first cell open to be typed when the table is a component
-const tableEffect = ({ colCount, rowCount }) => slashEffect.block(tableModelWrite(tableNew(colCount, rowCount)), { isEditOpened: true });
+const tableEffect = ({ colCount, rowCount }) => slashEffect.block(tableModelWrite(tableNew(colCount, rowCount)), { isEditOpened: true, isLineAfterTaken: true });
 
 // /table: a table of two columns and two rows at the caret; /table 3x4: of
 // three columns and four rows
 export const tableSlashAction = slashActionDefine({
   name: 'table',
-  aliasList: ['grid'],
   label: 'Table',
   description: 'rows and columns, its cells typed in place',
   run: () => tableEffect({ colCount: 2, rowCount: 2 }),

@@ -1,0 +1,49 @@
+/* A short text typed where it stands (comp/TextInPlace.js): the title and the
+   address of a URL, the name of a picture or a file. The text of the field
+   is where the text was, so nothing moves. */
+.lv-label-input-box {
+  position: relative;
+  display: block;
+}
+
+.lv-label-input-size {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.lv-label-input-size.is-empty,
+.lv-label-input-box:focus-within > .lv-label-input-size { visibility: hidden; }
+
+.lv-label-head-title .lv-label-input-size,
+.lv-compact-panel-name .lv-label-input-size {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lv-label-input {
+  position: absolute;
+  top: -2px;
+  left: -5px;
+  box-sizing: border-box;
+  width: calc(100% + 10px);
+  height: calc(100% + 4px);
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 4px;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.lv-label-input::placeholder { color: hsl(0, 0%, 64%); font-weight: 400; }
+.lv-label-input:hover { background: hsla(0, 0%, 0%, 0.045); }
+/* at rest the text under it is seen, not its own */
+.lv-label-input:not(:focus) { color: transparent; }
+/* not a field of the type password: the browser would offer to keep it */
+.lv-label-input.is-masked { -webkit-text-security: disc; }
+.lv-label-input:focus { background: #fff; box-shadow: inset 0 0 0 2px hsl(212, 70%, 42%); }
+.lv-label-head-title:has(> .lv-label-input-box),
+.lv-compact-panel-name:has(> .lv-label-input-box) { overflow: visible; }

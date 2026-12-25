@@ -1,0 +1,39 @@
+# MDX blocks
+
+A document of its own, inside this one:
+
+```mdx doc title="Meeting notes"
+## Decisions
+
+- ship the **editor**
+- read <UrlLink title="the docs" url="https://react.dev" />
+  1. first the guide
+  2. then the reference
+
+<KeyValue><dt>Owner</dt><dd>Tim</dd></KeyValue>
+```
+
+- in an item:
+  ```mdx doc
+  text of its own, a formula $a^2$
+  ```
+- as a label:
+  ```mdx doc title="A draft" view=label
+  Press the label to open it.
+  ```
+
+To be turned into a panel, by a right click:
+
+- outer
+  - inner one
+    - deeper
+  - inner two
+- beside it
+
+A code block of MDX is still code:
+
+```mdx
+<Callout>shown as it is written</Callout>
+```
+
+Try it here:

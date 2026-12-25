@@ -3,7 +3,7 @@
 // How a kind is written: code-mirror/doc/kind.md
 
 import { kindDefine, part, KIND_LAYER_BLOCK, KIND_LAYER_INLINE, REVEAL_LINE, REVEAL_SOURCE } from '../core/kind.js';
-import { blankAfterPartGet, blockPartBuild, lineListGet, placeStyleGet, unitSourceOpen, CLASS_SYNTAX } from './kind-util.js';
+import { blankAfterPartGet, blankBeforePartGet, blockPartBuild, lineListGet, placeStyleGet, unitSourceOpen, CLASS_SYNTAX, dashLineIs, quoteDepthGet, quoteRowEmptyIs } from './kind-util.js';
 import { commentCompRead } from '../syntax/comment-comp.js';
 
 const HEADING_NODE_LIST = ['ATXHeading1', 'ATXHeading2', 'ATXHeading3', 'ATXHeading4', 'ATXHeading5', 'ATXHeading6', 'SetextHeading1', 'SetextHeading2'];
@@ -63,7 +63,8 @@ const kindQuote = kindDefine({
     const partList = lineListGet(context.doc, thing.from, thing.to, thing.data.nestedList)
       .map((line) => part.line(line.from, line.from, { class: 'lv-quote-line', attributes: { style } }));
     // the blank line that ends it is no line on the page (kind-util.js)
-    const blank = blankAfterPartGet(context.state, thing.to, (line) => /^\s*>/.test(line.text));
+    const { quoteDepth } = thing.place;
+    const blank = blankAfterPartGet(context.state, thing.to, (line) => quoteDepthGet(line.text) > quoteDepth, { emptyIs: quoteRowEmptyIs, quoteDepth });
     if (blank) partList.push(blank);
     return partList;
   },
@@ -83,14 +84,48 @@ const kindQuoteMark = kindDefine({
 });
 
 // --- a rule across the page
+// a rule (---): once it is one, a unit on a row of its own (core/unit.js),
+// never its dashes: the caret stands before it or after it, what is typed
+// there goes to a line of its own, it goes whole. dashes typed at its end
+// still lengthen it
 const kindRule = kindDefine({
   name: 'rule',
   layer: KIND_LAYER_BLOCK,
   nodeList: ['HorizontalRule'],
-  reveal: REVEAL_LINE,
-  draw: (thing, context) => (context.isRevealed
-    ? [part.mark(thing.from, thing.to, { class: CLASS_SYNTAX })]
-    : [part.line(thing.from, thing.from, { class: 'lv-rule' }), part.hide(thing.from, thing.to)]),
+  draw(thing, context) {
+    const partList = [blockPartBuild(context, thing.from, thing.to, {
+      type: 'rule',
+      key: 'rule',
+      className: 'lv-rule-block',
+      isEventOwn: false,
+      domBuild() {},
+    }).part];
+    // the blank line right before the rule is needed in the text after a
+    // paragraph (else the dashes would underline it as a heading), and never
+    // a line on the page: the rule stands right under what is above it, and
+    // Enter at the end of the text above shows the one line it makes
+    const blank = blankBeforePartGet(context.state, thing.from, { isAnyAbove: true });
+    if (blank) partList.push(blank);
+    return partList;
+  },
+});
+
+// a line of dashes or equal signs on its way to a rule ("-", "--", "=="),
+// right under a paragraph after the blank line written for it: that blank
+// line is no line on the page either, so the line typed stays where it was
+// typed (core/lazy-line.js). drawn as the text it is
+const kindDashLine = kindDefine({
+  name: 'dashLine',
+  layer: KIND_LAYER_BLOCK,
+  nodeList: ['Paragraph'],
+  read(node, context) {
+    // its first line (what follows may go on in the same paragraph)
+    return dashLineIs(context.doc.lineAt(node.from).text) ? {} : undefined;
+  },
+  draw(thing, context) {
+    const blank = blankBeforePartGet(context.state, thing.from);
+    return { partList: blank ? [blank] : [], isChildSkipped: false };
+  },
 });
 
 // a table: drawn as a table; a press on a cell opens its source, the caret
@@ -168,7 +203,7 @@ export function hiddenWidgetGet() {
   return { type: 'hidden', key: '', className: 'lv-hidden', isEventOwn: false, heightEstimated: 0, domBuild() {} };
 }
 
-export const kindListBlock = [kindHeading, kindQuote, kindQuoteMark, kindRule, kindTable, kindHtmlBlock, kindCommentBlock, kindLinkReference];
+export const kindListBlock = [kindHeading, kindQuote, kindQuoteMark, kindRule, kindDashLine, kindTable, kindHtmlBlock, kindCommentBlock, kindLinkReference];
 
 // ---- a table read ----
 

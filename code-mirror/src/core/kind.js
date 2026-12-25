@@ -33,6 +33,9 @@
 //                                      whole while it lives (core/frame.js):
 //                                      { partList: [[from, to], …], contentFrom, contentTo,
 //                                        isEmptyKept }
+//     isInLine(data, context),         optional: whether what read answered is drawn in the line of
+//                                      the text it stands against, though it has lines of its own in
+//                                      the text (a code block shown as a label: core/in-line.js)
 //     link(thing) -> { href, hrefFrom, hrefTo, linkKind },   optional: it is a link,
 //                                      whose address the bar shows and sets
 //     style: { label, mark, key, icon },   optional: it is a style of text that a
@@ -67,6 +70,7 @@ export function kindDefine(options) {
     draw: typeof options.draw === 'function' ? options.draw : undefined,
     drawByMode: options.drawByMode || {},
     frame: typeof options.frame === 'function' ? options.frame : undefined,
+    isInLine: typeof options.isInLine === 'function' ? options.isInLine : undefined,
     link: typeof options.link === 'function' ? options.link : undefined,
     style: options.style ? Object.freeze({ name, ...options.style }) : undefined,
   });
@@ -91,7 +95,9 @@ export const part = Object.freeze({
   // arrow keys stop there; a press, Up, Down, Home and End do not
   // stopList: other positions of its chain that are places of their own for
   // the arrow keys (before a code block: the start of its line)
-  hide: (from, to, { caret = 'before', isRemovable = false, isIndent = false, isEndStop = false, stopList = [] } = {}) => ({ type: 'hide', from, to, caret, isRemovable, isIndent, isEndStop, stopList }),
+  // isBlankLine: an empty line the text needs, no line on the page; isBeforeDash:
+  // it is needed only as long as the line under it is dashes (core/blank-keep.js)
+  hide: (from, to, { caret = 'before', isRemovable = false, isIndent = false, isEndStop = false, isBlankLine = false, isBeforeDash = false, stopList = [] } = {}) => ({ type: 'hide', from, to, caret, isRemovable, isIndent, isEndStop, isBlankLine, isBeforeDash, stopList }),
   // a widget in place of a range of text; from === to puts it at a position
   // (side: before or after what stands there). caret 'after': it leads its
   // line, the caret never stands before it (the bullet of an item, the box of

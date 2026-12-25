@@ -1,0 +1,119 @@
+/* The key-value table (./key-value.md): keys at the left on a ground of
+   their own, values at the right, a thin line between the rows. What works
+   on a row shows while the pointer is over it and takes no room. */
+
+.lv-root .lv-kv {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: fit-content(15em) minmax(9em, auto);
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 3px 0;
+  border: 1px solid var(--lv-border);
+  border-radius: 8px;
+  background: var(--lv-bg);
+  font-size: 0.95em;
+  line-height: 1.6;
+  white-space: normal;
+}
+
+.lv-root .lv-kv-row {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.lv-root .lv-kv-row + .lv-kv-row { border-top: 1px solid hsl(from var(--lv-border) h s l / 0.75); }
+
+.lv-root .lv-kv-key,
+.lv-root .lv-kv-value {
+  min-width: 0;
+  padding: 4px 14px;
+  overflow-wrap: anywhere;
+}
+
+.lv-root .lv-kv-key {
+  min-width: 4.5em;
+  border-right: 1px solid hsl(from var(--lv-border) h s l / 0.75);
+  background: var(--lv-fm-bg);
+  color: var(--lv-muted);
+  font-weight: 500;
+}
+
+.lv-root .lv-kv-value { padding-right: 24px; }
+
+.lv-root .lv-kv-row:first-child .lv-kv-key { border-top-left-radius: 7px; }
+.lv-root .lv-kv-row:nth-last-child(1 of .lv-kv-row) .lv-kv-key { border-bottom-left-radius: 7px; }
+
+.lv-root .lv-kv.is-editable .lv-kv-key,
+.lv-root .lv-kv.is-editable .lv-kv-value { cursor: text; }
+
+/* an empty cell says what it is for, while the table is pointed at or typed in */
+.lv-root .lv-kv-hint { color: transparent; font-weight: 400; }
+.lv-root .lv-kv.is-edited .lv-kv-hint,
+.lv-root .lv-kv.is-editable:hover .lv-kv-hint { color: var(--lv-faint); }
+
+/* ---------- what works on a row ---------- */
+
+.lv-root .lv-kv-grip,
+.lv-root .lv-kv-remove {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  height: calc(1.6em + 8px);
+  color: var(--lv-faint);
+  user-select: none;
+}
+
+.lv-root .lv-kv-grip {
+  left: 1px;
+  width: 12px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.lv-root .lv-kv-remove {
+  right: 3px;
+  width: 18px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.lv-root .lv-kv-row:hover > .lv-kv-grip,
+.lv-root .lv-kv-row:hover > .lv-kv-remove { display: inline-flex; }
+.lv-root .lv-kv-grip:hover { color: var(--lv-fg); }
+.lv-root .lv-kv-remove:hover { color: hsl(0, 66%, 45%); }
+
+/* on the lower edge: adds a row */
+.lv-root .lv-kv-add {
+  position: absolute;
+  z-index: 2;
+  bottom: -9px;
+  left: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 17px;
+  margin-left: -11px;
+  border: 1px solid var(--lv-border);
+  border-radius: 9px;
+  background: var(--lv-bg);
+  color: var(--lv-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-root .lv-kv:hover > .lv-kv-add,
+.lv-root .lv-kv.is-edited > .lv-kv-add { display: inline-flex; }
+.lv-root .lv-kv-add:hover { border-color: var(--lv-accent); color: var(--lv-accent); }
+
+body.lv-dragging .lv-kv-grip,
+body.lv-dragging .lv-kv-remove,
+body.lv-dragging .lv-kv-add { display: none !important; }

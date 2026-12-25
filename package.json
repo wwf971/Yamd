@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "react-doc dev . --port 45471",
-    "test": "node --test \"code-mirror/src/**/*.test.js\""
+    "test": "node --test \"code-mirror/src/**/*.test.js\" \"code-mirror/test/**/*.test.js\"",
+    "check:ui": "node code-mirror/test/ui/check-ui.mjs"
   },
   "keywords": [
     "yaml",

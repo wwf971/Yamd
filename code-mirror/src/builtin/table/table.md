@@ -24,9 +24,53 @@ GFM's table: a header, the line of alignments, the rows of the body. In a list i
 
 The form (`table-form.js`, `tableForm`) reads the node `Table` and writes `raw` back as it is: the component asks for the text of the whole table, written by the model.
 
-**The model** (`table-model.js`) is the only writer of a table: `tableModelRead(raw)` gives `{ alignList, rowList }` (the header first), the changes (`tableCellSet`, `tableRowInsert`, `tableRowRemove`, `tableColInsert`, `tableColRemove`, `tableAlignSet`) answer a new model, and `tableModelWrite(model)` writes it: a row per line between pipes, the line of alignments under the header, every row as wide as the header. A pipe typed in a cell is written `\|`, a line break as a space: a cell is one line. A table keeps its header and one column; the tools that would take them away are not offered (they say why).
+**The model** (`table-model.js`) is the only writer of a table: `tableModelRead(raw, { width, cols })` gives `{ alignList, rowList, widthList, width }` (the header first), the changes (`tableCellSet`, `tableRowInsert`, `tableRowRemove`, `tableRowMove`, `tableColInsert`, `tableColRemove`, `tableColMove`, `tableAlignSet`, `tableColWidthSet`, `tableWidthSet`) answer a new model, and `tableModelWrite(model)` writes it: a row per line between pipes, the line of alignments under the header, every row as wide as the header; `tableWidthPropsGet(model)` gives its widths as the props of its comment. A pipe typed in a cell is written `\|`, a line break as a space: a cell is one line. A table keeps its header and one column; the tools that would take them away are not offered (they say why).
 
 **It owns the blank line under it** (`form.isLineAfterTaken`): Markdown reads the line right under a table as a row of it, so the blank line that ends it is drawn as part of the table, and what is typed after the table goes after that line ([Editing beside a unit](../../../doc/kind.md#editing-beside-a-unit)).
+
+## Widths
+
+GFM has no place for a width, so the widths of a table stand in **a marker comment right over it** ([the marker form](../../../doc/mdx.md)), only where they say something: a table as wide as its text has none, and a renderer that knows nothing of it shows the table.
+
+```markdown
+<!--renderComp=Table,width=full,cols=120 auto max240 2fr-->
+| Kind | Layer | Says | Why |
+```
+
+| how wide a column is | written | |
+| --- | --- | --- |
+| **Auto** (the default) | `auto` | as wide as its text |
+| **Fixed** | `120` | that many px, whatever its text: longer text goes on in the next line |
+| **Up to** | `max240` | as wide as its text, that many px at most |
+| **Stretch** | `2fr` | the room the other columns leave, shared among the columns that stretch: 2 shares are twice as wide as 1 |
+
+| how wide the table is | `width=` | |
+| --- | --- | --- |
+| **Fit** (the default) | | as wide as its columns need, no wider than the text it stands in |
+| **Full** | `full` | as wide as the text it stands in. Its Auto columns share the room no column stretches into; with Fixed and Up to columns alone, the room stays empty |
+| **Fixed** | `640` | that many px, no wider than the text it stands in |
+
+- A column that stretches needs room to take: set in a table that fits, the table becomes full in the same change.
+- Columns that need more than there is scroll in the table; the page never does.
+- **It is drawn as a CSS grid** whose tracks are these widths one for one (`tableTemplateGet`), the cells of every row the cells of the grid. One line is drawn between two cells.
+- `cols` names the columns in their order. What is missing, or cannot be read, is Auto; a column moved, put or taken away takes its width along.
+- The comment and the table are one thing: selected, dragged, taken away together. It is read only right over its table.
+
+## Arranging it
+
+By the pointer, in every mode of the document's editing (with a cell open, in the grid, or only looked at). Nothing of it takes room, and nothing of it is there where the document is only read (`TableHandles.jsx`).
+
+| on the table | pressed and moved | pressed |
+| --- | --- | --- |
+| **the handle of a column**: a small bar on its top edge, shown for the column under the pointer (or of the cell typed in) | the column goes where the line shows, its alignment and its width with it | its panel: the width, the alignment, Move, Add, Remove |
+| **the handle of a row**: on its left edge | the row goes where the line shows. The first row of a GFM table is its header: a row let go above it *becomes the header*, and that is said beside the pointer | its panel: Move, Add, Remove |
+| **the right edge of a column** | the column as wide as the pointer says, the width beside it. Auto, Fixed and Stretch become Fixed; Up to keeps its kind, its limit moved | twice: Auto again |
+| **the right edge of a table** that is Full or Fixed | the table as wide; let go at the edge of the text, Full | twice: Fit again |
+
+- A line means a change: at its own place none is shown (*stays where it is*). Escape gives a move up. Each is one step of undo.
+- **The edge stays under the pointer** also where the other columns share the room: they give way or grow as the column changes, which moves the edge too, so what the column is given is worked out from how far the edge goes.
+- **Width** in the bar of the table sets how wide the table is, and sets every column back to Auto.
+- The bar stands above the table, open or not: on it, it would cover the handles.
 
 ## Edit modes
 
@@ -34,7 +78,7 @@ Two of its own ([Edit modes](../../../doc/mdx.md#edit-modes)), chosen in the bar
 
 | mode | a press on a cell | keys | written |
 | --- | --- | --- | --- |
-| **Cells** (default: a press on a cell of the table opens it) | the field of that cell opens: over the cell, as large as it, in its face, its text selected. The field is an editor of the document's own, of one line (`config.ChildrenEdit`, [a field of one line](../../../doc/mdx.md#a-field-of-one-line)): what is typed is drawn as it is typed; styles by their keys (Ctrl or Cmd + B, I, U, E, …) and the style bar; the slash menu offers what stands in a line (`/math`, `/badge`, …), never a block | Tab and Shift + Tab: the next cell and the one before (Tab at the last cell makes a new row); Enter and Down: the cell below (Enter on the last row closes the field); Up: the cell above; Escape: the cell as it was when its field opened, and the edit left. An open slash menu keeps its own keys | as it is typed: the table follows the field, the field follows the cell |
+| **Cells** (default: a press on a cell of the table opens it) | the field of that cell opens: over the cell, as large as it, in its face, its text selected. The field is an editor of the document's own, of one line (`config.ChildrenEdit`, [a field of one line](../../../doc/mdx.md#a-field-of-one-line)): what is typed is drawn as it is typed; styles by their keys (Ctrl or Cmd + B, I, U, E, …) and the style bar; the slash menu offers what stands in a line (`/math`, `/badge`, …), never a block | Tab and Shift + Tab: the next cell and the one before (Tab at the last cell makes a new row); Enter: the cell below (on the last row it closes the field); the arrow keys: in the cell as in any text, and on to the next cell where the caret can go no further ([From cell to cell](../../../doc/mdx.md#from-cell-to-cell)), past the ends out of the table; Escape: the cell as it was when its field opened, and the edit left. An open slash menu keeps its own keys | as it is typed: the table follows the field, the field follows the cell |
 | **Grid** | the cell is chosen: outlined, its row and column tinted | | by the tools in the bar: **Row** Add above, Add below, Remove; **Column** Add left, Add right, Remove; **Align** Left, Center, Right (of the column) |
 
 **Opening an edit moves nothing** ([Nothing moves when an edit opens](../../../doc/README.md#nothing-moves-when-an-edit-opens)): the field floats over the cell it edits, the marks of the grid take no room (an inset shadow, a tint), the tools are in the bar, which floats above the table. The table changes size only by what is written into it.

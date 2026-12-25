@@ -71,9 +71,10 @@ It may keep **state of the page**: whether a folded callout is open, whether a t
 | `propsChange` | `{ props }` | its props, merged a key at a time; a value `undefined` takes a prop away |
 | `viewSet` | `{ view }` | the view of this instance, written into its source |
 | `childrenChange` | `{ children }` | what stands between its tags |
-| `rawChange` | `{ raw }` | the text of its marked block, or of its Markdown form |
+| `rawChange` | `{ raw, props? }` | the text of its marked block, or of its Markdown form (`props`: those of the form changed with it, in one change) |
 | `editOpen`, `editEnd` | `{ mode }`, `{ raw }` | one of its edits opened, or ended |
 | `sourceReveal`, `remove` | | its source opened; the component taken out of the text |
+| `linkOpen` | `{ href }` | an address it leads to, followed: the host is told (`linkOpen` of the editor), and a host that answers nothing gets a new tab of the browser for an address of the web or of mail. Also where the document is only read |
 
 ### Views
 
@@ -81,7 +82,11 @@ A **view** is one way a component is displayed to whoever reads the document: a 
 
 - **The view of an instance is kept in its source**, because it is part of what the document says: the prop `view` of its tag (`<Picture src="…" view="icon" />`), `view=` of its marker (`<!--renderComp=Picture,view=icon-->`), or a `props.view` that its Markdown form reads and writes. The default view is written by leaving the prop out.
 - **The component is told which view it is in** (`config.view`) and draws accordingly. `compViewGet(comp, props)` answers the same name outside a component.
-- **The editor offers the views in the bar of the component**, as one switch. Choosing one writes it (`viewSet`). Where the document is only read there is no bar: a reader sees the view the author chose.
+- **The editor offers the views in the bar of the component**, as one button, **Display**, whose list holds them (`comp/ViewMenu.js`). Choosing one writes it (`viewSet`). Where the document is only read there is no bar: a reader sees the view the author chose.
+
+- **Another default in a box**: `viewInBox: 'icon'` names the view an instance is in where it has a box to itself (a cell of a grid) and says none: a file is its icon there. Its other views are then written out (`view="label"`).
+- **Worked where it stands in a box**: `isLiveInBox: true` says that, alone in such a box, the component is drawn by what holds the box as the component itself, and what it changes of itself there (`propsChange`) is written into the box. Without it a component in a box is drawn as the text of the box is, read. For a component whose press opens something typed in (the MDX block written in one line: its document in a panel).
+- **What it may be written as instead**: `formListGet(props, { format, compByName })` answers `[{ name, label, description, text }]`, offered in the same list after its views; one chosen takes the place of the component in the text. A file that is a picture offers *Picture*, a picture offers *File* ([A picture as a file](../src/builtin/file/file.md#a-picture-as-a-file)).
 
 A view is not an edit mode. A view changes the document (one prop), so the page may change its height. An edit mode opens a way of changing the component and must move nothing.
 
@@ -100,7 +105,7 @@ A component **declares its properties** in `propDefineList`, so that something o
 | `type` | a value is | set in the panel with |
 | --- | --- | --- |
 | `text` | a text | a field |
-| `number` | a number | a field of numbers |
+| `number` | a number, or a word of its `wordList` | a number dragged sideways, typed or stepped ([below](#numbers)); the words as a switch over it |
 | `boolean` | true or false | a checkbox |
 | `choice` | one of `choiceList` (plain values, or `{ value, label }`) | a switch of its choices |
 | `address` | where something lies: a url, or a name the host resolves ([Addresses](#addresses)) | a field |
@@ -108,7 +113,30 @@ A component **declares its properties** in `propDefineList`, so that something o
 - **`compPropRead(comp, props)`** answers the properties of an instance by their declarations: a property that is not written has its default, and a written one has its type (`"3"` of a marker is the number 3, `"false"` is false). A component reads its props through it instead of guessing: `const { kind, title } = compPropRead({ propDefineList }, data.props)`.
 - **The editor offers them under Properties**, a button of the bar. The panel floats under the bar, so nothing moves when it opens. What is set is written into the source at once (`propsChange`); a property set to its default is written by leaving it out.
 - `view` is not declared as a property: it is the view.
+- `group` puts a title over a property and those after it of the same group.
 - A prop that is not declared is still in `data.props`, and is kept when the tag is written anew.
+
+#### Numbers
+
+A number is set as in any good editor of properties: dragged sideways, the component drawn at it all the while (`propsPreview`: only drawn), and written once when it is let go; or typed; or stepped (`comp/NumField.js`, [what must hold](behavior/properties.md)). A declaration may say more of it:
+
+```js
+{ name: 'width', type: 'number', min: 40, max: 4000, step: 10, unit: 'px',
+  wordList: [{ value: undefined, label: 'Fit', description: '…' }, { value: 'full', label: 'Full', description: '…' }],
+  shownGet: (el) => el.querySelector('.lv-grid').offsetWidth,
+  noteGet: (value, el) => '', whyDisabledGet: (valueByName) => '' }
+```
+
+| field | says |
+| --- | --- |
+| `min`, `max`, `step`, `unit` | its bounds; what 8 px of a drag, − and + change (`0.05`: decimals); a word after it |
+| `wordList` | words it may be instead of a number: one switch, its words and then *Fixed* (the number). The first, of `value` undefined, is what it is when it is not written |
+| `shownGet(el)` | what it is now on the page, while it is not written: shown dimmed, and a drag goes on from there. `el` is the element the component is drawn in |
+| `emptyLabel` | what it then follows, in words |
+| `whyDisabledGet(valueByName)` | why it does nothing now, when another property decides it: the row is greyed and says so |
+| `noteGet(value, el)` | a line under it, when what is drawn differs from what is set |
+
+The functions are the editor's alone: a manifest says the rest.
 
 ### How it stands in the text
 
@@ -130,10 +158,12 @@ A component imports the editor through **one module**, `src/comp-package/comp-ap
 | `SourceField` | a field floating below an element, for a component that edits itself |
 | `FloatPanel` | a panel floating beside an element: what a component opens without taking room |
 | `useAssetUrl`, `assetUrlResolve` | the address of something the document names ([Addresses](#addresses)) |
+| `CompactLabel`, `CompactIcon`, `CompactPanel`, `CompactButton`, `FileMark`, `COMPACT_MARK`, `VIEW_DEF`, `compactViewIs`, `fileKindOf`, `fileSizeText`, `fileNameOf` | the compact views every thing shares, a label and an icon, and what a press on them opens ([The compact views](mdx.md#compact-views)). Since version 2 of the host bridge |
+| `LineField`, `useHoldZone`, `lineElementListRead`, `lineElementWrite`, `lineTextSafe`, `lineTextPlainIs`, `lineTextWordsGet`, `langTextOf` | a component that holds things written in one line: the field one is typed in ([A field of one line](mdx.md#a-field-of-one-line)), the element that takes things dragged ([Dragging things](drag.md)), its elements read and written ([below](mdx.md#a-component-holding-things-in-one-line)), its words in the fonts of their language ([Fonts](text-lang.md)). Since version 3, with `hold` and `isNewEdited` of `compDefine` |
 
 These names are a contract (`COMP_API_NAME_LIST` of `comp-api-name.js`). A name is added there, never changed or taken away, and each addition raises `COMP_HOST_API_VERSION`.
 
-`FloatPanel { config: { anchorRef, className, widthMin, widthMax, label }, onEvent, children }` follows its anchor every frame, stands above it where the window has more room there, and reports `close` on Escape or a press outside it. It is how the icon view of a picture shows the picture, and how the icon view of a code block shows its code.
+`FloatPanel { config: { anchorRef, className, widthMin, widthMax, isToTextEnd, label }, onEvent, children }` follows its anchor every frame, stands above it where the window has more room there, and reports `close` on Escape or a press outside it. `isToTextEnd`: as wide as from its anchor to the right edge of the text it stands in (the panel a label opens: a text panel's text, a link, a file, a picture, the code of a block), started further left where the anchor stands near that edge. It is how the icon view of a picture shows the picture, and how the icon view of a code block shows its code.
 
 ### Addresses
 
@@ -148,6 +178,23 @@ function Picture({ data, config }) {
 ```
 
 `useAssetUrl` asks the host once for a name, says that it is waiting, and says why when the host refuses. A component never builds an address itself, so the same package works on every host.
+
+**What is drawn for an address carries it**: the frame of a picture and the label or icon of a file (`CompactLabel`, `CompactIcon` given `src`) have `data-src` (the address as written) and `data-name` (the name shown) on their element. A host marks there what it knows of the thing and the editor does not, by rules of its own: web-note dims a picture whose file is in the trash and strikes its name through (`[data-src="asset:…"] .lv-compact-name { text-decoration: line-through }`). A component drawing something for an address does the same.
+
+### Files the host keeps
+
+A host that keeps files itself (`asset:…`) knows more of one than the document says: the name the file has of its own, beside the words this document shows it by, and what can be done with it. It says so with `hostFile` of `liveConfigBuild` (`src/comp/host-file.js`):
+
+| | |
+| --- | --- |
+| `isOf(src)` | whether an address names a file the host keeps |
+| `NameComp { src, name, isReadOnly }` | drawn in the head of the panel of its label or icon, in the place of its name. The editor then offers no field for the name there: two names behind one field, and nobody knows which is typed |
+| `MenuComp { src, name, isReadOnly, place, onOpenChange, onClose }` | the host's button: at the end of that head (`place: 'panel'`), and in the bar of a picture shown full (`'bar'`). `onOpenChange(isOpen)` keeps the bar while its menu is open; `onClose()` closes the panel |
+| `isOpenInMenu(src)` | that menu opens the file: the editor then offers no **Open** of its own for a picture, in its panel or its bar, so there is one way to it. Absent: it does |
+
+What the host draws over the page from there (its menu) carries the attribute `data-lv-float-part`: a press in it is then no press outside of the panel, which stays. Without `hostFile`, the name in the head of the panel is the words of the document, typed there.
+
+### Things the host keeps
 
 ## A package
 

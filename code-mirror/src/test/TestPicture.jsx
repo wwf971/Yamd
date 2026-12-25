@@ -1,6 +1,6 @@
 import React from 'react';
 import { LiveBench } from './LiveBench.jsx';
-import { testConfigPicture } from './test-config.js';
+import { testConfig } from './test-config.js';
 import { testAssetUrlGet } from './test-asset.js';
 import { pictureUploadBegin, pictureUploadEnd, pictureUploadFail } from '../builtin/picture/picture-upload.js';
 import DOC_PICTURE from './doc/picture.md?raw';
@@ -21,6 +21,7 @@ const TRY_LIST = [
   'Bar: Source: its Markdown, in the room it took. Leave it with Escape.',
   'Put the caret somewhere, then Paste a picture: a box with a spinning circle at once; two seconds later the picture, of the same size: nothing jumps. Type while it uploads: the text goes after the box.',
   'Paste one that fails: the box says why, then goes.',
+  'Copy a picture from anywhere and paste it here, drop files on the text, or press Add a file…: each is taken by the bench (every test has it), kept in the memory of this page only.',
   'Mode View: the bar offers Open only; a click on a picture moves no caret.',
 ];
 
@@ -59,7 +60,7 @@ export function TestPicture() {
           </div>
         </div>
       </div>
-      <LiveBench data={{ text: DOC_PICTURE, format: 'md' }} config={{ liveConfig: testConfigPicture, tryList: TRY_LIST }} />
+      <LiveBench data={{ text: DOC_PICTURE, format: 'md' }} config={{ liveConfig: testConfig, tryList: TRY_LIST }} />
     </div>
   );
 }

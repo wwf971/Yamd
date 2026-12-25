@@ -31,16 +31,22 @@
 
 import { syntaxTree } from '@codemirror/language';
 import { kindDefine, part, KIND_LAYER_BLOCK, KIND_LAYER_INLINE, REVEAL_SOURCE } from '../core/kind.js';
-import { liveSourceOpenAt } from '../core/source.js';
+import { liveSourceIs, liveSourceOpenAt } from '../core/source.js';
+import { compactViewIs } from '../comp/compact-view.js';
 import { compEditClose, compEditGet, compEditOpen } from '../comp/comp-edit.js';
+import { fileWaitListGet } from '../file-take/file-wait.js';
 import { blockInsertGet } from '../list/list-command.js';
-import { liveBlockThingListGet, liveExtraPartFacet, placeAtGet } from '../core/draw.js';
-import { liveConfigGet } from '../core/config.js';
+import { liveBlockThingListGet, liveExtraPartFacet, liveInLineListGet, liveUnitListGet, placeAtGet } from '../core/draw.js';
+import { inLineOfWidgetGet, inLineRemoveChangeGet } from '../core/in-line-edit.js';
+import { unitInsertSpecGet } from '../core/unit.js';
+import { liveConfigGet, liveEventEmit } from '../core/config.js';
+import { docPropGet } from '../core/doc-prop.js';
+import { textPlaceGet } from '../core/text-place.js';
 import { commentCompRead, commentCompWrite } from '../syntax/comment-comp.js';
 import { jsxPropsRead, jsxTagScan, jsxTagWrite, JSX_TAG_CLOSE, JSX_TAG_SELF } from '../syntax/jsx-scan.js';
-import { blockPartBuild, changeShrink, fenceLinePartListGet, fenceRead, placeStyleGet } from './kind-util.js';
+import { besideWordClassGet, blockPartBuild, changeShrink, inLinePartListBuild, fenceLinePartListGet, fenceRead, placeStyleGet } from './kind-util.js';
 import { hiddenWidgetGet } from './kind-block.js';
-import { compEditModeOwnList, compSourceIsOffered, compViewGet, COMP_EDIT_SOURCE, COMP_VIEW_PROP } from '../comp/comp-define.js';
+import { compEditModeOwnList, compSourceIsOffered, compViewDefaultGet, compViewGet, COMP_EDIT_SOURCE, COMP_VIEW_PROP, compWideIs } from '../comp/comp-define.js';
 
 const KIND_COMP = 'comp';
 const KIND_COMP_INLINE = 'compInline';
@@ -197,6 +203,11 @@ export function compInlineRead(node, context) {
   return undefined;
 }
 
+// what it may be written as instead (compDefine formListGet): of a tag in a line alone
+function compFormListGet(comp, form, props, { format, config }) {
+  return form === 'jsx' && comp.layout === 'inline' && comp.formListGet ? comp.formListGet(props, { format, compByName: config.compByName }) : [];
+}
+
 // ---- drawing ----
 
 //   isInline   drawn in a line, as wide as it draws (its layout, or where it is written)
@@ -207,10 +218,14 @@ function compWidgetGet(thing, context, { isInline = false } = {}) {
   const isNew = thing.isNew === true;
   const isEditing = Boolean(edit) && !context.modeDef.isReadOnly && edit.compName === compName && edit.from === thing.from && edit.isNew === isNew;
   const editMode = isEditing ? edit.mode || compEditModeOwnList(comp)[0]?.name || '' : '';
+  // files on their way into a component that holds things (file-take/file-take.js)
+  const waitList = comp.hold ? fileWaitListGet(context.state, thing.from) : undefined;
   return {
     type: isInline ? KIND_COMP_INLINE : KIND_COMP,
-    key: JSON.stringify([compName, form, props, raw, lang, children, mode, format, thing.place?.liDepth, editMode]),
-    className: `lv-comp${isInline ? ' lv-comp-inline' : ''}${isEditing ? ' is-editing' : ''}`,
+    // the caret beside it (core/unit.js)
+    isUnitInline: isInline,
+    key: JSON.stringify([compName, form, props, raw, lang, children, mode, format, thing.place?.liDepth, editMode, waitList]),
+    className: `lv-comp${isInline ? ` lv-comp-inline${compWideIs(comp, props) ? ' lv-comp-wide' : ''}${besideWordClassGet(context, thing.from, thing.to)}` : ''}${isEditing ? ' is-editing' : ''}`,
     Comp: comp.CompByMode[mode] || comp.CompRender,
     // a component that edits itself has no bar of the editor's
     isFramed: !comp.isEditOwn,
@@ -222,8 +237,8 @@ function compWidgetGet(thing, context, { isInline = false } = {}) {
         mode, format, isReadOnly: context.modeDef.isReadOnly, isInline, isEditing, editMode,
         editModeList: comp.editModeList, isNew,
         // how this instance is displayed: what its source says, among the views of the component
-        view: compViewGet(comp, props), viewList: comp.viewList, propDefineList: comp.propDefineList,
-        place: thing.place, label: comp.label || compName,
+        view: compViewGet(comp, props, textPlaceGet(context.state)), viewList: [...comp.viewList, ...compFormListGet(comp, form, props, context)], propDefineList: comp.propDefineList,
+        place: thing.place, label: comp.label || compName, waitList,
       },
     },
     eventHandle: compEventHandle,
@@ -231,11 +246,23 @@ function compWidgetGet(thing, context, { isInline = false } = {}) {
   };
 }
 
+// whether an instance written in a line takes its whole row, as it is displayed
+
+// a component in a line, drawn. after one that takes its row, spaces that end the
+// line would make an empty row of their own: they are hidden
+function compInlinePartListGet(thing, context) {
+  const partList = [part.widget(thing.from, thing.to, compWidgetGet(thing, context, { isInline: true }))];
+  const { comp, props } = thing.data;
+  const lineTo = context.doc.lineAt(thing.to).to;
+  if (lineTo > thing.to && compWideIs(comp, props) && context.doc.sliceString(thing.to, lineTo).trim() === '') partList.push(part.hide(thing.to, lineTo));
+  return partList;
+}
+
 // a component of a block form drawn: as wide as it draws when its layout is
 // inline, else across its row
-function compBlockPartGet(thing, context) {
-  if (thing.data.comp.layout === 'inline') return part.widget(thing.from, thing.to, compWidgetGet(thing, context, { isInline: true }));
-  return blockPartBuild(context, thing.from, thing.to, compWidgetGet(thing, context)).part;
+function compBlockPartListGet(thing, context) {
+  if (thing.data.comp.layout === 'inline') return compInlinePartListGet(thing, context);
+  return [blockPartBuild(context, thing.from, thing.to, compWidgetGet(thing, context)).part];
 }
 
 const kindComp = kindDefine({
@@ -246,7 +273,7 @@ const kindComp = kindDefine({
   read: (node, context) => compBlockRead(node.node, context),
   draw(thing, context) {
     const { data } = thing;
-    if (!context.isRevealed && !data.isBroken) return { partList: [compBlockPartGet(thing, context)], isChildSkipped: true };
+    if (!context.isRevealed && !data.isBroken) return { partList: compBlockPartListGet(thing, context), isChildSkipped: true };
     if (data.form === 'comment') {
       const partList = [part.mark(data.markerFrom, data.markerTo, { class: 'lv-comment' })];
       if (data.fence) partList.push(...fenceLinePartListGet(data.fence, data.blockFrom, thing.to, true));
@@ -268,7 +295,7 @@ const kindCompInline = kindDefine({
   draw(thing, context) {
     const { data } = thing;
     if (!context.isRevealed) {
-      return { partList: [part.widget(thing.from, thing.to, compWidgetGet(thing, context, { isInline: true }))], isChildSkipped: true };
+      return { partList: compInlinePartListGet(thing, context), isChildSkipped: true };
     }
     if (data.form === 'comment') return { partList: [part.mark(data.markerFrom, data.markerTo, { class: 'lv-comment' })], isSiblingSkipped: false };
     return { partList: jsxTagPartListGet(context, data.tagFrom, data.tagTo, true), isSiblingSkipped: false };
@@ -370,6 +397,8 @@ function compFormRead(compName, comp, node, context) {
   };
 }
 
+const inLineIs = ({ comp, props, from, to }, context) => compactViewIs(compViewGet(comp, props)) && !liveSourceIs(context.state, from, to);
+
 // the kinds of the components of a config that have a form: each reads the
 // nodes of its form, in the layer of its layout. they are put after every
 // other kind, so they are asked first: a host's formula component draws "$…$"
@@ -386,6 +415,8 @@ export function compFormKindListBuild(compByName) {
       // its source is opened by its Source button; one that does not offer
       // its source (it edits itself, or must stay what it is) never shows it
       reveal: compSourceIsOffered(comp) ? REVEAL_SOURCE : 'never',
+      // as a label or an icon, in the line of what it stands against
+      isInLine: isBlock ? (data, context) => inLineIs(data, context) : undefined,
       read: (node, context) => compFormRead(compName, comp, node.node, context),
       draw(thing, context) {
         if (context.isRevealed) {
@@ -394,10 +425,12 @@ export function compFormKindListBuild(compByName) {
             isChildSkipped: true,
           };
         }
-        if (!isBlock) return { partList: [part.widget(thing.from, thing.to, compWidgetGet(thing, context, { isInline: true }))], isChildSkipped: true };
+        if (!isBlock) return { partList: compInlinePartListGet(thing, context), isChildSkipped: true };
         // a form that takes the line under it as more of it (a table) is
         // apart from what follows by a blank line, which it owns and draws
         // nothing for: what is typed after it stands right under it
+        const partListInLine = inLineIs(thing.data, context) ? inLinePartListBuild(context, thing.from, thing.to, compWidgetGet(thing, context, { isInline: true })) : null;
+        if (partListInLine) return { partList: partListInLine, isChildSkipped: true };
         const { doc } = context;
         const lineLast = doc.lineAt(thing.to);
         const lineAfter = lineLast.number < doc.lines ? doc.line(lineLast.number + 1) : undefined;
@@ -442,9 +475,14 @@ function contextOfState(state) {
 
 // the component drawn in an element, read again from the text as it is now:
 // { from, to, isBlock, data }, or undefined when it is no longer there
-function compThingFind(view, el) {
-  const { state } = view;
-  const pos = view.posAtDOM(el);
+export function compThingFind(view, el) {
+  return view.contentDOM.contains(el) ? compThingFindAt(view.state, view.posAtDOM(el)) : undefined;
+}
+
+// the component that stands at a position of the text (where its widget starts)
+export function compThingFindAt(state, posGiven) {
+  const place = inLineOfWidgetGet(state, posGiven);
+  const pos = place ? place.openFrom : posGiven;
   for (const thing of liveBlockThingListGet(state)) {
     if (!thing.data || !thing.data.comp) continue;
     const lineFrom = state.doc.lineAt(thing.from).from;
@@ -486,17 +524,26 @@ function compEventHandle(eventType, eventData, { view, el }) {
     return { code: 0 };
   }
   if (eventType === 'editEnd') {
+    if (eventData?.isFocusKept) {
+      view.dispatch({ effects: compEditClose.of(null) });
+      return { code: 0 };
+    }
     const raw = eventData?.raw;
     const spec = { effects: compEditClose.of(null), userEvent: 'input.comp', filter: false };
+    // the caret on the right of the component: the end of the lines it takes
+    // (a table takes the empty line under it), where what is typed goes on a
+    // line of its own
+    const unit = liveUnitListGet(state).find((one) => one.from <= found.from && one.to >= found.to);
+    const afterGap = unit ? unit.to - found.to : 0;
     if (raw === undefined || state.readOnly) {
-      view.dispatch({ ...spec, selection: { anchor: found.to } });
+      view.dispatch({ ...spec, selection: { anchor: eventData?.side === 'before' ? unit?.from ?? found.from : found.to + afterGap } });
     } else if (String(raw).trim() === '') {
       const change = compChangeGet(state, found, 'remove', {});
       view.dispatch({ ...spec, changes: change, selection: { anchor: change.from } });
     } else {
       const change = compChangeGet(state, found, 'rawChange', { raw });
       const changes = state.changes(change);
-      view.dispatch({ ...spec, changes, selection: { anchor: changes.mapPos(found.to, 1) } });
+      view.dispatch({ ...spec, changes, selection: { anchor: changes.mapPos(found.to, 1) + afterGap } });
     }
     view.focus();
     return { code: 0 };
@@ -510,13 +557,38 @@ function compEventHandle(eventType, eventData, { view, el }) {
     liveSourceOpenAt(view, el, { from: found.from, to: found.to, anchor });
     return { code: 0 };
   }
+  // an address it leads to, followed: the host decides (onEvent linkOpen);
+  // a host that answers nothing gets a new tab of the browser, for an
+  // address of the web or of mail. Also where the document is only read
+  if (eventType === 'linkOpen') {
+    const href = String(eventData?.href ?? '').trim();
+    if (!href) return { code: -1, message: 'no address to follow' };
+    const answer = liveEventEmit(state, 'linkOpen', { href, linkKind: 'url', isNewTab: true });
+    if (answer === undefined && /^(https?:|mailto:)/i.test(href)) window.open(href, '_blank', 'noopener');
+    return { code: 0 };
+  }
   if (state.readOnly) return { code: -1, message: 'the document is read only' };
   // its view is a prop of its source; the default one is written by leaving the prop out
   if (eventType === 'viewSet') {
     const viewList = data.comp.viewList || [];
     const viewChosen = viewList.find((one) => one.name === eventData?.view);
-    if (!viewChosen) return { code: -1, message: `the component has no view "${eventData?.view}"` };
-    return compEventHandle('propsChange', { props: { [COMP_VIEW_PROP]: viewChosen === viewList[0] ? undefined : viewChosen.name } }, { view, el });
+    if (!viewChosen) {
+      const formChosen = compFormListGet(data.comp, data.form, data.props, { format: docPropGet(state).format, config: liveConfigGet(state) }).find((one) => one.name === eventData?.view);
+      if (!formChosen) return { code: -1, message: `the component has no view "${eventData?.view}"` };
+      view.dispatch({ changes: { from: found.from, to: found.to, insert: formChosen.text }, userEvent: 'input.comp', filter: false });
+      return { code: 0 };
+    }
+    return compEventHandle('propsChange', { props: { [COMP_VIEW_PROP]: viewChosen.name === compViewDefaultGet(data.comp, textPlaceGet(state)) ? undefined : viewChosen.name } }, { view, el });
+  }
+  // another text in the place of its source, whole: one of several lines as a block is put where
+  // it stands (on lines of its own, in a list item at its text)
+  if (eventType === 'sourceSet') {
+    const text = String(eventData?.text ?? '');
+    const spec = text.includes('\n') || eventData?.isBlock === true
+      ? blockInsertGet(state, found.from, found.to, text, undefined, { isLineAfterTaken: eventData?.isLineAfterTaken === true })
+      : { changes: { from: found.from, to: found.to, insert: text }, selection: { anchor: found.from + text.length } };
+    view.dispatch({ ...spec, userEvent: 'input.comp', filter: false });
+    return { code: 0 };
   }
   const change = compChangeGet(state, found, eventType, eventData || {});
   if (!change) return { code: -1, message: `a component in the ${data.form} form takes no "${eventType}"` };
@@ -542,7 +614,7 @@ function jsxAnchorGet(state, data) {
 }
 
 // the change of the text a request of a component is
-function compChangeGet(state, found, eventType, eventData) {
+export function compChangeGet(state, found, eventType, eventData) {
   const { data } = found;
   const { doc } = state;
   if (eventType === 'propsChange') {
@@ -554,7 +626,7 @@ function compChangeGet(state, found, eventType, eventData) {
   }
   if (eventType === 'rawChange') {
     const raw = String(eventData.raw ?? '');
-    if (data.form === 'markdown') return { from: found.from, to: found.to, insert: formTextIndent(state, found.from, data.comp.form.write({ raw, props: data.props }), data.comp.layout !== 'inline') };
+    if (data.form === 'markdown') return { from: found.from, to: found.to, insert: formTextIndent(state, found.from, data.comp.form.write({ raw, props: { ...data.props, ...(eventData.props || {}) } }), data.comp.layout !== 'inline') };
     if (data.form !== 'comment') return undefined;
     if (data.codeFrom !== undefined) return { from: data.codeFrom, to: data.codeTo, insert: raw.replace(/\n/g, ' ') };
     if (!data.fence) return undefined;
@@ -564,14 +636,22 @@ function compChangeGet(state, found, eventType, eventData) {
     return { from: data.fence.infoTo, to: data.fence.infoTo, insert: `\n${text}` };
   }
   if (eventType === 'childrenChange') {
-    if (data.form !== 'jsx' || data.isSelf || data.closeFrom === undefined) return undefined;
+    if (data.form !== 'jsx') return undefined;
     const children = String(eventData.children ?? '');
-    if (!found.isBlock) return { from: data.tagTo, to: data.closeFrom, insert: children.replace(/\n/g, ' ') };
+    // its props with them, when they change too: one change of the text
+    const tagGet = () => jsxTagWrite(data.compName, jsxPropsOut(data.comp, { ...data.props, ...(eventData.props || {}) }), { isSelf: false });
+    // a tag alone (<Folder title="x" />) is given a closing one
+    if (data.isSelf) return { from: data.tagFrom, to: data.tagTo, insert: `${tagGet()}${children.replace(/\n/g, ' ')}</${data.compName}>` };
+    if (data.closeFrom === undefined) return undefined;
+    const [from, tag] = eventData.props ? [data.tagFrom, tagGet()] : [data.tagTo, ''];
+    if (!found.isBlock) return { from, to: data.closeFrom, insert: tag + children.replace(/\n/g, ' ') };
     const pad = ' '.repeat(data.indent || 0);
     const text = children.split('\n').map((line) => (line === '' ? '' : pad + line)).join('\n');
-    return { from: data.tagTo, to: data.closeFrom, insert: `\n${text}\n${pad}` };
+    return { from, to: data.closeFrom, insert: `${tag}\n${text}\n${pad}` };
   }
   if (eventType === 'remove') {
+    const place = liveInLineListGet(state).find((one) => one.openFrom === found.from);
+    if (place) return { ...inLineRemoveChangeGet(state, place), insert: '' };
     if (!found.isBlock || data.comp.layout === 'inline') return { from: found.from, to: found.to, insert: '' };
     const lineFrom = doc.lineAt(found.from);
     const lineTo = doc.lineAt(found.to);
@@ -624,7 +704,9 @@ function compNewEventHandle(view, edit, eventType, eventData) {
   if (edit.isBlock) {
     view.dispatch({ ...blockInsertGet(state, edit.from, edit.from, text), effects: close, userEvent: 'input.comp', filter: false, scrollIntoView: true });
   } else {
-    view.dispatch({ changes: { from: edit.from, insert: text }, selection: { anchor: edit.from + text.length }, effects: close, userEvent: 'input.comp', filter: false });
+    // beside a unit (a code block shown as a label): where a letter typed there goes
+    const beside = unitInsertSpecGet(state, edit.from, text);
+    view.dispatch({ ...(beside || { changes: { from: edit.from, insert: text }, selection: { anchor: edit.from + text.length } }), effects: close, userEvent: 'input.comp', filter: false });
   }
   view.focus();
   return { code: 0 };

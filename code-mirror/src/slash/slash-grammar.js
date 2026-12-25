@@ -32,7 +32,9 @@ const SLASH_QUERY_LENGTH_MAX = 40;
 
 // what an action answers with: what happens to the slash text and to the
 // menu. the menu applies it; an action never touches the editor itself.
-//   replace(text, { caretOffset })   the slash text is replaced by text
+//   replace(text, { caretOffset })   the slash text is replaced by text. compEdited:
+//                                    the name of the component the text starts with,
+//                                    whose default edit opens at once
 //   paramSet(text)                   the parameter is rewritten, the menu stays
 //                                    (a folder chosen: going on inside it)
 //   actionSet(name, param)           the param mode of another action goes on
@@ -46,7 +48,9 @@ const SLASH_QUERY_LENGTH_MAX = 40;
 //                                    caretOffset: where in the source the caret
 //                                    goes; absent, after the block. isEditOpened:
 //                                    the component the block is drawn as (a
-//                                    table) opens its default edit at once
+//                                    table) opens its default edit at once.
+//                                    isLineAfterTaken: Markdown reads the line
+//                                    under it as more of it (a table)
 export const SLASH_EFFECT_REPLACE = 'replace';
 export const SLASH_EFFECT_PARAM_SET = 'paramSet';
 export const SLASH_EFFECT_ACTION_SET = 'actionSet';
@@ -55,11 +59,11 @@ export const SLASH_EFFECT_BLOCK = 'block';
 export const SLASH_EFFECT_COMP_EDIT = 'compEdit';
 
 export const slashEffect = Object.freeze({
-  replace: (text, { caretOffset } = {}) => ({ type: SLASH_EFFECT_REPLACE, text: String(text ?? ''), caretOffset }),
+  replace: (text, { caretOffset, compEdited = '' } = {}) => ({ type: SLASH_EFFECT_REPLACE, text: String(text ?? ''), caretOffset, compEdited }),
   paramSet: (text) => ({ type: SLASH_EFFECT_PARAM_SET, text: String(text ?? '') }),
   actionSet: (actionName, text = '') => ({ type: SLASH_EFFECT_ACTION_SET, actionName: String(actionName ?? ''), text: String(text ?? '') }),
   cancel: () => ({ type: SLASH_EFFECT_CANCEL }),
-  block: (source, { caretOffset, isEditOpened = false } = {}) => ({ type: SLASH_EFFECT_BLOCK, source: String(source ?? ''), caretOffset, isEditOpened }),
+  block: (source, { caretOffset, isEditOpened = false, isLineAfterTaken = false } = {}) => ({ type: SLASH_EFFECT_BLOCK, source: String(source ?? ''), caretOffset, isEditOpened, isLineAfterTaken }),
   compEdit: (compName) => ({ type: SLASH_EFFECT_COMP_EDIT, compName: String(compName ?? '') }),
 });
 

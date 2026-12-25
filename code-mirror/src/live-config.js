@@ -8,7 +8,7 @@
 //                            a kind of the name of a default one replaces it
 //     modeList,              the document modes; default: edit, view, source
 //     compByName,            the components of documents, by tag name (compDefine)
-//     slashActionList,       slash actions beside the default ones (/code, /table) and those of
+//     slashActionList,       slash actions beside the default ones (/code, /image, /table) and those of
 //                            the components; isSlashActionDefaultIncluded: false leaves them out
 //     isSlashEnabled,        default true
 //     slashFormatList,       the document formats the slash menu opens in; default: every format
@@ -16,9 +16,17 @@
 //     pictureRemoveConfirm({ src, alt }) -> Promise<boolean>
 //                            asked before a picture is taken away by its bar; absent: the
 //                            editor asks itself (builtin/picture/picture.md)
+//     hostFile,              { isOf(src), NameComp, MenuComp }: the name and the menu of the files the
+//                            host keeps, where the editor draws one (comp/host-file.js)
 //     frontmatterView,       how a block of properties (syntaxFrontmatter) is shown where
 //                            the document is only read: 'block' (default: its lines) or
 //                            'hidden' (a host showing properties in a place of its own)
+//     listIndentMode,        how Tab moves an item a level in: 'item' (default: the item
+//                            alone, the items it holds staying where they were) or
+//                            'subtree' (with all it holds); Shift + Tab always moves all
+//     pictureManyMode,       where several pictures given at once (pasted, dropped, handed
+//                            over) go: 'grid' (default: into a grid made for them at the
+//                            caret) or 'line' (one after another); file-take/file-take.js
 //     codeLanguageList,      languages of code blocks (LanguageDescription of
 //                            @codemirror/language); default: none, the editor's
 //                            component adds the usual ones
@@ -31,11 +39,12 @@ import { highlightSyntax, mathSyntax, taskListSyntax, underlineSyntax, wikiLinkS
 import { mdxSyntaxBuild } from './syntax/syntax-mdx.js';
 import { frontmatterDocIs, frontmatterSyntax } from './syntax/syntax-frontmatter.js';
 import { frontmatterExtension, kindFrontmatter } from './kind/kind-frontmatter.js';
-import { kindListInline } from './kind/kind-inline.js';
+import { kindLineBreak, kindListInline } from './kind/kind-inline.js';
 import { kindListBlock } from './kind/kind-block.js';
 import { kindListList } from './kind/kind-list.js';
 import { kindListMath } from './builtin/math/math-kind.js';
 import { kindCode } from './builtin/code/code-kind.js';
+import { pictureSlashAction } from './builtin/picture/picture-slash.js';
 import { kindPicture } from './builtin/picture/picture-kind.js';
 import { compFormKindListBuild, kindListComp } from './kind/kind-comp.js';
 import { codeSlashAction } from './builtin/code/code-slash.js';
@@ -73,11 +82,11 @@ export function syntaxMdxBuild({ jsParser } = {}) {
 export const syntaxListDefault = Object.freeze([syntaxGfm, syntaxHighlight, syntaxUnderline, syntaxMath, syntaxMdxBuild()]);
 
 // the order matters where two kinds read one node: a later kind is asked first
-export const kindListDefault = Object.freeze([...kindListInline, kindPicture, ...kindListBlock, kindFrontmatter, kindCode, ...kindListList, ...kindListMath, ...kindListComp]);
+export const kindListDefault = Object.freeze([...kindListInline, kindPicture, ...kindListBlock, kindFrontmatter, kindCode, ...kindListList, ...kindListMath, ...kindListComp, kindLineBreak]);
 
-// the slash actions of the built-in things: /code, /table (a GFM table:
+// the slash actions of the built-in things: /code, /image, /table (a GFM table:
 // drawn by the kind table, or by the table component where it is in the config)
-export const slashActionListDefault = Object.freeze([codeSlashAction, tableSlashAction]);
+export const slashActionListDefault = Object.freeze([codeSlashAction, pictureSlashAction, tableSlashAction]);
 
 export function liveConfigBuild(options = {}) {
   const {

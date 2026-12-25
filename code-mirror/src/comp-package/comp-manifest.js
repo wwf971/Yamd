@@ -34,6 +34,8 @@ export function compListDescribe(compByName) {
       label: define.label,
       description: define.description,
       ...(define.default === undefined ? {} : { default: define.default }),
+      ...Object.fromEntries(['group', 'min', 'max', 'step', 'unit', 'emptyLabel'].filter((key) => define[key] !== undefined).map((key) => [key, define[key]])),
+      ...(define.wordList ? { wordList: define.wordList.map((word) => ({ ...word })) } : {}),
       ...(define.choiceList ? { choiceList: define.choiceList.map((choice) => ({ value: choice.value, label: choice.label })) } : {}),
     })),
     slashName: comp.slashName || '',

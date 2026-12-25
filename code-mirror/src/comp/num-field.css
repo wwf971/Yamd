@@ -1,0 +1,82 @@
+/* A number dragged, typed or stepped (comp/NumField.js): never a browser number field.
+   Drawn in panels outside the editor, so its rules stand without .lv-root. */
+
+.lv-num-field {
+  touch-action: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.lv-num-field-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  border-radius: 5px;
+  color: hsl(0, 0%, 40%);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lv-num-field-step:hover { background: hsl(0, 0%, 95%); color: hsl(0, 0%, 9%); }
+
+.lv-num-field-value {
+  box-sizing: border-box;
+  min-width: 52px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid hsl(0, 0%, 86%);
+  border-radius: 5px;
+  background: var(--lv-bg, #fff);
+  line-height: 20px;
+  text-align: right;
+  white-space: nowrap;
+  outline: none;
+  cursor: ew-resize;
+}
+
+.lv-num-field-value.is-empty { color: hsl(0, 0%, 60%); }
+
+.lv-num-field.is-dragging .lv-num-field-value { border-color: hsl(212, 60%, 62%); background: color-mix(in srgb, var(--lv-accent, hsl(212, 70%, 42%)) 5%, var(--lv-bg, #fff)); }
+
+.lv-num-field.is-editing .lv-num-field-value {
+  border-color: hsl(212, 60%, 62%);
+  cursor: text;
+  user-select: text;
+}
+
+/* dropped here, a drag changes nothing: shown under it meanwhile */
+.lv-num-field-cancel {
+  position: fixed;
+  z-index: 1020;
+  box-sizing: border-box;
+  height: 24px;
+  border: 1px solid hsl(0, 40%, 80%);
+  border-radius: 6px;
+  background: hsl(0, 100%, 98.5%);
+  box-shadow: 0 2px 8px hsla(0, 0%, 0%, 0.12);
+  color: hsl(0, 55%, 42%);
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
+  user-select: none;
+}
+.lv-num-field-cancel.is-here { border-color: hsl(0, 55%, 52%); background: hsl(0, 90%, 94%); color: hsl(0, 65%, 32%); }
+
+body.lv-num-dragging,
+body.lv-num-dragging * { cursor: ew-resize !important; }
+
+.lv-num-field-unit { margin-left: 2px; color: var(--lv-muted, hsl(0, 0%, 46%)); }
+
+.lv-num-field.is-disabled .lv-num-field-value,
+.lv-num-field.is-disabled .lv-num-field-step {
+  color: hsl(0, 0%, 66%);
+  cursor: default;
+}
+
+.lv-num-field.is-disabled .lv-num-field-step:hover { background: none; }

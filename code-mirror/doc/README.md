@@ -29,7 +29,7 @@ The author points at the thing they want to change. If the page jumps when it op
 | the source of a unit (its **Source**; a cell of a table drawn without its component) | the geometry lock: its lines take exactly the room the unit took, all of them (the blank line a table owns is part of its source) ([The source of a unit](kind.md#the-source-of-a-unit)) |
 | an edit mode of a component (the table's **Cells** and **Grid**) | it draws in the room the component took: marks that take no room (an outline is an inset shadow, a tint is a background), fields floating over it (the field of a cell is the cell's box, in its face), tools in the bar of the component, which floats ([Edit modes](mdx.md#edit-modes)) |
 | a component that edits itself (a formula) | its field floats below it (`comp/SourceField.jsx`) |
-| the properties of a component, the code a tile opens (a code block in its icon view), what a component opens itself (a picture behind its icon) | a panel floating beside it (`comp/FloatPanel.js`): it takes no room, and follows what it belongs to |
+| the properties of a component, the code a tile opens (a code block in its icon view), what a component opens itself (a picture behind its icon, the size of a picture in detail) | a panel floating beside it (`comp/FloatPanel.js`): it takes no room, and follows what it belongs to |
 | the caret on a style, a link, a task box, a heading | no mark is ever shown ([The caret among hidden text](kind.md#the-caret-among-hidden-text)) |
 
 **It is checked as the editor runs.** Two checks say so in the console (`console.error`, `[live-editor] …`) when it does not hold:
@@ -40,6 +40,11 @@ The author points at the thing they want to change. If the page jumps when it op
 A change that makes either of them speak is not done. After a change of drawing, of the stylesheet or of an edit, open every edit of the test page with the console open: the Playground, Blocks, Components, Components in lists.
 
 Ways it was broken before, not to be repeated: a source leaving out a line its unit drew (the blank line a table owns); a field with a `min-width`; a bar or a group of tools put in the flow instead of floating; a border added on focus instead of an inset shadow; an edit that shows the Markdown of a cell in place of its drawing.
+
+<a id="below-the-last-line"></a>
+## Below the last line
+
+A press in the empty room under the text puts the caret on the last line, at the place over the press, as if that line reached down to it; moved on with the button held, it selects from there (`core/press-below.js`). A host with empty room of its own under the editor hands its presses over: `caretBelowPut(view, event)`.
 
 ## The document
 
@@ -79,7 +84,7 @@ const liveConfig = liveConfigBuild({
 />
 ```
 
-The component follows the usual contract: `data` is the document, `config` how it is treated (`liveConfig`, `className`, and `extensionList`: CodeMirror extensions of the host after the editor's own, taken when the editor is made), `onEvent` what the editor reports.
+The component follows the usual contract: `data` is the document, `config` how it is treated (`liveConfig`, `className`, `extensionList`: CodeMirror extensions of the host after the editor's own, taken when the editor is made, and `fileTake`: what becomes of a file pasted or dropped, [Files given to a document](file-take.md)), `onEvent` what the editor reports.
 
 | event | data | when |
 | --- | --- | --- |
@@ -88,7 +93,7 @@ The component follows the usual contract: `data` is the document, `config` how i
 | `linkOpen` | `{ href, linkKind, isNewTab }` | a link was followed; a host that answers nothing gets the browser's own opening of a url |
 | `viewReady` | `{ view }` | the CodeMirror view, for a host that drives it |
 
-**The text is the host's.** The editor reports a change and shows the text it is given, so two editors given one text show each other's typing (the test page shows a document and its source side by side this way). A text given back unchanged is not written into the editor again, and a different one is written as the smallest change, so the caret stays.
+**The text is the host's.** The editor reports a change and shows the text it is given, so two editors given one text show each other's typing (the test page shows a document and its source side by side this way). A text given back unchanged is not written into the editor again, and a different one is written as the smallest change, so the caret stays. A host draws a moment later, so it may give back a text the editor has gone past already: one the editor reported itself is known as such and not written back.
 
 `LiveView` is the same component with the mode fixed to `view`: Markdown drawn where no editing is wanted (the children of a component).
 
@@ -108,11 +113,14 @@ The component follows the usual contract: `data` is the document, `config` how i
 | `isSlashEnabled`, `slashFormatList` | whether, and in which formats, `/` opens the menu | on, every format |
 | `assetUrlGet(src)` | the address of a picture or a file a document names; it may answer a Promise ([Addresses](comp-package.md#addresses)) | the name itself |
 | `pictureRemoveConfirm({ src, alt })` | asked before a picture is taken away by its bar, answers a Promise of true or false: the host's own dialog ([the picture](../src/builtin/picture/picture.md#the-bar)) | the editor asks in a small panel of its own |
+| `hostFile` | the files the host keeps: their name as it says it and its own menu, in the panel of a label or an icon and in the bar of a picture ([Files the host keeps](comp-package.md#files-the-host-keeps)) | the words of the document, typed in the panel |
 | `codeView`, `codeLineNumbers` | how a code block is displayed where its info says nothing: `card`, `plain` or `icon`; its lines numbered or not ([the code block](../src/builtin/code/code.md#its-views)) | `card`, `false` |
 | `frontmatterView` | how frontmatter is shown where the document is only read: `block` or `hidden` ([Frontmatter](kind.md#frontmatter)) | `block` |
+| `listIndentMode` | how Tab moves a list item a level in: `item`, the item alone (the items it holds stay where they were), or `subtree`, with all it holds ([Lists](list.md#editing)) | `item` |
+| `pictureManyMode` | where several pictures given at once go: `grid`, into a grid made for them at the caret, or `line`, one after another ([Files](file-take.md#several-pictures-at-once)) | `grid` |
 | `isSyntaxDefaultIncluded`, `isKindDefaultIncluded` | `false`: only what the host gives | `true` |
 
-A config is built once and handed over; a new config makes a new editor. Everything that parses or draws reads the config from the state of the editor (`liveConfigGet(state)`), never from a module-level variable, so two editors with two configs live on one page.
+A config is built once and handed over; a new config makes a new editor, which goes on from the one before it: its text, its selection, what may be undone, the focus and the place on the page ([display-8](behavior/display.md)). Still hand over a new one only when something in it changed. Everything that parses or draws reads the config from the state of the editor (`liveConfigGet(state)`), never from a module-level variable, so two editors with two configs live on one page.
 
 Components come from the host's own code, or from **packages**: `compPackageListMerge(packageList, options)` puts the components of linked or loaded packages into these options ([Components and their packages](comp-package.md)).
 
@@ -166,35 +174,56 @@ code-mirror/src/
 │   ├── frame.js             the frame of a thing (its hidden marks), kept whole
 │   ├── unit.js              what is typed and deleted beside a unit (a table, a component)
 │   ├── lazy-line.js         a line typed under a quote or an item stays apart from it
+│   ├── blank-keep.js, blank-hold.js   no empty line shows or vanishes by what is typed beside it
+│   ├── widget-stay.js       a component typed in stays on the page while its line is drawn again
+│   ├── widget-edge.js       whether a component in a line shows an edge: text and caret stand apart from it
 │   ├── one-line.js          a document of one line: the field of a component (a cell)
+│   ├── text-place.js        where a text stands when it is a line in a component: read without blocks
+│   ├── text-lang.js, text-lang-draw.js   the runs of Chinese, Japanese and Korean, each in the
+│   │                        fonts of its language
 │   ├── widget.js            widgets as data; React widgets through one host
 │   └── extension.js         the extensions put together: language, keys, drawing
 ├── syntax/                  text to nodes: Markdown extras, frontmatter, MDX, the marker comment of a component
-├── kind/                    nodes to drawings: in a line, blocks, frontmatter, lists, math, components
+├── kind/                    nodes to drawings: in a line, blocks, frontmatter, lists, math, components;
+│                            the columns of an indentation, a tab up to four (column.js)
 ├── list/                    lists edited as text: levels, numbers, a block put into an item; "[]" typed;
 │                            items and blocks moved by dragging
 ├── style/                   styles given and taken away, links, heading levels; the style bar
+├── drag/                    things dragged: what is carried, the components that take it, the text
+│                            as a place, the press and the drop
+├── file-take/               files pasted, dropped, handed over by the host
+├── menu/                    the right-click menu: what a feature offers for a thing, where the browser's stays; that of text
 ├── slash/                   the slash menu: grammar (with direct triggers), state (with lists
 │                            that arrive later), menu, the actions of components
 ├── comp/                    compDefine (views, edit modes, properties); the bar of a component
 │                            and its properties panel; its tags kept whole; the component that
 │                            edits itself, and the field below it; a panel floating beside an
-│                            element; the address of what a document names
+│                            element; the address of what a document names; the compact views
+│                            every thing shares, a label and an icon (compact-view.js, CompactView.js);
+│                            a number dragged, typed or stepped, never a browser number field (NumField.js);
+│                            the rows, choices and buttons of a small panel (PropRow.js); a handle pressed
+│                            and moved (press-drag.js);
+│                            a field of one line over an element (LineField.jsx), the arrow keys
+│                            going on from it to the next cell (caret-edge.js); what a component
+│                            written in one line keeps between its tags (line-element.js)
 ├── comp-package/            packages of components: the one module a component imports, the
 │                            host bridge, the manifest, the loader
 ├── draft/                   the draft keeper: text typed and not saved yet
 ├── builtin/                 what the editor brings, each with its document: the code block
 │                            (its kind, its views, /code), the formula (its components, forms,
 │                            /math), the table (its component, edit modes, /table), the picture
-│                            (its kind, its bar, its display options, a picture on its way)
+│                            (its kind, its bar, its display options, a picture or a file on its
+│                            way), the text panel and the URL (a label in the line or expanded,
+│                            /panel, /url), the file (a label or an icon), the key-value table
+│                            (/key-value), the folder (/folder), the grid (/grid), the MDX block (/mdx)
 └── test/                    the tests of the test page: documents, components, the bench
 
 code-mirror/mdx-comp-packages/   packages of components (callout, media), and the script that
                                  builds them into what a page loads
 ```
 
-The documents: [Kinds](kind.md) (syntaxes, kinds, parts, modes, the caret, frames, frontmatter, how a document is drawn), [Styles](style.md) (the style bar), [Lists](list.md) (anything as an element of an item, editing, tasks), [MDX and components](mdx.md) (layout, forms, views, properties, components that edit themselves), [Components and their packages](comp-package.md) (the contract of a component, packages, building, loading), [Slash](slash.md) (actions, direct triggers, lists that arrive later). The built-in things have theirs beside their code: [the code block](../src/builtin/code/code.md), [the formula](../src/builtin/math/math.md), [the table](../src/builtin/table/table.md), [the picture](../src/builtin/picture/picture.md).
+The documents: [Kinds](kind.md) (syntaxes, kinds, parts, modes, the caret, frames, frontmatter, how a document is drawn), [Styles](style.md) (the style bar), [Lists](list.md) (anything as an element of an item, editing, tasks), [MDX and components](mdx.md) (layout, forms, views, properties, components that edit themselves), [Components and their packages](comp-package.md) (the contract of a component, packages, building, loading), [Slash](slash.md) (actions, direct triggers, lists that arrive later), [Dragging things](drag.md) (the contract of a component that holds things), [Files given to a document](file-take.md), [The fonts of Chinese, Japanese and Korean](text-lang.md). What must hold, rule by rule, with the checks that hold it: [Expected behavior](behavior/README.md). The built-in things have theirs beside their code: [the code block](../src/builtin/code/code.md), [the formula](../src/builtin/math/math.md), [the table](../src/builtin/table/table.md), [the picture](../src/builtin/picture/picture.md), [the text panel and the URL](../src/builtin/label/label.md), [the file](../src/builtin/file/file.md), [the key-value table](../src/builtin/key-value/key-value.md), [the folder](../src/builtin/folder/folder.md), [the grid](../src/builtin/grid/grid.md), [the MDX block](../src/builtin/mdx-doc/mdx-doc.md). The menu of a right click: [context-menu.md](context-menu.md). The views every thing shares, a label and an icon: [The compact views](mdx.md#compact-views).
 
 ## Tests
 
-The pure parts are tested with node (`pnpm test`): the grammar of MDX, components read from the tree, the open source of a unit, frames, styles toggled, tasks typed, list editing, the slash grammar and its state (triggers, lists that arrive later), frontmatter, the views of a code block, the definition of a component, the packages (their manifest, their build, their loading), the draft keeper, the built-in components. The rest is tried by hand on the test page, the portal **CodeMirror** of the doc page of Yamd (`launch-dev yamd`): each test is one document on a bench with what to check written above it, its source or its syntax tree beside it.
+The pure parts are tested with node (`pnpm test`): the grammar of MDX, components read from the tree, the open source of a unit, frames, styles toggled, tasks typed, list editing, the slash grammar and its state (triggers, lists that arrive later), frontmatter, the views of a code block, the definition of a component, the packages (their manifest, their build, their loading), the draft keeper, the built-in components. What the author does and sees is held by the rules of [Expected behavior](behavior/README.md): node tests by rule (`code-mirror/test/behavior/`) and browser checks on the test page (`pnpm check:ui`, `code-mirror/test/ui/`). The rest is tried by hand on the test page, the portal **CodeMirror** of the doc page of Yamd (`launch-dev yamd`): each test is one document on a bench with what to check written above it, its source or its syntax tree beside it.

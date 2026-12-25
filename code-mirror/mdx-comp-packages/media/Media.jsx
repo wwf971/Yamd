@@ -47,7 +47,7 @@ const VIEW_LIST = [
 ];
 
 const PROP_SRC = { name: 'src', type: 'address', label: 'Address', default: '', description: 'where the file lies: a url, or a name the page resolves' };
-const PROP_WIDTH = { name: 'width', type: 'number', label: 'Width', description: 'how wide it is shown, in pixels; left empty, as wide as it is, up to the text' };
+const PROP_WIDTH = { name: 'width', type: 'number', label: 'Width', min: 16, step: 10, unit: 'px', emptyLabel: 'as wide as it is', description: 'how wide it is shown, in pixels; left empty, as wide as it is, up to the text' };
 
 // what stands in place of the thing while its address is asked for, or when there is none
 function MediaWait({ kind, name, address, isReadOnly }) {

@@ -126,9 +126,13 @@ Hidden text takes no room, and neither does the bullet of an item, which stands 
 - **Every press of Left or Right moves the caret on the screen**: one letter, over hidden marks in one step. Shift extends the selection the same way.
 - **Stops**: a chain may hold more than one place of its own, places of a thing drawn beside it (before and after a code block: `isEndStop`, `stopList` of a hidden range). The arrow keys stop at each, in the way they go, also one met inside a chain they enter; a press, Up, Down, Home and End do not, and keep the caret at the kept position.
 - **A press, Up, Down, Home and End** put the caret at the kept position of the place they land on. So a click at the start of an item's text never puts the caret before its bullet, where typing would break the item.
-- **A selection holds what it shows**: its start is kept after the marks before it, its end before the marks after it. A word of bold text selected is the bold text, its marks outside.
+- **A selection holds what it shows**: its start is kept after the marks before it, its end before the marks after it. A word of bold text selected is the bold text, its marks outside. **A selection that holds only hidden text shows nothing, and is a caret** at the kept position of that place (`rangeCanonicalGet`): a press can give one, where its place is read twice and two positions are that one place (the end of the code of a block and the place after its hidden closing fence); typed over, it would be the hidden text typed over.
 - **Typing leaves the caret where it typed.** After typing the closing `**` of bold text by hand, the caret is after them, and what is typed next is not bold.
 - **Backspace and Delete take the letter on the screen**, never a hidden mark on its own. A seam marked removable (`isRemovable`: the box of a task, the `#` of a heading) is taken away whole by Backspace right after it; after the bullet of an item, Backspace is the list's own command.
+
+**What is drawn follows from the text alone**, however the text came to be: what the parser keeps while a text is edited must be what it reads of that text anew. Where the library fails that, the editor puts it right (`syntax/syntax-item.js`), and a test of random edits holds it (`syntax-item.test.js`).
+
+**Where a line has no text left** (an empty item: its marker drawn in place of its text; an empty heading, an empty line of a quote: their marks hidden) a browser has no letter to stand its caret beside, and stands it where it sees fit, Firefox above the line. The editor draws the caret itself there, where the text of the line starts, as tall as the line, as it does beside a unit (`caretMarksOnlyGet`); the browser's own is not shown meanwhile.
 
 ## The frame of a thing
 
@@ -144,14 +148,14 @@ So a thing is added and taken away whole, as a component is ([A component is add
 
 ## The source of a unit
 
-A table, a component, a formula and a picture are each drawn as **one unit**, and their source looks nothing like them. So their source never shows because the selection passes over them: a selection dragged across a component leaves it drawn, and so do the arrow keys, which step over it as one thing. Its source is **opened** by an act on the unit itself (`core/source.js`):
+A table, a component, a formula and a picture are each drawn as **one unit**, and their source looks nothing like them. So their source never shows because the selection passes over them: a selection dragged across a component leaves it drawn, and so do the arrow keys, which step over it as one thing. Its source is **opened** by an act on the unit itself (`core/source.js`; a picture's in a field of its own, below):
 
 | unit | opened by |
 | --- | --- |
 | a component | its **Source** button, in the bar shown while the pointer is over it |
 | a table drawn by the kind `table` (a config without the table component) | a press on a cell: the caret goes into that cell. Where the table is a component it has no source to open: its cells and its grid are edited as a table ([the table](../src/builtin/table/table.md)) |
 | a formula | a press on it |
-| a picture | its **Source** button, in the bar shown while the pointer is over it: a press on the picture puts the caret beside it ([the picture](../src/builtin/picture/picture.md#edited)) |
+| a picture | its **Source** button, in the bar shown while the pointer is over it: its Markdown opens in a field floating under it, and **the picture stays**, drawn from what is typed (`comp/SourceField.js`, as a formula's). A press on the picture puts the caret beside it ([the picture](../src/builtin/picture/picture.md#edited)) |
 
 The open source is closed when the caret leaves it, when the editor loses the focus, and by Escape; the unit is then drawn from what was typed. One source is open at a time, and an element stays open while the source of something among its children is.
 
@@ -192,14 +196,19 @@ A unit is opened only in a document that is edited: `unitSourceOpen` is asked wh
 
 ## Editing beside a unit
 
-A unit stands on a row of its own, and the caret stands before it or after it, never in it. (A picture is a unit that stands in its line: what is typed beside it is typed in the line, and only its caret, as tall as it, is drawn the same way: [the picture](../src/builtin/picture/picture.md#edited).) There it is drawn beside what the unit draws, as tall as it (a layer of the editor, `lv-unit-caret`); the browser's own caret, which has no place beside a block and would stand on the next line, is not shown. Typed text beside it would join its source and break it, so what is typed and deleted at its edges keeps it whole and keeps it what it is (`core/unit.js`):
+A rule (`---`, `***`, `___`) is a unit too, once it is one: drawn as a line on a row of its own, never its marks. The caret stands before it or after it; text typed after it goes to a line of its own under it, text typed before it to a line above it apart by a blank line (the dashes would otherwise underline that text as a heading). The blank line right before a rule is never a line on the page, whatever stands above it: Enter at the end of the text above a rule shows the one new line it makes; the marks of its own kind typed at its end lengthen it; Backspace right after it takes it away whole. It is no element of a list: Backspace before it and `- ` typed above it leave it as it is, and it is dragged between blocks only.
+
+A unit stands on a row of its own, and the caret stands before it or after it, never in it. (A picture is a unit that stands in its line: what is typed beside it is typed in the line, and only its caret, as tall as it, is drawn the same way: [the picture](../src/builtin/picture/picture.md#edited). So does a block shown as a label or an icon: [A block in the line](#a-block-in-the-line).) There it is drawn beside what the unit draws, as tall as it (a layer of the editor, `lv-unit-caret`); the browser's own caret, which has no place beside a block and would stand on the next line, is not shown. Typed text beside it would join its source and break it, so what is typed and deleted at its edges keeps it whole and keeps it what it is (`core/unit.js`):
 
 | where | what | does |
 | --- | --- | --- |
 | beside it (the rest of its row, the room of its place in a list, or the room the editor keeps at its sides, `--lv-side-room`, out in the margin of its host) | a press | on its right: the caret right after it; on its left: right before it |
 | right after it | text typed | a line of its own under it, at its indentation |
+| right before it, right after it | a word composed by an input method | the same: the line is made first, the word composed in it ([Words composed](behavior/compose.md), `core/unit-compose.js`) |
 | right before it | text typed | a line of its own above it |
 | right after it | Backspace | it goes, whole: its lines (after a list marker, itself) |
+| on the row above or under it | Up, Down | the caret stops beside it, on the side it came from (left of its middle: before it; else after it); Up or Down again goes on past it |
+| right before it, right after it | Shift + Right, Shift + Left | it is selected whole, never a part of it, and shown framed, the caret drawn beside it on the side the key went to; Backspace or Delete then takes it away with its lines (a blank line it would leave double goes with it) |
 | right before it | Backspace | right under a list: it goes into the item above it ([Lists](list.md#writing-inside-an-item)); else the caret goes to the end of what stands above it, the unit kept. After a list marker: the list's own Backspace, the marker goes |
 | at the start of the line under it | Backspace | an empty line goes; else the caret goes right after the unit |
 | the line breaks around it | a deletion | never deleted alone: no line joins a unit |
@@ -210,6 +219,45 @@ A unit stands on a row of its own, and the caret stands before it or after it, n
 
 **A table owns the blank line under it.** Markdown reads a line right under a table as a row of it: a table ends at a blank line. The drawing of a table covers that blank line, drawn as nothing, and "right after the table" is the end of it. Text typed there stands right under the table on the page, and in the source after the blank line, never a row; a table with no blank line under it is given one when text is typed after it. Taken away, the table takes its blank line with it.
 
+## A block in the line
+
+A block shown as a label or an icon is as small as a word, and a word does not take a row. A kind says that its thing is drawn so now (`isInLine(data, context)`: the code block, the components of a fenced form, in their compact views), and draws it with `inLinePartListBuild` (`kind/kind-util.js`) in place of `blockPartBuild`.
+
+**The text is what Markdown asks for, the line is drawn.** A fence has lines of its own in the text, so what is in one line on the page stands on lines right against each other:
+
+````markdown
+see
+```js view=label title="a.js"
+const a = 1;
+```
+for the rest
+````
+
+is drawn `see [a.js] for the rest`. The widget takes the place of the block, of the line breaks to the text it is joined with, and of the indentation after them (`core/in-line.js`, `inLinePlaceGet`: the one place that says what is joined). It is joined with a paragraph, the text of a task, a component of a line that stands alone on its line, the line of a marker with nothing after it, another such block; not with a heading, a list, a quote, a table, nor in a quote. **An empty line between keeps it on a row of its own** and is no line on the page (`blankBefore`, `blankAfter`).
+
+It is then a unit in its line, as a picture is: the caret steps over it and is drawn as tall as it, it is pressed and dragged. What differs is what the keys write (`core/in-line-edit.js`), since what is beside it on the page is above it or under it in the text:
+
+| beside it | writes |
+| --- | --- |
+| text typed, nothing there yet | a line above it, or under it; what would start a block there (`- `, `#`, `>`) gets a backslash |
+| text typed, text there | that text, as anywhere |
+| Enter | the empty line between; in the first row of an item, the next item |
+| Backspace, Delete between two rows | the empty line between goes |
+| Backspace after it, Delete before it | the block goes with its line breaks: the text beside it is one line |
+
+**The rows stay rows** (`core/in-line-keep.js`). Whether two lines are one on the page follows from the text, so after each change of the author's the line breaks around such blocks are compared, as drawn before and after. One that ended a row and no longer does gets its empty line (a letter typed on the empty row under a label; a heading made a paragraph; a card shown as a label from now on). One that did not and now does is mended: a line emptied goes, the block beside the marker of its item goes there, into an item when the text before it became one. A command that means to join says so (`inLineMeant`). What is put in by the change is read as it is written, but rows dragged by their grip stay rows.
+
+While a word is composed the text is not touched, as for [an empty line that is no line on the page](#an-empty-line-that-is-no-line-on-the-page): the line breaks are held as they look (`inLineHoldField`), and the text is put right once the word is there.
+
+What must hold: [A block in the line](behavior/in-line.md).
+
+<a id="a-link-alone-in-a-box"></a>
+## A link alone in a box
+
+A line that has a box to itself (a cell of a [grid](../src/builtin/grid/grid.md#a-link-cell): `core/text-place.js`, `'box'`) may hold one link and nothing else. Where the text is read, the kind of the link then draws **a tile that fills the box** in the place of words: its mark, the words of the link, the site it leads to (`kind/LinkTile.js`, drawn with `CompactIcon` as a file's icon is). A press goes there. Where the text is typed, it is words as anywhere.
+
+A kind asks `boxAloneIs(state, from, to)` whether its thing is alone in a box. It is exported, so the kind of a host that draws its own links (a link to a note) does the same with its own mark and the name it knows; a component says the same by its definition (`viewInBox`).
+
 ## A line typed under a quote or an item
 
 Markdown reads a line of text right under the paragraph of a quote or of a list item as more of that paragraph (a *lazy* line), even with no `>` and at no indentation. On the page, the author typed on an empty line under the quote, at its left edge: the line jumping into the quote is not what was meant. So it stays apart (`core/lazy-line.js`):
@@ -218,10 +266,31 @@ Markdown reads a line of text right under the paragraph of a quote or of a list 
 | --- | --- |
 | text on an empty line right under the paragraph of a quote or an item, where it is not theirs (no `>`; left of the item's text column) | the text after a blank line written before it: a paragraph of its own |
 | Enter on the last line of a quote that holds only its mark (`> `) | the quote ends: a blank line, then the caret on a line of its own (as Enter on an empty item at the top of a list) |
+| a line of dashes (or `=`) right under a paragraph, however it got there: typed on an empty line, a line `text---` cut in two by Enter, pasted, the blank line between deleted | a blank line written before the dashes: `---` is a rule under the paragraph, never the underline that makes the paragraph a heading (Markdown's setext heading). Checked after each change of the author's, from the text as parsed; a heading underlined in the text as given is kept. The blank line is no line on the page, also while the dashes are on their way to a rule (`-`, `--`): the line typed stays where it was typed, and the rule stands right under the paragraph |
+
+These rules hold where the document is drawn (the mode edit): in its source (the mode source) the text is written as it is typed, a setext heading or a lazy line too, as the author means it there.
 
 What may start a block of its own is let be: a line starting with `>` (more of the quote), a list marker or a digit (the next item), `#`, a fence, `<`, `|`. An empty line inside an item (more of the item after it) is the item's, and is not touched.
 
-**The blank line that ends a quote or a list is no line on the page** (`kind-util.js`, `blankAfterPartGet`): it is needed in the text, so that what follows is not read as more of the quote or the list, but on the page what follows stands right under it, apart from it by its own look (the bar of the quote, the bullets of the list). It is hidden from the end of the block's last line over the blank line: the caret at the end of the block stays the block's, Delete there joins what follows to the block, the arrow keys step over it. It is shown where it says something: before another block of the same kind (two quotes, two lists stay two), after a block that ends with no text of its own (a code block, a table, a component: their own edges stay), and on the last line of the text, where the caret stands.
+**The blank line that ends a quote or a list is no line on the page** (`kind-util.js`, `blankAfterPartGet`): it is needed in the text, so that what follows is not read as more of the quote or the list, but on the page what follows stands right under it, apart from it by its own look (the bar of the quote, the bullets of the list). It is hidden from the end of the block's last line over the blank line: the caret at the end of the block stays the block's, Delete there joins what follows to the block, the arrow keys step over it. It is shown where it says something: before another block of the same kind (two quotes, two lists stay two), after a block that ends with no text of its own (a code block, a table, a component: their own edges stay), and on the last line of the text, where the caret stands. How typing beside it keeps the page still: [An empty line that is no line on the page](#an-empty-line-that-is-no-line-on-the-page).
+
+## An empty line that is no line on the page
+
+Three empty lines are needed in the text and drawn as nothing (a hidden range, `isBlankLine`): the one that ends a quote, the one that ends a list (both also while their last line is still empty), and the one before a line of dashes right under a paragraph. In a quote such a line is the marks of the quote alone (`blankLineIs`, `kind-util.js`). Whether one is hidden follows from the text around it, so a letter typed beside it could show it, or hide one the author sees, and the page would jump by a row.
+
+**So no change of the author's does that** (`core/blank-keep.js`). Every transaction of an editor goes through `blankKept` (`LiveEditor.jsx`, `dispatchTransactions`), after all filters, the commands that pass the filters by included. It compares the empty lines around the change as drawn before and after:
+
+| | done, in the same change |
+| --- | --- |
+| hidden, and now shown | it goes, where the text means the same without it: an empty line still beside it; the dashes under it have become an item; what stands under a list or a quote has joined it |
+| a row that was seen, and is hidden now | one more empty line is written before it |
+| the caret on a hidden line (Enter after a `-` alone) | the same: the caret's line is a row |
+
+The text may so get an empty line more or less than was typed; the page never does, and one step of undo takes all of it back. Undo itself and a text the host gives are taken as they are.
+
+**While an input method composes** the text is not touched: that would take the word from it. The lines are held as they look (`core/blank-hold.js`), and the text is put right once the word is there.
+
+What must hold: [Empty lines](behavior/blank-line.md).
 
 ## Frontmatter
 
@@ -294,4 +363,4 @@ inline layer   kinds in a line: bold, a link, a formula.
 
 ## The look
 
-Everything is drawn from a few CSS variables on `.lv-root` (`LiveEditor.css`): the colors, the face of code, the width of a level of a list (`--lv-li-step`, and for a number `--lv-li-digit`, `--lv-li-num-pad`: [Lists](list.md#how-an-item-is-drawn)). The text itself has the face and size of where the editor stands. A host restyles by setting the variables, or by classes of its own in its kinds.
+Everything is drawn from a few CSS variables on `.lv-root` (`LiveEditor.css`): the colors (the text `--lv-fg`, `--lv-muted`, `--lv-faint`, the lines `--lv-border`, the grounds `--lv-bg`, `--lv-code-bg`, `--lv-fm-bg`, `--lv-mark-bg`, the accent `--lv-accent`, the words of code `--lv-tok-keyword`, `--lv-tok-string`, `--lv-tok-number`, `--lv-tok-name`, `--lv-tok-define`), the face of code, the width of a level of a list (`--lv-li-step`, and for a number `--lv-li-digit`, `--lv-li-num-pad`: [Lists](list.md#how-an-item-is-drawn)). The text itself has the face and size of where the editor stands. A host restyles by setting the variables, or by classes of its own in its kinds. A host with a dark ground gives the colors on `.lv-root` and is followed by all that stands in the text: the text, the code, a table, the bars (the bar of a selection, of a component, the label of a code block) and the compact views of a component (its label, its icon, the head of a text panel), which are painted on `--lv-bg` with greys that are this ground with a little of `--lv-fg` in it. What opens over the page (a field over a cell, a menu, a panel) is mounted outside the root and keeps colors of its own, light.

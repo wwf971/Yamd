@@ -57,7 +57,7 @@ function blockPut(text, source, format = 'mdx') {
 
 test('a block in a list item is written at the text column, with no blank line', () => {
   const result = blockPut('- some text /x\n  - nested\n', '<Callout>\nbody\n</Callout>');
-  assert.equal(result.text, '- some text\n  <Callout>\n  body\n  </Callout>\n  \n  - nested\n');
+  assert.equal(result.text, '- some text\n  <Callout>\n  body\n  </Callout>\n  - nested\n');
 });
 
 test('a block right after a marker stands where the text of the item would', () => {
@@ -71,8 +71,34 @@ test('elsewhere a block gets a blank line before and after, the text around it k
   assert.equal(result.text.slice(result.caret), 'after\n');
 });
 
-test('the caret goes to a line of its own after the block', () => {
+test('a block takes the line it is put on and no other, the caret right after it', () => {
   const result = blockPut('see /x\n\nnext\n', '<Counter />');
   assert.equal(result.text, 'see\n\n<Counter />\n\nnext\n');
-  assert.equal(result.caret, 'see\n\n<Counter />\n'.length);
+  assert.equal(result.caret, 'see\n\n<Counter />'.length);
+  // on an empty line, whatever is under it: no line more, none less
+  for (const under of ['- a\n', 'next\n', '\nnext\n', '']) {
+    const put = blockPut(`# Head\n\n/x\n${under}`, '<Counter />');
+    assert.equal(put.text, `# Head\n\n<Counter />\n${under}`);
+    assert.equal(put.caret, '# Head\n\n<Counter />'.length);
+  }
+  // an empty line of a quote: in place of it, between the two quotes it makes; the
+  // empty line that ends the first is no line on the page
+  assert.equal(blockPut('> a\n> /x\n> b\n', '<Counter />').text, '> a\n\n<Counter />\n> b\n');
+  assert.equal(blockPut('> /x\n> b\n', '<Counter />').text, '<Counter />\n> b\n');
+});
+
+test('a block that Markdown reads the next line as more of (a table) brings the empty line that ends it only where it needs one', () => {
+  const tablePut = (text) => {
+    const at = text.indexOf('§');
+    const state = testStateBuild(text.replace('§', ''), { anchor: at });
+    return state.update({ changes: blockInsertGet(state, at, at, 'T', undefined, { isLineAfterTaken: true }).changes }).state.doc.toString();
+  };
+  // under it text that would be a row of it, an empty line of the author's, or nothing
+  assert.equal(tablePut('§\npara\n'), 'T\n\npara\n');
+  assert.equal(tablePut('§\n\npara\n'), 'T\n\n\npara\n');
+  assert.equal(tablePut('a\n§'), 'a\nT\n');
+  // a block that ends it as well: an item stays right under its neighbour
+  for (const under of ['- b\n', '1. b\n', '# H\n', '> q\n', '```js\nx\n```\n', '---\n', '<Callout>\n</Callout>\n']) assert.equal(tablePut(`§\n${under}`), `T\n${under}`);
+  // the empty line that ends the list, no line on the page, ends it too
+  assert.equal(tablePut('- a\n- §\n\npara\n'), '- a\n- T\n\npara\n');
 });

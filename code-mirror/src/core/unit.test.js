@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EditorSelection } from '@codemirror/state';
 import { testStateBuild } from '../test-util.js';
 import { liveUnitListGet } from './draw.js';
 import { unitEnterBeforeGet, unitEnterGet, unitInsertSpecGet, unitRemoveChangeGet } from './unit.js';
 import { compDefine } from '../comp/comp-define.js';
 import { liveConfigBuild } from '../live-config.js';
-import { caretCanonicalGet, seamChainListBuild } from './caret.js';
+import { caretCanonicalGet, rangeCanonicalGet, seamChainListBuild } from './caret.js';
 
 // what is typed where "§" stands: the new text with "§" where the caret goes
 function typed(textWithCaret, insert) {
@@ -121,9 +122,49 @@ test('"- " typed right above a unit makes it the text of a new item', () => {
   assert.equal(next.doc.toString(), 'text\n\n- ```js\n  x\n  ```\n');
 });
 
+test('a selection that holds only hidden text is a caret at the kept position of that place', () => {
+  // the code of a block ends at 5, its closing fence is hidden to 9
+  const chainList = seamChainListBuild([{ from: 5, to: 9, caret: 'before', isEndStop: true }]);
+  const read = (range) => { const kept = rangeCanonicalGet(chainList, range); return kept ? `${kept.anchor}-${kept.head}` : 'as it is'; };
+  assert.equal(read(EditorSelection.range(5, 9)), '5-5');
+  assert.equal(read(EditorSelection.range(9, 5)), '5-5');
+  assert.equal(read(EditorSelection.range(6, 8)), '5-5');
+  // a caret at either position of the place: the kept one
+  assert.equal(read(EditorSelection.cursor(9)), '5-5');
+  assert.equal(read(EditorSelection.cursor(5)), 'as it is');
+  // a selection that shows something keeps what it shows: its end before the hidden text after it
+  assert.equal(read(EditorSelection.range(2, 9)), '2-5');
+  assert.equal(read(EditorSelection.range(2, 5)), 'as it is');
+  // what leads a line (kept after it): a selection of it alone is a caret after it
+  const leadList = seamChainListBuild([{ from: 0, to: 2, caret: 'after' }]);
+  const lead = rangeCanonicalGet(leadList, EditorSelection.range(0, 2));
+  assert.equal(`${lead.anchor}-${lead.head}`, '2-2');
+});
+
 test('a position a seam names is a stop of its chain for the arrow keys only', () => {
   const chainList = seamChainListBuild([{ from: 0, to: 2, caret: 'after' }, { from: 2, to: 6, caret: 'after', stopList: [0] }]);
   assert.equal(caretCanonicalGet(chainList, 0), 6);
   assert.equal(caretCanonicalGet(chainList, 0, false, true), 0);
   assert.equal(caretCanonicalGet(chainList, 2, false, true), 6);
+});
+
+test('a rule stays a rule on a row of its own', () => {
+  const type = (textWithCaret, insert) => {
+    const pos = textWithCaret.indexOf('§');
+    const state = testStateBuild(textWithCaret.replace('§', ''));
+    const spec = unitInsertSpecGet(state, pos, insert);
+    const next = state.update({ ...spec, filter: false }).state;
+    const doc = next.doc.toString();
+    return `${doc.slice(0, next.selection.main.head)}§${doc.slice(next.selection.main.head)}`;
+  };
+  // after it: a line of its own; its own marks lengthen it
+  assert.equal(type('a\n\n---§\n\nb\n', 'x'), 'a\n\n---\nx§\n\nb\n');
+  assert.equal(type('a\n\n---§\n', '-'), 'a\n\n----§\n');
+  // before it: apart by a blank line, never the underline of a heading
+  assert.equal(type('a\n\n§---\n', 'x'), 'a\n\nx§\n\n---\n');
+});
+
+test('a unit taken away between two blank lines leaves one', () => {
+  const { state, unit } = unitOf('a\n\n| x |\n| - |\n| 1 |\n\nb\n');
+  assert.equal(state.update({ changes: unitRemoveChangeGet(state, unit), filter: false }).state.doc.toString(), 'a\n\nb\n');
 });

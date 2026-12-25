@@ -1,0 +1,50 @@
+/* The right-click menu (ContextMenu.jsx): a panel of the page (comp/FloatPanel.js)
+   at the pointer, its entries as those of the menu of the views. */
+
+.lv-context-menu-anchor { position: fixed; width: 0; height: 0; pointer-events: none; }
+
+/* right at the pointer, not under an element */
+.lv-float-panel.lv-context-menu { margin: -4px 0; }
+
+.lv-context-menu-icon {
+  display: inline-flex;
+  flex: none;
+  padding: 2px 2px 0 1px;
+  color: hsl(0, 0%, 36%);
+}
+
+.lv-context-menu .lv-view-menu-item.is-active { background: hsl(0, 0%, 95%); }
+
+.lv-context-menu .lv-view-menu-item.is-danger .lv-view-menu-label,
+.lv-context-menu .lv-view-menu-item.is-danger .lv-context-menu-icon { color: hsl(0, 66%, 45%); }
+
+.lv-context-menu .lv-view-menu-item.is-disabled { cursor: default; }
+.lv-context-menu .lv-view-menu-item.is-disabled:hover { background: none; }
+.lv-context-menu .lv-view-menu-item.is-disabled :is(.lv-view-menu-label, .lv-context-menu-icon) { color: hsl(0, 0%, 62%); }
+
+/* an entry of one line stands closer than one with words under it */
+.lv-context-menu-unchecked { width: 15px; height: 15px; }
+/* one of a few states: its words and what it says in one line, so that a row of them stays short */
+.lv-context-menu .lv-view-menu-item[role='menuitemradio'] { padding-top: 3px; padding-bottom: 3px; }
+.lv-context-menu .lv-view-menu-item[role='menuitemradio'] > .lv-view-menu-text { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: baseline; gap: 8px; flex: 1; }
+.lv-context-menu .lv-view-menu-item[role='menuitemradio'] .lv-view-menu-description { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-context-menu-line { height: 1px; margin: 4px 2px; background: hsl(0, 0%, 92%); }
+.lv-context-menu-group { padding: 5px 7px 1px; color: hsl(0, 0%, 52%); font-size: 11.5px; user-select: none; }
+
+.lv-context-menu-note {
+  margin: 3px 2px 0;
+  padding: 3px 6px 2px;
+  border-top: 1px solid hsl(0, 0%, 93%);
+  color: hsl(0, 0%, 56%);
+  font-size: 11.5px;
+  user-select: none;
+}
+
+/* what the menu is about, as long as it is open */
+.lv-root .lv-menu-shade {
+  position: absolute;
+  z-index: 0;
+  border-radius: 6px;
+  background: hsla(212, 70%, 42%, 0.07);
+  pointer-events: none;
+}

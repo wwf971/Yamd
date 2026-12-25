@@ -1,0 +1,171 @@
+/* The components shown as a label or expanded (./label.md): the text panel
+   and the link. The label stands in the line like a word; the box takes the
+   width of what it holds, up to the line. Panels and fields float over the
+   page (drawn in the body), so nothing moves when they open. */
+
+/* ---------- the label view: the label every thing has (comp/compact-view.css) ---------- */
+
+.lv-label-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--lv-muted, hsl(0, 0%, 46%));
+}
+
+.lv-label-icon svg {
+  width: 1em;
+  height: 1em;
+}
+
+.is-empty.lv-label-head-title,
+.lv-label-empty {
+  color: var(--lv-muted, hsl(0, 0%, 46%));
+}
+
+/* ---------- the title line: in the box, and at the top of a panel ---------- */
+
+.lv-label-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.lv-label-head-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lv-label-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 5px;
+  background: var(--lv-bg, #fff);
+  color: var(--lv-fg, hsl(0, 0%, 9%));
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-label-button svg { width: 1em; height: 1em; }
+.lv-label-button:hover { background: color-mix(in srgb, var(--lv-fg, hsl(0, 0%, 9%)) 4.4%, var(--lv-bg, #fff)); }
+.lv-label-button.is-disabled { color: hsl(0, 0%, 64%); cursor: default; }
+.lv-label-button.is-disabled:hover { background: var(--lv-bg, #fff); }
+
+/* ---------- the expanded view ---------- */
+
+.lv-root .lv-label-box {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 14em;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 2px 0;
+  border: 1px solid var(--lv-border);
+  border-radius: 7px;
+  overflow: hidden;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.lv-root .lv-label-box > .lv-label-head {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--lv-border);
+  background: color-mix(in srgb, var(--lv-fg) 2.7%, var(--lv-bg));
+  font-size: 0.92em;
+}
+
+.lv-root .lv-label-box-body {
+  display: block;
+  padding: 5px 8px;
+  cursor: text;
+}
+
+.lv-root .lv-label-box.is-editing { border-color: var(--lv-accent); }
+
+/* the address of a link: as written, a link once it can be followed */
+.lv-label-address {
+  overflow-wrap: anywhere;
+  color: var(--lv-muted, hsl(0, 0%, 46%));
+}
+
+.lv-label-address.is-openable { color: var(--lv-accent, hsl(212, 70%, 42%)); }
+
+/* ---------- the panel a label opens ---------- */
+
+.lv-float-panel.lv-label-panel { padding: 8px 12px 10px; }
+
+.lv-label-panel > .lv-label-head { margin-bottom: 6px; }
+
+.lv-label-panel-body {
+  display: block;
+  line-height: 1.55;
+}
+
+.lv-label-panel-body.is-editing {
+  padding: 4px 6px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px hsl(212, 70%, 42%);
+}
+
+/* the panel of a URL: two lines close together, its title and its address starting at one
+   edge, Open and Copy at the end of them, as wide as each other */
+.lv-float-panel.lv-url-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 12px;
+  padding: 5px 6px 5px 10px;
+}
+
+.lv-url-panel-title { font-weight: 600; }
+.lv-url-panel-title.is-empty { color: var(--lv-muted, hsl(0, 0%, 46%)); }
+.lv-url-panel-title,
+.lv-url-panel-address { min-width: 0; line-height: 1.5; }
+.lv-url-panel .lv-label-button { justify-content: center; }
+
+/* typed: one line each, whatever its length */
+.lv-url-panel .lv-label-input-size {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- the field over the text of an expanded text panel ---------- */
+
+.lv-label-field-over {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px hsl(212, 70%, 42%);
+  color: hsl(0, 0%, 9%);
+}
+
+/* the text of a text panel, drawn (a document in the panel) or typed (in
+   its field): where its text stands, no edge of its own */
+.lv-root.lv-label-text,
+.lv-root.lv-label-text-editor {
+  --lv-side-room: 0px;
+  --lv-pad-base: 0px;
+  margin: 0;
+}
+
+.lv-root.lv-label-text .cm-line,
+.lv-root.lv-label-text-editor .cm-line {
+  padding: 0;
+}
+
+.lv-root.lv-label-text .cm-content,
+.lv-root.lv-label-text-editor .cm-content {
+  padding: 0;
+}

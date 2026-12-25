@@ -3,14 +3,17 @@
 
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
+import { blankKept } from './core/blank-keep.js';
 import { liveConfigFacet } from './core/config.js';
 import { docPropField, liveFocusField, liveFocusSet } from './core/doc-prop.js';
 import { liveBlockField } from './core/draw.js';
-import { liveLanguageBuild } from './core/extension.js';
+import { liveExtensionBuild, liveLanguageBuild } from './core/extension.js';
 import { liveSourceField } from './core/source.js';
 import { compProtectExtension } from './comp/comp-protect.js';
 import { frameExtension } from './core/frame.js';
-import { unitExtension } from './core/unit.js';
+import { unitExtension, unitInsertSpecGet } from './core/unit.js';
+import { inLineExtension } from './core/in-line-keep.js';
 import { lazyLineExtension } from './core/lazy-line.js';
 import { stylePendingField } from './style/style-command.js';
 import { liveConfigBuild } from './live-config.js';
@@ -29,12 +32,53 @@ export function testStateBuild(text, { format = 'md', mode = 'edit', config = li
       frameExtension,
       compProtectExtension,
       unitExtension,
+      inLineExtension,
       lazyLineExtension,
       stylePendingField,
     ],
   });
-  if (isFocused) state = state.update({ effects: liveFocusSet.of(true) }).state;
-  return state;
+  // parsed to its end, however busy the machine is: a state made gives its
+  // parser a few milliseconds only, and takes what it parsed since with the
+  // next transaction
+  ensureSyntaxTree(state, state.doc.length, 10000);
+  return state.update(isFocused ? { effects: liveFocusSet.of(true) } : {}).state;
+}
+
+// a state with all the editor has, its keys too, to be typed in (testKeyPress).
+// built once: thousands of states are made of it
+let extensionWhole = null;
+export function testEditorStateBuild(text, { anchor = 0 } = {}) {
+  extensionWhole ||= liveExtensionBuild({ config: liveConfigBuild(), docProp: { format: 'md', mode: 'edit' } });
+  const state = EditorState.create({ doc: text, selection: { anchor }, extensions: extensionWhole });
+  ensureSyntaxTree(state, state.doc.length, 10000);
+  return state.update({ effects: liveFocusSet.of(true) }).state;
+}
+
+// a key pressed in such a state, as the editor takes it: the commands bound to
+// it, in their order, the first that takes it; a letter is typed. Every change
+// goes the way of the editor's (LiveEditor.jsx, dispatchTransactions)
+//   key   a letter, or 'Enter', 'Shift-Enter', 'Backspace'
+export function testKeyPress(state, key) {
+  const { head } = state.selection.main;
+  if (key.length === 1) {
+    // at an edge of a unit, where the editor puts it (core/unit.js unitTypedWrite)
+    const spec = unitInsertSpecGet(state, head, key);
+    if (spec) return blankKept(state.update({ ...spec, userEvent: 'input.type', filter: false })).state;
+    return blankKept(state.update({ changes: { from: head, insert: key }, selection: { anchor: head + 1 }, userEvent: 'input.type' })).state;
+  }
+  const view = {
+    state,
+    composing: false,
+    plugin: () => null,
+    dispatch(...specList) { view.state = blankKept(specList[0].startState ? specList[0] : view.state.update(...specList)).state; },
+  };
+  for (const binding of state.facet(keymap).flat()) {
+    const run = binding.key === key ? binding.run : key === `Shift-${binding.key}` ? binding.shift : null;
+    if (run?.(view)) return view.state;
+  }
+  // the editor's own deletion, where no command takes the key
+  if (key !== 'Backspace' || head === 0) return state;
+  return blankKept(state.update({ changes: { from: head - 1, to: head }, selection: { anchor: head - 1 }, userEvent: 'delete.backward' })).state;
 }
 
 // the syntax tree of a state as lines: "  NodeName from-to"

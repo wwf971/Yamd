@@ -1,0 +1,26 @@
+# Folders and key-value tables
+
+A folder gathers things as a tree. Each thing is one line: a link, a file, a picture, words.
+
+<Folder title="Electromagnetism"><li><UrlLink title="Maxwell's equations" url="https://en.wikipedia.org/wiki/Maxwell%27s_equations" /></li><Folder title="Lectures"><li><FileLink title="Notes of lecture 3.txt" src="asset:notes.txt" type="text/plain" size={52} /></li><li>read **chapter 5** before Friday</li></Folder><Folder title="Pictures"><li>![a vector field](asset:curl)</li></Folder><li>a question for the seminar: why $\nabla \cdot B = 0$?</li></Folder>
+
+Drag things into it: <UrlLink title="Gauss's law" url="https://en.wikipedia.org/wiki/Gauss%27s_law" /> or <TextPanel title="A reminder">units in **SI**</TextPanel> or a list item by its grip:
+
+- a loose thought
+- Experiments
+  - the falling magnet
+  - the coil
+- Homework
+
+```js
+const tooLong = 'a block takes lines of its own';
+```
+
+A key-value table is written in a line too:
+
+<KeyValue><dt>Status</dt><dd>in **progress**</dd><dt>Owner</dt><dd>Tim</dd><dt>Reference</dt><dd><UrlLink title="Griffiths" url="https://example.com/griffiths" /></dd></KeyValue>
+
+- in an item: <KeyValue><dt>a</dt><dd>1</dd></KeyValue>
+- <Folder title="In a line" view="label"><li>one</li><li>two</li></Folder> among words
+
+Try it here: 

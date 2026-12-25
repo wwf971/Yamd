@@ -18,6 +18,14 @@
 //     editModeList,                    the ways it is edited (below)
 //     viewList,                        the ways it is displayed (below)
 //     propDefineList,                  its properties, declared (below)
+//     wideViewList,                    of the layout 'inline': its views (viewList) that take the whole
+//                                      row, from edge to edge as a block (a tree of folders)
+//     isWideGet(props),                the same asked of one instance, instead of wideViewList (a grid
+//                                      set as wide as its row)
+//     isNewEdited: false,              a new one put by the slash menu has its default edit open
+//                                      at once (an address to type, the first key of a table)
+//     hold,                            it holds things, dragged into it, out of it and inside it:
+//                                      { take, put, move, placeAfter? }, pure functions on its data (drag/hold.js)
 //   })
 //
 // layout
@@ -49,7 +57,8 @@
 // only when its edit ends with data (slash, and slashEffect.compEdit).
 //
 // editModeList: the ways a component is edited, the first its default (a
-// press on the component opens it). Each is { name, label, description }:
+// press on the component opens it). Each is { name, label, description, isInBar }
+// (isInBar: false: opened by the component or the slash menu, never offered):
 //   'source'   the name of the editor's own: its source opened in the room
 //              the component took (core/source.js), where it is typed as
 //              text. a component that must stay what it is whatever is typed
@@ -73,6 +82,18 @@
 // offers the views as one switch, and writes the one chosen (the default is
 // written by leaving the prop out). A component with one way of being
 // displayed declares none.
+// viewInBox: the name of the view that is its default where it has a box to
+// itself (a cell of a grid: core/text-place.js); absent, the first.
+// isLiveInBox: alone in such a box, it is drawn by what holds the box as the
+// component itself, not as the read text of the box: so what it changes of
+// itself there (propsChange) is written into the box. For a component that is
+// worked where it stands (a document typed in its panel); the others are drawn
+// as the text of the box is, read.
+//
+// formListGet(props, { format, compByName }): what an instance may be written
+// as instead, [{ name, label, description, text }]: the same thing as another
+// component or as Markdown (a file that is a picture, as the picture). Offered
+// after its views, under Display; one chosen takes its place in the text.
 //
 // propDefineList: the properties of a component, declared, so that something
 // else than its own code knows them: the editor offers them in a small panel
@@ -82,6 +103,18 @@
 //   type   'text' | 'number' | 'boolean' | 'choice' (one of choiceList:
 //          [{ value, label }] or plain values) | 'address' (where something
 //          lies: a url, or a name the host resolves, config.assetUrlGet)
+//   group  a title over it and those after it of the same group
+// and of a number, so that it is dragged and stepped well (NumField.js):
+//   min, max, step, unit     its bounds, what one step changes (0.05), a word after it (px)
+//   shownGet(el)             what it is now on the page, when it is not written: el the
+//                            element the component is drawn in
+//   emptyLabel               what it then follows, in words ('as wide as it is')
+//   wordList                 words it may be instead of a number, as one switch with it:
+//                            [{ value, label, description }], the first of value undefined
+//                            what it is when it is not written (Fit; 'full': Full; a number: Fixed)
+//   whyDisabledGet(valueByName)   why it does nothing now ('' : it does): another property
+//                            decides it
+//   noteGet(value, el)       a word under it ('': none): what is drawn differs from what is set
 // compPropRead(comp, props) answers the values of an instance by these
 // declarations: a prop not written has its default, a written one its type.
 // "view" needs no declaration: it is the view.
@@ -116,16 +149,24 @@
 //                                               value undefined takes a prop away)
 //              ('viewSet', { view })            the view of this instance, written
 //                                               into its source
-//              ('rawChange', { raw })           the text of its marked block, or of
-//                                               its Markdown form
+//              ('rawChange', { raw, props? })   the text of its marked block, or of
+//                                               its Markdown form (props: those of the
+//                                               form changed with it, one change)
 //              ('childrenChange', { children }) what stands between its tags
 //              ('sourceReveal')                 its source opened, in the room it took
 //              ('remove')                       its source taken out of the text
+//              ('sourceSet', { text })          another text in the place of its source, whole (what it
+//                                               is written as instead): a text of several lines on lines
+//                                               of its own, at its place in a list
 //              ('editOpen', { mode? })          an edit opened: its default one, or
 //                                               the mode named ('source': its source)
-//              ('editEnd', { raw? })            its own edit ended: with raw, that
+//              ('editEnd', { raw?, side?, isFocusKept? })   its own edit ended: with raw, that
 //                                               data written (an empty one takes the
-//                                               component away); without, nothing changes
+//                                               component away); without, nothing changes. The
+//                                               caret goes after it (side 'before': before it);
+//                                               isFocusKept: nowhere, the focus stays in it
+
+import { TEXT_PLACE_BOX } from '../core/text-place.js';
 
 export const COMP_LAYOUT_BLOCK = 'block';
 export const COMP_LAYOUT_INLINE = 'inline';
@@ -151,7 +192,14 @@ export function compDefine(CompRender, options = {}) {
     isEditOwn: options.isEditOwn === true,
     editModeList: editModeListCheck(options),
     viewList: viewListCheck(options.viewList),
+    viewInBox: (options.viewList || []).some((view) => view?.name === options.viewInBox) ? options.viewInBox : '',
+    isLiveInBox: options.isLiveInBox === true,
+    formListGet: typeof options.formListGet === 'function' ? options.formListGet : undefined,
     propDefineList: propDefineListCheck(options.propDefineList),
+    isNewEdited: options.isNewEdited === true,
+    wideViewList: Array.isArray(options.wideViewList) ? options.wideViewList.map(String) : [],
+    isWideGet: typeof options.isWideGet === 'function' ? options.isWideGet : undefined,
+    hold: options.hold ? holdCheck(options.hold) : undefined,
     slashName: options.slashName ? String(options.slashName) : '',
     slashAliasList: Array.isArray(options.slashAliasList) ? options.slashAliasList.map(String) : [],
     sourceDefaultCreate: typeof options.sourceDefaultCreate === 'function' ? options.sourceDefaultCreate : undefined,
@@ -167,6 +215,12 @@ function compFormCheck(form) {
   return Object.freeze({ nodeList, read: form.read, write: form.write, isLineAfterTaken: form.isLineAfterTaken === true });
 }
 
+function holdCheck(hold) {
+  for (const name of ['take', 'put', 'move']) if (typeof hold[name] !== 'function') throw new Error(`compDefine: what holds things needs take, put and move ("${name}" is missing)`);
+  if (hold.placeAfter !== undefined && typeof hold.placeAfter !== 'function') throw new Error('compDefine: placeAfter of what holds things is a function');
+  return Object.freeze({ take: hold.take, put: hold.put, move: hold.move, ...(hold.placeAfter ? { placeAfter: hold.placeAfter } : {}) });
+}
+
 function editModeListCheck(options) {
   const list = Array.isArray(options.editModeList) && options.editModeList.length > 0
     ? options.editModeList
@@ -176,7 +230,7 @@ function editModeListCheck(options) {
     const name = String(mode?.name || '');
     if (!name || nameSet.has(name)) throw new Error(`compDefine: an edit mode needs a name of its own ("${name}")`);
     nameSet.add(name);
-    return Object.freeze({ name, label: String(mode.label || name), description: String(mode.description || '') });
+    return Object.freeze({ name, label: String(mode.label || name), description: String(mode.description || ''), isInBar: mode.isInBar !== false });
   }));
 }
 
@@ -208,6 +262,10 @@ function propDefineListCheck(propDefineList) {
     return Object.freeze({
       name, type, label: String(define.label || name), description: String(define.description || ''),
       default: define.default,
+      ...Object.fromEntries(['group', 'unit', 'emptyLabel'].filter((key) => define[key]).map((key) => [key, String(define[key])])),
+      ...Object.fromEntries(['min', 'max', 'step'].filter((key) => type === 'number' && Number.isFinite(define[key])).map((key) => [key, define[key]])),
+      ...(type === 'number' && Array.isArray(define.wordList) ? { wordList: Object.freeze(define.wordList.map((word) => Object.freeze({ value: word.value, label: String(word.label), description: String(word.description || '') }))) } : {}),
+      ...Object.fromEntries(['shownGet', 'whyDisabledGet', 'noteGet'].filter((key) => typeof define[key] === 'function').map((key) => [key, define[key]])),
       ...(choiceList ? { choiceList } : {}),
     });
   }));
@@ -215,12 +273,19 @@ function propDefineListCheck(propDefineList) {
 
 // the view an instance is displayed in: what its props say when that is one
 // of the views of the component, else the first; '' for a component with none
-export function compViewGet(comp, props) {
+// textPlace: where it stands (core/text-place.js); in a box of its own (a cell of a grid) a component
+// may have another default (viewInBox)
+export function compViewGet(comp, props, textPlace = '') {
   const viewList = comp?.viewList || [];
   if (viewList.length === 0) return '';
   const written = props ? props[COMP_VIEW_PROP] : undefined;
-  return viewList.some((view) => view.name === written) ? written : viewList[0].name;
+  return viewList.some((view) => view.name === written) ? written : compViewDefaultGet(comp, textPlace);
 }
+
+export const compViewDefaultGet = (comp, textPlace = '') => (textPlace === TEXT_PLACE_BOX && comp.viewInBox ? comp.viewInBox : comp.viewList[0]?.name ?? '');
+
+// whether an instance of the layout 'inline' takes the whole row
+export const compWideIs = (comp, props) => (comp.isWideGet ? comp.isWideGet(props || {}) === true : comp.wideViewList.includes(compViewGet(comp, props)));
 
 // one value as a declaration of a property reads it: what is not written, or
 // not of its type, is its default
@@ -232,6 +297,7 @@ function propValueRead(define, value) {
     return define.default;
   }
   if (define.type === 'number') {
+    if (define.wordList?.some((word) => word.value === value)) return value;
     const number = typeof value === 'number' ? value : Number(String(value).trim());
     return String(value).trim() !== '' && Number.isFinite(number) ? number : define.default;
   }

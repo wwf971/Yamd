@@ -33,8 +33,19 @@
   /* the ground of the properties of a document (frontmatter) */
   --lv-fm-bg: hsl(210, 25%, 98%);
   --lv-mark-bg: hsl(50, 100%, 78%);
+  /* the colors of code, by what a word is (the classes tok-… of the
+     highlighter): a host with a ground of its own gives its own */
+  --lv-tok-keyword: hsl(286, 44%, 40%);
+  --lv-tok-string: hsl(140, 42%, 30%);
+  --lv-tok-number: hsl(24, 78%, 38%);
+  --lv-tok-name: hsl(205, 62%, 36%);
+  --lv-tok-define: hsl(222, 58%, 42%);
   /* the ground of the page: what an open source is painted on where it
-     goes over what follows it */
+     goes over what follows it. A bar that stands in the text (the bar of a
+     selection, of a component, the label of a code block) is painted on it
+     too, and its greys are this ground with a little of the text in it: with
+     the colors of a host, light or dark, a bar is of them as the text is.
+     A panel that opens over the page keeps colors of its own. */
   --lv-bg: #fff;
   --lv-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --lv-pad-base: 2px;
@@ -65,6 +76,49 @@
   color: var(--lv-fg);
 }
 
+/* a run of Chinese, Japanese or Korean, in the fonts of its own language
+   (core/text-lang.js): macOS first, then Windows, then the Noto fonts. A host
+   gives others by these variables, on its root element. The fonts are of
+   those characters only: the Latin letters around them keep the host's.
+
+   The fonts of two languages stand side by side in one note, so they are to
+   be as heavy as each other, at every weight (doc/text-lang.md#one-weight:
+   the strokes measured). The fonts of a machine are not, taken by their
+   names: a browser asked for bold takes the nearest weight each family has,
+   W7 of Hiragino Sans beside Semibold of PingFang; and Meiryo UI and Yu
+   Gothic UI are both lighter than Microsoft YaHei UI. So the Japanese fonts
+   are put together face by face, each the one as heavy as the Chinese font
+   of the same machine at that weight:
+
+     weight      macOS (PingFang SC)           Windows (Microsoft YaHei UI)
+     under 450   Hiragino Sans W4 (Regular)    BIZ UDGothic (Regular)
+     450 to 549  Hiragino Sans W5 (Medium)     BIZ UDGothic (Regular: YaHei has no Medium)
+     550 and up  Hiragino Sans W6 (Semibold)   Meiryo Bold (Bold)
+
+   A face no font of the machine answers leaves the names after it. */
+@font-face {
+  font-family: 'lv-ja';
+  font-weight: 1 449;
+  src: local('HiraginoSans-W4'), local('Hiragino Sans W4'), local('HiraginoSans-W3'), local('BIZ UDGothic'), local('Meiryo'),
+    local('Noto Sans CJK JP'), local('Noto Sans CJK JP Regular'), local('NotoSansCJKjp-Regular'), local('Noto Sans JP'), local('NotoSansJP-Regular');
+}
+@font-face {
+  font-family: 'lv-ja';
+  font-weight: 450 549;
+  src: local('HiraginoSans-W5'), local('Hiragino Sans W5'), local('HiraginoSans-W6'), local('BIZ UDGothic'), local('Meiryo'),
+    local('Noto Sans CJK JP Medium'), local('NotoSansCJKjp-Medium'), local('Noto Sans JP Medium'), local('NotoSansJP-Medium');
+}
+@font-face {
+  font-family: 'lv-ja';
+  font-weight: 550 1000;
+  src: local('HiraginoSans-W6'), local('Hiragino Sans W6'), local('Meiryo Bold'), local('BIZ UDGothic Bold'),
+    local('Noto Sans CJK JP Bold'), local('NotoSansCJKjp-Bold'), local('Noto Sans JP Bold'), local('NotoSansJP-Bold');
+}
+.lv-lang[lang='ja'] { font-family: var(--lv-font-ja, 'lv-ja', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'BIZ UDGothic', 'Meiryo', 'Yu Gothic UI', 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif); }
+.lv-lang[lang='zh-Hans'] { font-family: var(--lv-font-zh-hans, 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif); }
+.lv-lang[lang='zh-Hant'] { font-family: var(--lv-font-zh-hant, 'PingFang TC', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif); }
+.lv-lang[lang='ko'] { font-family: var(--lv-font-ko, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif); }
+
 .lv-root .cm-editor {
   background: transparent;
   color: inherit;
@@ -92,8 +146,11 @@
 
 /* the caret at an edge of a unit (a table, a component on a row of its own):
    drawn beside it, as tall as it (core/unit.js); the browser's caret, which
-   would stand on the next line, is not shown */
-.lv-root .cm-editor.lv-caret-at-unit .cm-content { caret-color: transparent; }
+   would stand on the next line, is not shown. That is of this editor alone:
+   a document inside the unit (an MDX block) has a caret of its own, also while
+   the one around it stands at the unit */
+.lv-root .cm-editor.lv-caret-at-unit > .cm-scroller > .cm-content,
+.lv-root .cm-scroller:has(> .lv-unit-caret-layer > .lv-unit-caret) > .cm-content { caret-color: transparent; }
 .lv-root .lv-unit-caret-layer { pointer-events: none; }
 .lv-root .lv-unit-caret {
   position: absolute;
@@ -103,6 +160,15 @@
   background: var(--lv-fg);
   animation: lv-unit-caret-blink 1.2s steps(1) infinite;
 }
+/* a unit the selection holds whole (core/unit.js) */
+.lv-root .lv-unit-selected-layer { pointer-events: none; }
+.lv-root .lv-unit-selected {
+  position: absolute;
+  border-radius: 6px;
+  background: hsla(212, 70%, 42%, 0.1);
+  box-shadow: inset 0 0 0 1.5px hsla(212, 70%, 42%, 0.55);
+}
+
 @keyframes lv-unit-caret-blink {
   0% { opacity: 1; }
   50% { opacity: 0; }
@@ -252,15 +318,42 @@
   border-radius: 6px;
   object-fit: contain;
 }
-.lv-root .lv-picture-missing {
-  display: inline-block;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--lv-code-bg);
-  color: var(--lv-muted);
-  font-size: 0.88em;
-  line-height: 1.5;
+/* the place of an image: none yet, or one that is not found (PictureWidget.js PictureHolder) */
+.lv-picture-holder {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 8px;
+  overflow: hidden;
+  border: 1.5px dashed hsl(0, 0%, 80%);
+  border-radius: 8px;
+  background: hsl(0, 0%, 98.5%);
+  color: hsl(0, 0%, 52%);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+.lv-picture-holder.is-narrow { gap: 3px; padding: 3px; font-size: 11.5px; }
+.lv-picture-holder > svg { flex: none; width: 20px; height: 20px; opacity: 0.7; }
+.lv-picture-holder-choose {
+  flex: none;
+  padding: 2px 9px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 6px;
+  background: #fff;
+  color: hsl(0, 0%, 22%);
+  cursor: pointer;
+  user-select: none;
+}
+.lv-picture-holder.is-narrow .lv-picture-holder-choose { padding: 1px 5px; }
+.lv-picture-holder-choose:hover { border-color: hsl(0, 0%, 66%); background: hsl(0, 0%, 97%); }
 .lv-root .lv-picture-wait,
 .lv-root .lv-picture-frame.is-empty {
   position: relative;
@@ -270,11 +363,27 @@
   background: var(--lv-code-bg);
 }
 
-/* its bar: over its top left corner while the pointer is on it, taking no room */
+/* its bar: over its top left corner while the pointer is on it, taking no room. Above a picture
+   narrower than its buttons (PictureWidget.js: is-inline), on one row, covering none of it; on
+   rows of its own only where the window is narrower than it */
 .lv-root .lv-comp-bar.lv-picture-bar {
   top: 6px;
   right: auto;
   left: 6px;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  height: auto;
+  min-height: 22px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+.lv-root .lv-comp-bar.lv-picture-bar.is-inline {
+  top: auto;
+  bottom: 100%;
+  left: 0;
+  max-width: min(700px, calc(100vw - 32px));
 }
 .lv-root .lv-picture-frame:hover > .lv-picture-bar,
 .lv-root .lv-picture-bar.is-open {
@@ -285,9 +394,47 @@
   padding-left: 7px;
   font-size: 13px;
 }
+/* the last item of its size: ▾ (with the size it has when it is none of the others), opening
+   its size in detail */
+.lv-root .lv-picture-size-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-right: 5px;
+  padding-left: 5px;
+  cursor: pointer;
+}
+.lv-root .lv-picture-size-more.is-open { background: var(--lv-bg); color: var(--lv-fg); box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.12); }
+.lv-root .lv-picture-size-chevron { display: block; flex: none; }
+.lv-root .lv-picture-size-set { white-space: nowrap; }
+
+/* the spaces after a picture that end its line: there to be typed after, as wide as nothing */
+.lv-root .lv-picture-tail { display: inline-block; width: 0; white-space: pre; }
 
 /* a picture on its way (picture-upload.js): the preview dimmed, a spinning circle over it */
-.lv-root .lv-picture-upload .lv-picture-frame img { opacity: 0.45; }
+.lv-root .lv-picture-upload .lv-picture-frame img,
+.lv-root .lv-picture-frame img.is-on-way { opacity: 0.45; }
+/* the picture that ends an upload draws the preview it took over (PictureWidget.js): the preview's
+   dimness and its spinning circle fade out, so the box turns into the picture without a jump */
+.lv-root .lv-picture-frame img.is-arriving { animation: lv-picture-arrive 0.35s ease-out; }
+/* its own image, loaded over the preview unseen until it takes the preview's place */
+.lv-root .lv-picture-frame img.lv-picture-own-wait { position: absolute; top: 0; left: 0; opacity: 0; pointer-events: none; }
+.lv-root .lv-picture-spinner.is-leaving {
+  pointer-events: none;
+  animation: lv-picture-spin 0.8s linear infinite, lv-picture-leave 0.35s ease-out forwards;
+}
+@keyframes lv-picture-arrive {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+@keyframes lv-picture-leave {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lv-root .lv-picture-frame img.is-arriving { animation: none; }
+  .lv-root .lv-picture-spinner.is-leaving { display: none; }
+}
 .lv-root .lv-picture-spinner {
   position: absolute;
   top: 50%;
@@ -404,6 +551,12 @@
 
 .lv-root .cm-line.lv-rule {
   background: linear-gradient(var(--lv-border), var(--lv-border)) no-repeat var(--lv-edge) center / calc(100% - var(--lv-edge) - var(--lv-pad-base)) 1px;
+}
+
+/* a rule drawn as a unit on a row of its own (kind-block.js): as tall as a line */
+.lv-root .lv-rule-block {
+  height: 1.7em;
+  background: linear-gradient(var(--lv-border), var(--lv-border)) no-repeat 0 center / 100% 1px;
 }
 
 /* ---------- code ---------- */
@@ -533,7 +686,7 @@
 
 .lv-root .lv-code-label-name:hover,
 .lv-root .lv-code-label.is-editing .lv-code-label-name {
-  background: hsl(0, 0%, 90%);
+  background: color-mix(in srgb, var(--lv-fg) 10.9%, var(--lv-bg));
   color: var(--lv-fg);
 }
 
@@ -560,26 +713,19 @@
 }
 
 .lv-root .lv-code-label:hover .lv-code-label-tool,
-.lv-root .lv-code-label.is-editing .lv-code-label-tool {
+.lv-root .lv-code-label.is-editing .lv-code-label-tool,
+.lv-root .lv-code-label.is-open .lv-code-label-tool {
   display: inline-flex;
 }
 
 .lv-root .lv-code-label:hover,
-.lv-root .lv-code-label.is-editing {
+.lv-root .lv-code-label.is-editing,
+.lv-root .lv-code-label.is-open {
   border-radius: 6px;
   background: var(--lv-bg);
   box-shadow: 0 1px 4px hsla(0, 0%, 0%, 0.12);
 }
 
-.lv-root .lv-code-label-seg {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px;
-  border-radius: 5px;
-  background: var(--lv-code-bg);
-}
-
-.lv-root .lv-code-label-seg-item,
 .lv-root .lv-code-label-button {
   display: inline-flex;
   align-items: center;
@@ -591,22 +737,21 @@
   cursor: pointer;
 }
 
-.lv-root .lv-code-label-seg-item svg {
-  display: block;
-  width: 13px;
-  height: 13px;
-}
-
-.lv-root .lv-code-label-seg-item:hover,
 .lv-root .lv-code-label-button:hover {
   color: var(--lv-fg);
 }
 
-.lv-root .lv-code-label-seg-item.is-selected {
-  background: #fff;
-  box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.12);
+/* Display: a word and a chevron (comp/ViewMenu.js) */
+.lv-root .lv-code-label-button.lv-code-label-display {
+  gap: 3px;
+  width: auto;
+  padding: 0 5px;
+  font-weight: 500;
+}
+
+.lv-root .lv-code-label-button.lv-code-label-display.is-open {
+  background: var(--lv-code-bg);
   color: var(--lv-fg);
-  cursor: default;
 }
 
 .lv-root .lv-code-label-button { font-weight: 600; }
@@ -660,7 +805,7 @@
   padding: 4px 6px 4px 4px;
   border: 1px solid hsl(0, 0%, 84%);
   border-radius: 8px;
-  background: #fff;
+  background: var(--lv-bg);
   box-shadow: 0 8px 24px hsla(0, 0%, 0%, 0.1);
 }
 
@@ -672,7 +817,7 @@
   padding: 0 6px;
   border: 1px solid hsl(0, 0%, 88%);
   border-radius: 5px;
-  background: #fff;
+  background: var(--lv-bg);
   color: var(--lv-fg);
   font: inherit;
   font-size: 12px;
@@ -741,14 +886,8 @@
   user-select: none;
 }
 
-/* ---------- a code block in its icon view (builtin/code/CodeIcon.js) ----------
-   a tile in place of its lines; its code opens in a panel floating under it */
-
-.lv-root .lv-code-icon-holder {
-  padding-left: var(--lv-edge);
-}
-
-.lv-root .lv-block-row.lv-code-icon-holder { padding-left: 0; }
+/* ---------- a code block in its label or icon view (builtin/code/CodeIcon.js) ----------
+   its label or a tile in place of its lines; its code opens in a panel floating under it */
 
 .lv-root .lv-code-icon {
   position: relative;
@@ -759,64 +898,84 @@
   margin: 2px 0;
 }
 
-.lv-root .lv-code-icon-tile {
+/* its label or its tile are the compact views every thing shares (comp/compact-view.css); the
+   label of the block stands above them, from their left, shown with the pointer on them. It takes
+   no room beside them: the caret after the block stands right at their right edge */
+.lv-root .lv-code-icon > .lv-code-label {
+  position: absolute;
+  z-index: 5;
+  bottom: 100%;
+  left: 0;
+  display: none;
+  width: max-content;
+}
+.lv-root .lv-code-icon:hover > .lv-code-label,
+.lv-root .lv-code-icon > .lv-code-label.is-editing,
+.lv-root .lv-code-icon > .lv-code-label.is-open {
+  display: inline-flex;
+  border-radius: 6px;
+  background: var(--lv-bg);
+  box-shadow: 0 1px 4px hsla(0, 0%, 0%, 0.12);
+}
+.lv-root .lv-code-icon:hover > .lv-code-label .lv-code-label-remove,
+.lv-root .lv-code-icon > .lv-code-label.is-open .lv-code-label-remove { opacity: 1; }
+.lv-root .lv-code-icon > .lv-code-label .lv-code-label-name { display: none; }
+.lv-root .lv-code-icon:hover > .lv-code-label .lv-code-label-tool { display: inline-flex; }
+.lv-root .lv-code-icon > .lv-code-label .lv-code-label-field { right: auto; left: 0; }
+
+/* while its code is open, its label is the one over the code in the panel */
+.lv-root .lv-code-icon.is-open > .lv-code-label { display: none; }
+
+/* ---------- Display: how a thing is shown, chosen (comp/ViewMenu.js) ----------
+   a button of a bar, its views in a list floating under it */
+
+.lv-view-menu-button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  height: 30px;
-  padding: 0 12px 0 8px;
-  border: 1px solid var(--lv-border);
-  border-radius: 8px;
-  background: var(--lv-code-bg);
-  color: var(--lv-fg);
-  font-size: 0.9em;
-  line-height: 1;
+  gap: 3px;
   cursor: pointer;
   user-select: none;
 }
 
-.lv-root .lv-code-icon-tile:hover,
-.lv-root .lv-code-icon.is-open .lv-code-icon-tile {
-  border-color: hsl(212, 45%, 72%);
-  background: hsl(212, 60%, 97%);
-}
+.lv-view-menu-chevron { flex: none; }
 
-.lv-root .lv-code-icon-glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
+.lv-float-panel.lv-view-menu { padding: 3px; }
+
+.lv-view-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 8px 3px 6px;
   border-radius: 5px;
-  background: var(--lv-bg);
-  color: var(--lv-accent);
+  cursor: pointer;
+  user-select: none;
 }
 
-.lv-root .lv-code-icon-glyph svg { width: 13px; height: 13px; }
+.lv-view-menu-item:hover { background: hsl(0, 0%, 95%); }
 
-.lv-root .lv-code-icon-name {
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lv-root .lv-code-icon-count {
+.lv-view-menu-check {
+  display: inline-flex;
   flex: none;
-  color: var(--lv-faint);
-  font-size: 0.9em;
-  white-space: nowrap;
+  width: 14px;
+  padding-top: 3px;
+  color: hsl(212, 70%, 42%);
 }
 
-/* the label of the block stands beside its tile; shown with the pointer on either */
-.lv-root .lv-code-icon > .lv-code-label { opacity: 0; }
-.lv-root .lv-code-icon:hover > .lv-code-label,
-.lv-root .lv-code-icon > .lv-code-label.is-editing { opacity: 1; }
-.lv-root .lv-code-icon > .lv-code-label .lv-code-label-name { display: none; }
-.lv-root .lv-code-icon:hover > .lv-code-label .lv-code-label-tool { display: inline-flex; }
-.lv-root .lv-code-icon > .lv-code-label .lv-code-label-field { right: auto; left: 0; }
+.lv-view-menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lv-view-menu-label { font-size: 13px; line-height: 19px; }
+
+.lv-view-menu-item.is-selected .lv-view-menu-label { font-weight: 600; }
+
+.lv-view-menu-description {
+  color: hsl(0, 0%, 46%);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
 
 /* ---------- a panel floating beside an element (comp/FloatPanel.js) ----------
    drawn at the top of the page (a portal), so it carries its own colors */
@@ -851,6 +1010,26 @@
 .lv-picture-ask-button:hover { background: hsl(0, 0%, 96%); }
 .lv-picture-ask-button.is-danger { border-color: hsl(3, 70%, 50%); background: hsl(3, 70%, 50%); color: #fff; }
 .lv-picture-ask-button.is-danger:hover { background: hsl(3, 70%, 45%); }
+
+/* a picture's size in detail (builtin/picture/PictureSizePanel.js): under its bar */
+.lv-picture-size-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lv-picture-size-own { color: hsl(0, 0%, 56%); font-weight: 400; }
+.lv-picture-size-panel .lv-prop-label { flex-basis: 32%; }
+.lv-picture-size-note { margin: -2px 0 2px; color: hsl(30, 80%, 36%); font-size: 12px; line-height: 1.4; }
+.lv-prop-choice.is-disabled .lv-prop-choice-item { color: hsl(0, 0%, 66%); cursor: default; }
+.lv-picture-size-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid hsl(0, 0%, 92%);
+}
+.lv-picture-size-state { flex: 1; color: hsl(0, 0%, 56%); font-size: 12px; }
+.lv-picture-size-state.is-changed { color: hsl(30, 80%, 36%); }
+.lv-picture-ask-button.is-primary { border-color: hsl(212, 70%, 48%); background: hsl(212, 70%, 48%); color: #fff; }
+.lv-picture-ask-button.is-primary:hover { background: hsl(212, 70%, 43%); }
+.lv-picture-ask-button.is-primary.is-disabled { border-color: hsl(0, 0%, 86%); background: hsl(0, 0%, 96%); color: hsl(0, 0%, 62%); cursor: default; }
 
 /* a picture opened large, over the page (builtin/picture) */
 .lv-picture-popup {
@@ -925,9 +1104,32 @@
   background: #fff;
   color: inherit;
   font: inherit;
-  text-align: right;
+  text-align: left;
   outline: none;
 }
+
+/* a number: "auto" while it is not written, the number at the right, its unit,
+   what takes it back, each in its column: nothing moves when one shows */
+.lv-prop-row.is-number { display: grid; grid-template-columns: 1fr auto auto minmax(15px, auto) 22px; gap: 0 6px; }
+.lv-prop-row.is-number .lv-num-field-value { min-width: 64px; }
+.lv-prop-row.is-disabled .lv-prop-label { color: hsl(0, 0%, 62%); }
+.lv-prop-auto { color: hsl(0, 0%, 62%); font-size: 11.5px; }
+.lv-prop-unit { color: hsl(0, 0%, 46%); white-space: nowrap; }
+.lv-prop-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: hsl(0, 0%, 46%);
+  cursor: pointer;
+}
+.lv-prop-back:hover { background: hsl(0, 0%, 95%); color: hsl(0, 0%, 9%); }
+.lv-prop-back.is-hidden { visibility: hidden; }
+.lv-prop-group { margin-top: 5px; color: hsl(0, 0%, 9%); font-weight: 600; }
+.lv-prop-head + .lv-prop-group { margin-top: 0; }
+.lv-prop-note { margin-top: -3px; color: hsl(30, 80%, 36%); font-size: 12px; line-height: 1.4; text-align: right; }
 
 .lv-prop-input:focus { border-color: hsl(212, 60%, 62%); }
 
@@ -958,15 +1160,37 @@
   cursor: default;
 }
 
-/* the code of a tile: one code block, edited as in a document */
-.lv-float-panel.lv-code-panel { padding: 8px 14px; }
+.lv-prop-button {
+  padding: 3px 8px;
+  border: 1px solid hsl(0, 0%, 88%);
+  border-radius: 6px;
+  color: hsl(0, 0%, 15%);
+  cursor: pointer;
+  user-select: none;
+}
+.lv-prop-button:hover { background: hsl(0, 0%, 96%); }
+.lv-prop-button.is-danger { color: hsl(0, 66%, 45%); }
+.lv-prop-button.is-disabled { background: none; color: hsl(0, 0%, 66%); cursor: default; }
 
-.lv-root .tok-keyword { color: hsl(286, 44%, 40%); }
-.lv-root .tok-string, .lv-root .tok-string2 { color: hsl(140, 42%, 30%); }
-.lv-root .tok-number, .lv-root .tok-bool, .lv-root .tok-atom { color: hsl(24, 78%, 38%); }
+/* the code of a tile: one code block, edited as in a document. it is all there is, and has
+   nowhere to go: no grip beside it. its label is the one over it, of the block of the document */
+.lv-float-panel.lv-code-panel { padding: 8px 14px; }
+.lv-code-panel .lv-root .lv-drag-grip.is-shown,
+.lv-code-panel .lv-root .lv-code-label-holder { display: none; }
+.lv-code-panel > .lv-root.lv-code-panel-head {
+  display: flex;
+  justify-content: flex-end;
+  margin: -2px -4px 4px 0;
+}
+.lv-code-panel > .lv-code-panel-head .lv-code-label-tool { display: inline-flex; }
+.lv-code-panel > .lv-code-panel-head .lv-code-label-remove { opacity: 1; }
+
+.lv-root .tok-keyword { color: var(--lv-tok-keyword); }
+.lv-root .tok-string, .lv-root .tok-string2 { color: var(--lv-tok-string); }
+.lv-root .tok-number, .lv-root .tok-bool, .lv-root .tok-atom { color: var(--lv-tok-number); }
 .lv-root .tok-comment { color: var(--lv-faint); font-style: italic; }
-.lv-root .tok-propertyName, .lv-root .tok-typeName, .lv-root .tok-className { color: hsl(205, 62%, 36%); }
-.lv-root .tok-variableName.tok-definition, .lv-root .tok-function { color: hsl(222, 58%, 42%); }
+.lv-root .tok-propertyName, .lv-root .tok-typeName, .lv-root .tok-className { color: var(--lv-tok-name); }
+.lv-root .tok-variableName.tok-definition, .lv-root .tok-function { color: var(--lv-tok-define); }
 .lv-root .tok-meta, .lv-root .tok-punctuation { color: var(--lv-muted); }
 
 /* ---------- tables ---------- */
@@ -1014,6 +1238,23 @@
   font-size: 0.9em;
 }
 
+/* a component in a line that shows an edge (core/widget-edge.js): the text after
+   it, and the word right before it, a little apart from that edge, with room for
+   the caret between (core/unit.js) */
+.lv-root .lv-comp-inline[data-edged] { margin-right: 5px; }
+.lv-root :is(.lv-comp-inline[data-edged], .lv-picture).is-after-word { margin-left: 5px; }
+.lv-root .lv-picture.is-before-word { margin-right: 5px; }
+
+/* one that takes the whole row it stands in (compDefine wideViewList),
+   from edge to edge as a block does: beside its bullet, after words on a row of
+   its own. the width is that of its place in the line, which knows the width of
+   the line: said to what it draws, it would widen a narrow page */
+.lv-root .lv-comp.lv-comp-inline.lv-comp-wide {
+  width: 100%;
+  margin-right: 0;
+  margin-left: 0;
+}
+
 /* the ways to the source of a component, while the pointer is over it */
 .lv-root .lv-comp-bar {
   position: absolute;
@@ -1027,7 +1268,7 @@
   padding: 0 3px 0 8px;
   border: 1px solid var(--lv-border);
   border-radius: 7px;
-  background: #fff;
+  background: var(--lv-bg);
   box-shadow: 0 2px 8px hsla(0, 0%, 0%, 0.08);
   color: var(--lv-muted);
   font-size: 11.5px;
@@ -1070,6 +1311,13 @@
   padding-bottom: 1px;
 }
 
+/* a component in a line is as narrow as a word: its bar is as wide as its
+   buttons, never as narrow as the component */
+.lv-root .lv-comp-bar.is-inline.is-editing {
+  width: max-content;
+  max-width: min(700px, calc(100vw - 32px));
+}
+
 /* the edit modes of a component: one switch of states, the one it is in marked */
 .lv-root .lv-comp-bar-seg {
   display: inline-flex;
@@ -1092,7 +1340,7 @@
 }
 
 .lv-root .lv-comp-bar-seg-item.is-selected {
-  background: #fff;
+  background: var(--lv-bg);
   box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.12);
   color: var(--lv-fg);
   cursor: default;
@@ -1212,7 +1460,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 4px 10px;
   color: hsl(0, 0%, 46%);
   font-size: 11.5px;
   white-space: nowrap;
@@ -1226,7 +1474,7 @@
 .lv-slash-list {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 4px;
+  padding: 3px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1235,8 +1483,8 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 5px 8px;
-  border-radius: 6px;
+  padding: 3px 8px;
+  border-radius: 5px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1247,10 +1495,11 @@
 }
 
 .lv-slash-item-name { flex: none; color: hsl(212, 70%, 42%); }
-/* a long label (the title of a note) gives way before its detail is lost */
+/* a label is read whole, its detail gives way; a long one (the title of a
+   note) leaves its detail some room */
 .lv-slash-item-label {
-  flex: 0 1 auto;
-  min-width: 3em;
+  flex: 0 0 auto;
+  max-width: 60%;
   overflow: hidden;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -1283,9 +1532,9 @@
   gap: 4px;
   height: 30px;
   padding: 0 3px;
-  border: 1px solid hsl(0, 0%, 84%);
+  border: 1px solid color-mix(in srgb, var(--lv-fg) 17.6%, var(--lv-bg));
   border-radius: 8px;
-  background: #fff;
+  background: var(--lv-bg);
   box-shadow: 0 6px 18px hsla(0, 0%, 0%, 0.1), 0 1px 3px hsla(0, 0%, 0%, 0.06);
   color: var(--lv-fg);
   font-size: 12.5px;
@@ -1307,7 +1556,7 @@
 
 .lv-root .lv-bar-group + .lv-bar-group {
   padding-left: 4px;
-  border-left: 1px solid hsl(0, 0%, 90%);
+  border-left: 1px solid color-mix(in srgb, var(--lv-fg) 10.9%, var(--lv-bg));
 }
 
 .lv-root .lv-bar-button {
@@ -1324,7 +1573,7 @@
 }
 
 .lv-root .lv-bar-button:hover {
-  background: hsl(0, 0%, 95%);
+  background: color-mix(in srgb, var(--lv-fg) 5.5%, var(--lv-bg));
   color: var(--lv-fg);
 }
 
@@ -1363,9 +1612,9 @@
   width: 220px;
   height: 22px;
   padding: 0 6px;
-  border: 1px solid hsl(0, 0%, 88%);
+  border: 1px solid var(--lv-border);
   border-radius: 5px;
-  background: #fff;
+  background: var(--lv-bg);
   color: var(--lv-fg);
   font: inherit;
   font-size: 12.5px;
@@ -1389,11 +1638,11 @@
   color: var(--lv-faint);
   cursor: grab;
   touch-action: none;
-  background:
-    radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 4px 3px / 5px 5px repeat-y,
-    radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 9px 3px / 5px 5px repeat-y;
+  /* six dots: two columns of three, one in each 5px tile of a 10 by 15 box */
+  background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 0 / 5px 5px repeat;
+  background-origin: content-box;
   background-clip: content-box;
-  padding: 0 2px;
+  padding: 1.5px 4px;
   box-sizing: border-box;
 }
 
@@ -1423,7 +1672,8 @@ body.lv-dragging * {
   pointer-events: none;
 }
 
-.lv-root .lv-drag-line::before {
+/* an item: from its bullet on; a block: from the left edge of the text, no bullet */
+.lv-root .lv-drag-line.is-item::before {
   content: '';
   position: absolute;
   left: -4px;

@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { testStateBuild } from '../test-util.js';
-import { dragSourceAt, dropGapListGet, dropSpecGet } from './block-drag.js';
+import { dragSourceAt, dropPlaceListGet, dropSpecGet } from './block-drag.js';
 
 // the thing at a needle dropped at the place between two lines (the lines with
 // text above and below it, as their text; null for an end), at a level
 function moved(text, needle, aboveText, belowText, level) {
   const state = testStateBuild(text);
   const source = dragSourceAt(state, text.indexOf(needle));
-  const gap = dropGapListGet(state, source).find((one) => (
-    (one.aboveTo === null ? null : state.doc.lineAt(one.aboveTo).text) === aboveText
+  const place = dropPlaceListGet(state, source).find((one) => (
+    one.levelList.includes(level)
+    && (one.aboveTo === null ? null : state.doc.lineAt(one.aboveTo).text) === aboveText
     && (one.belowFrom === null ? null : state.doc.lineAt(one.belowFrom).text) === belowText));
-  assert.ok(gap, `a place between ${aboveText} and ${belowText}`);
-  assert.ok(level >= gap.levelMin && level <= gap.levelMax, `level ${level} in ${gap.levelMin}..${gap.levelMax}`);
-  const spec = dropSpecGet(state, source, gap, level);
+  assert.ok(place, `a place between ${aboveText} and ${belowText} at level ${level}`);
+  const spec = dropSpecGet(state, source, place, level);
   return spec ? state.update({ ...spec, filter: false }).state.doc.toString() : text;
 }
 
@@ -38,7 +38,7 @@ test('an item takes the marker of the list it goes into, numbers counted again',
 });
 
 test('an item dropped between blocks is a list of its own', () => {
-  assert.equal(moved('- a\n- b\n\npara\n\nend\n', 'b', 'para', 'end', 1), '- a\n\npara\n\n- b\n\nend\n');
+  assert.equal(moved('- a\n- b\n\npara\n\nend\n', 'b', 'para', 'end', 1), '- a\n\npara\n- b\n\nend\n');
 });
 
 test('a block dropped in a list is an item of it; between blocks it stays a block', () => {
@@ -46,5 +46,5 @@ test('a block dropped in a list is an item of it; between blocks it stays a bloc
   assert.equal(moved(text, 'x', '- a', '- b', 1), '- a\n- ```js\n  x\n  ```\n- b\n\nend\n');
   assert.equal(moved(text, 'x', 'end', null, 0), '- a\n- b\n\nend\n\n```js\nx\n```\n');
   // out of an item: a block of the top
-  assert.equal(moved('para\n\n- a\n  ```js\n  x\n  ```\n', 'x', null, 'para', 0), '```js\nx\n```\n\npara\n\n- a\n');
+  assert.equal(moved('para\n\n- a\n  ```js\n  x\n  ```\n', 'x', null, 'para', 0), '```js\nx\n```\npara\n\n- a\n');
 });

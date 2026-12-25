@@ -12,7 +12,11 @@ export const COMP_HOST_KEY = Symbol.for('live-editor.comp-host');
 // the version of what the bridge offers. it grows when something is added;
 // a package says the version it was built against (manifest.hostApiVersion),
 // and a page loads a package built against its own version or an older one
-export const COMP_HOST_API_VERSION = 1;
+// 2: the compact views (CompactLabel, CompactIcon, CompactPanel, CompactButton, FileMark,
+// COMPACT_MARK, VIEW_DEF, compactViewIs, fileKindOf, fileSizeText, fileNameOf)
+// 3: components that hold things written in one line (LineField, useHoldZone, lineElementListRead,
+// lineElementWrite, lineTextSafe, lineTextPlainIs, lineTextWordsGet, langTextOf; compDefine hold, isNewEdited)
+export const COMP_HOST_API_VERSION = 3;
 
 // the version of the format of a manifest
 export const COMP_PACKAGE_FORMAT_VERSION = 1;
@@ -23,6 +27,9 @@ export const COMP_API_NAME_LIST = Object.freeze([
   'slashActionDefine', 'slashEffect', 'slashItemMatchList',
   'useCompBarSlot', 'SourceField', 'FloatPanel',
   'useAssetUrl', 'assetUrlResolve',
+  'CompactLabel', 'CompactIcon', 'CompactPanel', 'CompactButton', 'FileMark', 'COMPACT_MARK',
+  'VIEW_DEF', 'compactViewIs', 'fileKindOf', 'fileSizeText', 'fileNameOf',
+  'LineField', 'useHoldZone', 'lineElementListRead', 'lineElementWrite', 'lineTextSafe', 'lineTextPlainIs', 'lineTextWordsGet', 'langTextOf',
 ]);
 
 // the modules a published package takes from the bridge instead of carrying them

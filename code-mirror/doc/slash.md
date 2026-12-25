@@ -110,8 +110,8 @@ An action decides only what it means; it never sees the editor. It answers with 
 
 | effect | does |
 | --- | --- |
-| `slashEffect.replace(text, { caretOffset })` | the slash text is replaced by text |
-| `slashEffect.block(source, { caretOffset, isEditOpened })` | a block at the caret, on lines of its own, as the place asks; `isEditOpened`: the component it is drawn as opens its default edit (a new table, its first cell) |
+| `slashEffect.replace(text, { caretOffset, compEdited })` | the slash text is replaced by text; `compEdited`: the name of the component the text starts with, whose default edit opens at once (an address to type) |
+| `slashEffect.block(source, { caretOffset, isEditOpened, isLineAfterTaken })` | a block at the caret, on lines of its own, as the place asks; `isEditOpened`: the component it is drawn as opens its default edit (a new table, its first cell) |
 | `slashEffect.paramSet(text)` | the parameter is rewritten, the menu stays (a folder chosen: going on inside it) |
 | `slashEffect.actionSet(name, param)` | the param mode of another action goes on |
 | `slashEffect.compEdit(compName)` | a component that edits itself put at the caret with its edit open and no data: written only when its edit ends with data ([A component that edits itself](mdx.md#a-component-that-edits-itself)) |
@@ -137,18 +137,23 @@ in a list item                              elsewhere
 ```
 
 - **In a list item** every line of the block is written at the item's text column, with no blank line: the block is an element of the item ([Lists](list.md)), and the text before the caret stays the text of the item.
-- **Elsewhere** the block gets a blank line before and after it; the text after the caret goes on below.
-- **The caret goes to the line after the block**, so the block is drawn at once and typing goes on under it. An action may ask for the caret inside the source instead (`caretOffset`).
+- **On an empty line** the block takes that line: none is added over it or under it, and the rows around it stay as they were.
+- **After words** a blank line comes between them and the block, and another between the block and the text after the caret.
+- **In a quote** it stands under the quote, in place of the empty line it was asked for on: a quote draws no block in it. The quote goes on under it as a second one.
+- **A block that Markdown reads the next line as more of** (a table: `isLineAfterTaken`) brings the empty line that ends it, which is no line on the page; not where a block starts right under it (the next item, a heading), which ends it as well.
+- **The caret goes right after the block**, on its right, so the block is drawn at once; what is typed there goes to a line of its own ([Editing beside a unit](kind.md#editing-beside-a-unit)). An action may ask for the caret inside the source instead (`caretOffset`).
 
 ## The actions the editor brings
 
 | action | names | does | defined in |
 | --- | --- | --- | --- |
 | a code block | `/code`, `/fence`, `/pre` | a fenced block at the caret, the caret on its first line; its language an optional parameter (Tab), chosen from the languages of the config or written as typed | [the code block](../src/builtin/code/code.md#adding-one) |
-| a table | `/table`, `/grid` | a table of two columns and two rows at the caret, its first cell open to be typed; its size an optional parameter (Tab): `3x4`, three columns and four rows | [the table](../src/builtin/table/table.md#adding-one) |
+| an image | `/image`, `/picture`, `/img`, `/photo` | a place for an image in the line, the caret after it: an image pasted next goes into it | [the picture](../src/builtin/picture/picture.md#a-picture-with-no-image) |
+| a grid | `/grid`, `/gallery` | a grid of three by three in the line, its first cell open; its size an optional parameter (Tab): `5x6`, five columns and six rows | [the grid](../src/builtin/grid/grid.md) |
+| a table | `/table` | a table of two columns and two rows at the caret, its first cell open to be typed; its size an optional parameter (Tab): `3x4`, three columns and four rows | [the table](../src/builtin/table/table.md#adding-one) |
 | a formula | `/math`, `/latex`, `/tex`, `/formula` | a formula at the caret with its field open; where it stands an optional parameter: in the line (the default) or on a row | [the formula](../src/builtin/math/math.md#adding-one) |
 
-`/code` and `/table` are in every config (`slashActionListDefault`, left out by `isSlashActionDefaultIncluded: false`); `/math` comes with the formula components (`live-config-full.js`, `isBuiltinCompIncluded`), and is not offered where the config has none.
+`/code`, `/image` and `/table` are in every config (`slashActionListDefault`, left out by `isSlashActionDefaultIncluded: false`); `/math` and `/grid` come with their components (`live-config-full.js`, `isBuiltinCompIncluded`), and are not offered where the config has none (`/grid`: in an MDX document alone).
 
 ## Components in the menu
 
@@ -160,7 +165,9 @@ A component is in the menu when it names itself for it: `slashName` (and `slashA
 | `{ lang, raw, props }` | the marker form: the comment naming the component, then the fenced block |
 | `undefined` | nothing: the component is not offered in this document |
 
-A component of layout `inline` is put in the line, followed by a space; a `block` one on lines of its own. A component that edits itself and has a form is put at the caret with its edit open (`slashEffect.compEdit`) and needs no default source.
+A component of layout `inline` is put in the line, followed by a space (none after one that takes the row, [wideViewList](mdx.md#a-component-in-a-line-that-takes-the-row)); a `block` one on lines of its own. A component that edits itself and has a form is put at the caret with its edit open (`slashEffect.compEdit`) and needs no default source. One that says `isNewEdited` is written with its default source and opened for typing at once: a URL in its address, a key-value table in its first key, a folder in its name, an MDX block (`/mdx`) in its text.
+
+**Components written in one line** (`/url`, `/panel`, `/key-value`, `/folder`) put no line break into the text, so they are offered in a list item, a sentence, the cell of a table alike.
 
 So a component of JSX alone answers a source for `.mdx` documents only and is listed only there; one with a marker form is listed in every format. The actions of the components and the actions of the config (`slashActionList`) are one list; of two of one name, the config's wins.
 

@@ -1,7 +1,6 @@
 import React from 'react';
 import yaml from 'js-yaml';
 import { compDefine } from '../comp/comp-define.js';
-import { LiveEditor } from '../LiveEditor.jsx';
 
 // The components of the test documents. Each is given { data, config,
 // onEvent } (comp/comp-define.js) and keeps no copy of its data: a press
@@ -134,25 +133,6 @@ function Badge({ data }) {
   return <span className="cmt-badge">{data.props.text}</span>;
 }
 
-// a document inside a document: the text of the marked block is a document
-// of its own, edited in place by an editor of its own. what is typed in it
-// is written into the block of the outer document
-function DocEmbed({ data, config, onEvent }) {
-  const format = data.props.format === 'md' ? 'md' : 'mdx';
-  return (
-    <div className="cmt-embed">
-      <div className="cmt-embed-head">a document in the document · {format}</div>
-      <LiveEditor
-        data={{ text: data.raw || '', format, mode: config.isReadOnly ? 'view' : 'edit' }}
-        config={{ liveConfig: config.liveConfig, className: 'lv-nested' }}
-        onEvent={(eventType, eventData) => {
-          if (eventType === 'textChange') onEvent('rawChange', { raw: eventData.text });
-        }}
-      />
-    </div>
-  );
-}
-
 export const demoCompByName = {
   Callout: compDefine(Callout, {
     label: 'Callout',
@@ -185,13 +165,6 @@ export const demoCompByName = {
     slashName: 'file-tree',
     slashAliasList: ['tree'],
     sourceDefaultCreate: () => ({ lang: 'text', raw: 'src/\n  index.js' }),
-  }),
-  DocEmbed: compDefine(DocEmbed, {
-    label: 'Document',
-    description: 'a document inside the document, edited in place',
-    slashName: 'doc',
-    slashAliasList: ['mdx', 'embed'],
-    sourceDefaultCreate: () => ({ lang: 'mdx', props: { format: 'mdx' }, raw: 'A document of its **own**.' }),
   }),
   Tag: compDefine(Tag, {
     label: 'Tag',

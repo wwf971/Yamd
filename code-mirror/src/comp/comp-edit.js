@@ -12,9 +12,12 @@
 //
 // It goes along with the text (what the component writes keeps it open), and
 // closes when its component is taken away, and when the caret is put
-// somewhere in the text: the author has gone on elsewhere.
+// somewhere in the text, or anything outside of the component is pressed, on
+// the page around the editor too: the author has gone on elsewhere.
 
 import { StateEffect, StateField } from '@codemirror/state';
+import { ViewPlugin } from '@codemirror/view';
+import { FLOAT_PART_SELECTOR } from './float-part.js';
 
 export const compEditOpen = StateEffect.define();
 export const compEditClose = StateEffect.define();
@@ -39,7 +42,9 @@ export const compEditField = StateField.define({
       });
       if (isDeleted) return null;
     }
-    return { ...valueNext, from: transaction.changes.mapPos(valueNext.from, valueNext.isNew ? -1 : 1) };
+    // what a component writes before its own text is of it (the comment over a table)
+    const isBefore = valueNext.isNew || transaction.isUserEvent('input.comp');
+    return { ...valueNext, from: transaction.changes.mapPos(valueNext.from, isBefore ? -1 : 1) };
   },
 });
 
@@ -47,4 +52,60 @@ export function compEditGet(state) {
   return state.field(compEditField, false) || null;
 }
 
-export const compEditExtension = [compEditField];
+// a press outside of the component whose edit is open ends the edit: what is
+// typed is given first, as it is when a field is left
+const compEditLeavePlugin = ViewPlugin.fromClass(class {
+  constructor(view) {
+    this.view = view;
+    this.isListening = false;
+    // some things take the pointer for themselves (the grip of a thing): no
+    // mousedown comes of it, only the click at its end. The click of a press begun
+    // before the edit opened (the press that opened it) says nothing
+    this.isPressTold = true;
+    this.handleByName = {
+      pointerdown: () => { this.isPressTold = false; },
+      mousedown: (event) => {
+        this.isPressTold = true;
+        this.press(event);
+      },
+      click: (event) => { if (!this.isPressTold) this.press(event); },
+    };
+    this.listen();
+  }
+
+  update() {
+    this.listen();
+  }
+
+  // a new one, not in the text yet, has its own way to end
+  listen() {
+    const edit = compEditGet(this.view.state);
+    const isOpen = Boolean(edit) && !edit.isNew;
+    if (isOpen === this.isListening) return;
+    this.isListening = isOpen;
+    this.isPressTold = true;
+    const { ownerDocument } = this.view.dom;
+    for (const [name, handle] of Object.entries(this.handleByName)) {
+      if (isOpen) ownerDocument.addEventListener(name, handle, true);
+      else ownerDocument.removeEventListener(name, handle, true);
+    }
+  }
+
+  press(event) {
+    const { view } = this;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || target.closest(FLOAT_PART_SELECTOR)) return;
+    const el = [...view.contentDOM.querySelectorAll('.lv-comp.is-editing')].find((one) => one.closest('.cm-content') === view.contentDOM);
+    // the element around what it draws (the rest of its row) is none of it
+    if (el && el !== target && el.contains(target)) return;
+    const active = view.dom.ownerDocument.activeElement;
+    if (active && active !== view.contentDOM && (el?.contains(active) || active.closest(FLOAT_PART_SELECTOR))) active.blur();
+    if (compEditGet(view.state)) view.dispatch({ effects: compEditClose.of(null) });
+  }
+
+  destroy() {
+    for (const [name, handle] of Object.entries(this.handleByName)) this.view.dom.ownerDocument.removeEventListener(name, handle, true);
+  }
+});
+
+export const compEditExtension = [compEditField, compEditLeavePlugin];

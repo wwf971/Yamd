@@ -1,0 +1,44 @@
+/* The field of one line over an element of a component (comp/LineField.jsx;
+   drawn in the body): as large as the element, in its face, holding an
+   editor of one line. */
+
+.lv-line-field {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  /* as wide as what is typed: its line never breaks for want of room */
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px hsl(212, 70%, 42%);
+  color: hsl(0, 0%, 9%);
+}
+
+/* the Markdown of a cell, drawn (a document in the cell) or edited (in the
+   field): its text where the text of the cell stands, no edge of its own */
+.lv-root.lv-cell,
+.lv-root.lv-cell-editor {
+  --lv-side-room: 0px;
+  --lv-pad-base: 0px;
+  margin: 0;
+}
+
+/* in the size and the line height of the cell, also where a page sets a size for
+   its documents: words and Markdown make rows of one height */
+.lv-root .lv-root.lv-cell { font-size: inherit; }
+.lv-root.lv-cell .cm-scroller,
+.lv-root.lv-cell-editor .cm-scroller { line-height: inherit; }
+
+.lv-root.lv-cell .cm-line,
+.lv-root.lv-cell-editor .cm-line {
+  padding: 0;
+}
+
+.lv-root.lv-cell .cm-content {
+  cursor: inherit;
+}
+
+.lv-root.lv-cell-editor .cm-placeholder {
+  color: var(--lv-faint);
+}

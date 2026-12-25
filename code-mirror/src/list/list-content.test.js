@@ -89,8 +89,8 @@ function joined(text) {
 test('a block right under a list goes into the item above it', () => {
   // an item of a marker alone: the block beside its bullet
   assert.equal(joined('- \n| a |\n| - |\n| 1 |\n'), '- §| a |\n  | - |\n  | 1 |\n');
-  // an item with text: under it, at its text column, the blank line kept
-  assert.equal(joined('1. a\n\n| a |\n| - |\n| 1 |\n'), '1. a\n\n§   | a |\n   | - |\n   | 1 |\n');
+  // an item with text: right under it, at its text column, the empty line between gone
+  assert.equal(joined('1. a\n\n| a |\n| - |\n| 1 |\n'), '1. a\n§   | a |\n   | - |\n   | 1 |\n');
   // a code block keeps the indentation of its lines beyond its own
   assert.equal(joined('- a\n```js\nif (x)\n  y\n```\n'), '- a\n§  ```js\n  if (x)\n    y\n  ```\n');
   // the deepest item right above

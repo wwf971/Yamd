@@ -1,77 +1,161 @@
-/* The table component (TableComp.jsx). Its table is drawn by the editor's
-   own table style (.lv-table, LiveEditor.css); an edit mode adds marks that
-   take no room: an outline, a tint, a field floating over a cell. */
+/* The table component (TableComp.jsx). Its cells are drawn by the editor's own
+   table style (.lv-table, LiveEditor.css); it is laid out as a grid, whose
+   columns are the widths its author gave them (table-model.js tableTemplateGet).
+   What an edit mode and the pointer add takes no room: an outline, a tint, a
+   field, handles over its edges. */
 
 /* as wide as its table (a press beside it puts the caret after it), and no
    wider than its place: a wide table scrolls */
-.lv-root .lv-table-comp {
+.lv-root .lv-table.lv-table-comp {
+  position: relative;
+  box-sizing: border-box;
   width: fit-content;
   max-width: 100%;
+  overflow: visible;
 }
 
-.lv-root .lv-table-comp td,
-.lv-root .lv-table-comp th {
+/* what scrolls reaches a little past the table, for the handles on its edges */
+.lv-root .lv-table-scroll {
+  margin: -5px 0 -4px -7px;
+  padding: 5px 0 4px 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.lv-root .lv-table-body { position: relative; }
+
+.lv-root .lv-table.lv-table-comp table {
+  display: grid;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.lv-root .lv-table.lv-table-comp :is(thead, tbody, tr) { display: contents; }
+
+/* one line between two cells, as in a table whose borders are joined */
+.lv-root .lv-table.lv-table-comp :is(td, th) {
+  box-sizing: border-box;
+  min-width: 0;
+  border-width: 0 1px 1px 0;
+  overflow-wrap: anywhere;
   cursor: text;
 }
+.lv-root .lv-table.lv-table-comp [data-row='0'] { border-top-width: 1px; }
+.lv-root .lv-table.lv-table-comp [data-col='0'] { border-left-width: 1px; }
 
-.lv-root .lv-table-comp.is-grid td,
-.lv-root .lv-table-comp.is-grid th {
-  cursor: pointer;
-}
+.lv-root .lv-table.lv-table-comp.is-grid :is(td, th) { cursor: pointer; }
 
 /* grid: the row and the column of the chosen cell tinted, the cell outlined */
-.lv-root .lv-table-comp .is-line {
+.lv-root .lv-table.lv-table-comp .is-line {
   background: hsla(212, 70%, 42%, 0.05);
 }
 
-.lv-root .lv-table-comp .is-chosen {
+.lv-root .lv-table.lv-table-comp .is-chosen {
   background: hsla(212, 70%, 42%, 0.1);
   box-shadow: inset 0 0 0 2px var(--lv-accent);
 }
 
 /* cells: the cell under the field */
-.lv-root .lv-table-comp .is-field {
+.lv-root .lv-table.lv-table-comp .is-field {
   box-shadow: inset 0 0 0 2px var(--lv-accent);
 }
 
-/* the field over a cell: as large as the cell, in its face (drawn in the
-   body), holding an editor of one line */
-.lv-table-field {
-  position: fixed;
-  z-index: 1000;
-  box-sizing: border-box;
-  /* as wide as what is typed: its line never breaks for want of room */
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  margin: 0;
-  background: #fff;
-  box-shadow: inset 0 0 0 2px hsl(212, 70%, 42%);
-  color: hsl(0, 0%, 9%);
+/* ---- what it is arranged with (TableHandles.jsx) ---- */
+
+/* a handle: a small pill on the edge of its column, of its row. What takes the
+   press is larger than what is seen */
+.lv-root .lv-table-handle {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+.lv-root .lv-table-handle::before {
+  content: '';
+  border: 1px solid var(--lv-bg);
+  border-radius: 4px;
+  background: hsl(212, 14%, 66%);
+}
+.lv-root .lv-table-handle:hover::before,
+.lv-root .lv-table-handle.is-open::before,
+body.lv-table-moving .lv-root .lv-table-handle::before { background: var(--lv-accent); }
+.lv-root .lv-table-handle.is-col { top: -5px; width: 34px; height: 11px; margin-left: -17px; }
+.lv-root .lv-table-handle.is-col::before { width: 24px; height: 5px; }
+.lv-root .lv-table-handle.is-row { left: -6px; width: 11px; height: 26px; margin-top: -13px; }
+.lv-root .lv-table-handle.is-row::before { width: 5px; height: 18px; }
+
+/* the right edge of a column */
+.lv-root .lv-table-edge {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.lv-root .lv-table-edge::before {
+  content: '';
+  position: absolute;
+  inset: 0 2px 0 3px;
+  background: var(--lv-accent);
+  opacity: 0;
+}
+.lv-root .lv-table-edge.is-last::before { inset: 0 0 0 5px; }
+.lv-root .lv-table-edge:hover::before { opacity: 0.55; }
+.lv-root .lv-table-edge.is-dragged::before { opacity: 1; }
+
+/* the column moved, and where it would go */
+.lv-root .lv-table-moved {
+  position: absolute;
+  z-index: 2;
+  background: hsla(212, 70%, 42%, 0.12);
+  pointer-events: none;
+}
+.lv-root .lv-table-drop {
+  position: absolute;
+  z-index: 4;
+  border-radius: 1px;
+  background: var(--lv-accent);
+  pointer-events: none;
+}
+.lv-root .lv-table-drop.is-col { top: 0; width: 3px; margin-left: -2px; }
+.lv-root .lv-table-drop.is-row { left: 0; height: 3px; margin-top: -2px; }
+
+body.lv-table-moving, body.lv-table-moving * { cursor: grabbing !important; }
+body.lv-table-sizing, body.lv-table-sizing * { cursor: col-resize !important; }
+
+/* the panels of a column, of a row, of the width of the table */
+.lv-table-panel-says { min-height: 2.9em; color: hsl(0, 0%, 46%); font-size: 12px; line-height: 1.45; }
+.lv-table-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+  padding-top: 9px;
+  border-top: 1px solid hsl(0, 0%, 92%);
+}
+.lv-table-panel-foot.is-alone { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* the bar of a table stands above it, from its left, whether an edit is open or
+   not: on the table it would cover the handles of its columns */
+.lv-root .lv-comp:has(> .lv-table-comp) > .lv-comp-bar {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 2px);
+  left: 0;
+}
+/* the way from the table to it, over the gap between them */
+.lv-root .lv-comp:has(> .lv-table-comp) > .lv-comp-bar::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 100% 0 -6px;
 }
 
-/* the Markdown of a cell, drawn (a document in the cell) or edited (in the
-   field): its text where the text of the cell stands, no edge of its own */
-.lv-root.lv-cell,
-.lv-root.lv-cell-editor {
-  --lv-side-room: 0px;
-  --lv-pad-base: 0px;
-  margin: 0;
-}
-
-.lv-root.lv-cell .cm-line,
-.lv-root.lv-cell-editor .cm-line {
-  padding: 0;
-}
-
-.lv-root.lv-cell .cm-content {
-  cursor: inherit;
-}
-
-/* the tools of the grid mode, in the bar of the table */
-.lv-root .lv-table-tools {
-  display: contents;
-}
-
+/* the tools in the bar of the table; the bar stays while the panel of Width is open */
+.lv-root .lv-comp-bar:has(.lv-table-width-button.is-open) { display: inline-flex; }
+.lv-root .lv-table-tools { display: contents; }
 .lv-root .lv-table-tools-group {
   display: inline-flex;
   align-items: center;
@@ -80,7 +164,6 @@
   padding-left: 6px;
   border-left: 1px solid var(--lv-border);
 }
-
 .lv-root .lv-table-tools-name {
   margin-right: 2px;
   color: var(--lv-muted);

@@ -30,6 +30,7 @@ import { EditorView, keymap } from '@codemirror/view';
 import { liveConfigGet } from '../core/config.js';
 import { docPropGet } from '../core/doc-prop.js';
 import { frameThingListGet } from '../core/frame.js';
+import { liveBlockField, liveUnitListGet } from '../core/draw.js';
 
 // the blocks whose text holds styles, and where that text is
 const TEXT_BLOCK_NAME_SET = new Set(['Paragraph', 'Task', 'TableCell', 'SetextHeading1', 'SetextHeading2',
@@ -380,7 +381,12 @@ export function markEdgeSpecGet(state, pos, text) {
     openList.push(run);
     openAt = run.partList[0][1];
   }
-  if (closeList.length === 0 && openList.length === 0) return null;
+  // a mark typed beside the same mark, as the second "*" closing "**bold**":
+  // the same text inside and outside, so it stays where it is typed, the
+  // caret after it
+  const isSameText = (from, to) => { const marks = state.doc.sliceString(from, to); return marks + text === text + marks; };
+  if (closeList.length > 0 && isSameText(closeAt, pos)) return null;
+  if (closeList.length === 0 && (openList.length === 0 || isSameText(pos, openAt))) return null;
   const next = state.update({ changes: { from: pos, insert: text }, filter: false }).state;
   const lineNext = next.doc.lineAt(pos);
   const runNextList = inlineRunListGet(next, lineNext.from, lineNext.to);
@@ -487,6 +493,8 @@ export function styleToggle(view, styleName) {
     from = word.from;
     to = word.to;
   }
+  // the words of a link take no style of their own
+  if (linkOver(state, from, to)) return true;
   const changes = styleToggleChangeGet(state, styleName, from, to);
   if (!changes) return true;
   const isForward = range.anchor <= range.head;
@@ -502,6 +510,12 @@ export function linkAt(state, pos) {
   return inlineRunListGet(state, pos, pos)
     .filter((run) => run.link && run.contentFrom <= pos && pos <= run.contentTo)
     .sort((a, b) => (a.to - a.from) - (b.to - b.from))[0];
+}
+
+// the link that holds a whole range
+function linkOver(state, from, to) {
+  const run = linkAt(state, from);
+  return run && run.contentTo >= to ? run : undefined;
 }
 
 function hrefWrite(href) {
@@ -576,6 +590,56 @@ export function headingAt(state, pos) {
     },
   });
   return found;
+}
+
+// Backspace at the start of the text of a heading, an empty line on the page
+// right above it: that line goes, and the heading stays a heading (Markdown
+// needs no empty line before one). Without one, Backspace there makes the
+// heading a paragraph (its marks are removable, kind-block.js). An empty line
+// that is no line on the page (the one that ends a list, the one a table
+// takes) is left to that
+export function headingBackspaceChangeGet(state) {
+  const range = state.selection.main;
+  if (!range.empty || state.selection.ranges.length > 1 || state.readOnly) return null;
+  const heading = headingAt(state, range.head);
+  const line = state.doc.lineAt(range.head);
+  if (!heading || range.head !== heading.contentFrom || heading.markFrom !== line.from || line.number < 2) return null;
+  const lineAbove = state.doc.line(line.number - 1);
+  if (lineAbove.text.trim() !== '') return null;
+  const block = state.field(liveBlockField, false);
+  const isHidden = (block?.seamList || []).some((seam) => seam.from <= Math.max(0, lineAbove.from - 1) && seam.to >= lineAbove.to)
+    || liveUnitListGet(state).some((unit) => unit.from < lineAbove.from && unit.to >= lineAbove.to);
+  if (isHidden) return null;
+  const changes = state.changes({ from: lineAbove.from, to: line.from });
+  return { changes, selection: { anchor: changes.mapPos(range.head, 1) } };
+}
+
+// Enter at the start of the text of a heading: an empty line above it, the
+// heading moved down as it is, the caret still at the start of its text.
+// Enter in its text cuts it in two (the part after it a paragraph); at its
+// end, a line under it; in an empty heading, as at its end
+export function headingEnterChangeGet(state) {
+  const range = state.selection.main;
+  if (!range.empty || state.selection.ranges.length > 1 || state.readOnly) return null;
+  const heading = headingAt(state, range.head);
+  const line = state.doc.lineAt(range.head);
+  if (!heading || range.head !== heading.contentFrom || heading.markFrom !== line.from || heading.contentFrom >= line.to) return null;
+  const changes = state.changes({ from: line.from, insert: '\n' });
+  return { changes, selection: { anchor: changes.mapPos(range.head, 1) } };
+}
+
+function headingEnter(view) {
+  const spec = headingEnterChangeGet(view.state);
+  if (!spec) return false;
+  view.dispatch({ ...spec, userEvent: 'input', filter: false, scrollIntoView: true });
+  return true;
+}
+
+function headingBackspace(view) {
+  const spec = headingBackspaceChangeGet(view.state);
+  if (!spec) return false;
+  view.dispatch({ ...spec, userEvent: 'delete.backward', filter: false, scrollIntoView: true });
+  return true;
 }
 
 // the heading at the caret given another level; 0 makes it a paragraph
@@ -668,7 +732,8 @@ export function styleBarViewGet(state) {
   return {
     from,
     to,
-    styleList: styleViewList,
+    // in a link there is its address alone: its words take no style
+    styleList: link ? [] : styleViewList,
     link,
     isLinkable: !link && !range.empty,
     heading: heading && state.doc.lineAt(heading.markFrom).number === state.doc.lineAt(range.from).number ? { level: heading.level } : null,
@@ -676,10 +741,12 @@ export function styleBarViewGet(state) {
   };
 }
 
-// the keys of the styles a config declares, and Mod-k for a link
+// the keys of the styles a config declares, and Mod-k for a link. a key the
+// editor takes goes no further: a page around it may have the same key (Mod-k
+// opens the search of a documentation site), and it would act too
 function styleKeymapBuild() {
   return Prec.high(keymap.of([
-    { key: 'Mod-k', run: linkEditAsk },
+    { key: 'Mod-k', run: linkEditAsk, stopPropagation: true },
     {
       any(view, event) {
         if (!(event.metaKey || event.ctrlKey) || event.altKey) return false;
@@ -688,11 +755,19 @@ function styleKeymapBuild() {
         const style = styleList.find((item) => item.key && item.key.replace(/^Mod-/, '') === keyText);
         if (!style) return false;
         event.preventDefault();
+        event.stopPropagation();
         return styleToggle(view, style.name);
       },
     },
   ]));
 }
 
-export const styleExtension = [stylePendingField, linkEditField, pendingInputHandler, runEndSpaceHandler, markEdgeHandler, styleKeymapBuild()];
+// before the keys of hidden text (core/caret.js), which take the marks of
+// the heading away, and the editor's own Enter, which would cut them off
+const headingKeymap = Prec.highest(keymap.of([
+  { key: 'Backspace', run: headingBackspace },
+  { key: 'Enter', run: headingEnter },
+]));
+
+export const styleExtension = [stylePendingField, linkEditField, pendingInputHandler, runEndSpaceHandler, markEdgeHandler, styleKeymapBuild(), headingKeymap];
 

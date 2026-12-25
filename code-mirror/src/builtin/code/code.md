@@ -26,7 +26,7 @@ What a reader of the text finds in it (`fenceRead` of `kind/kind-util.js`): `{ l
 
 ## Its views
 
-A code block is displayed in one of three **views**, and its lines may be numbered. Both are written in its info, after the language, as options:
+A code block is displayed in one of four **views**, and its lines may be numbered. Both are written in its info, after the language, as options:
 
 ````markdown
 ```py view=icon title="area.py" lineNumbers=5
@@ -37,19 +37,22 @@ def area(width, height):
 
 | option | values | what it says |
 | --- | --- | --- |
-| `view` | `card`, `plain`, `icon` | how the block is displayed (below) |
+| `view` | `card`, `plain`, `label`, `icon` | how the block is displayed (below) |
 | `lineNumbers` | alone, a number, `false` | its lines are numbered; with a number, that is the number of its first line |
-| `title` | a text (in quotes when it has a space) | what the block is: shown on its label, and on its tile in the icon view |
+| `title` | a text (in quotes when it has a space) | what the block is: shown on its label, and in the label and icon views |
 
 | view | drawn |
 | --- | --- |
 | `card` | its lines on a ground of their own, its label at the top right. The default |
 | `plain` | its lines alone: no ground, no room around them |
-| `icon` | a tile in place of its lines, with its title (or its language) and how many lines it has. A press opens the code ([The icon view](#the-icon-view)) |
+| `label` | its label in place of its lines: its mark, its title (or its language), how many lines it has. A press opens the code ([The label and icon views](#the-icon-view)) |
+| `icon` | a tile near square in place of its lines: its mark large, its title (or its language), its language and how many lines it has. A press opens the code |
+
+`label` and `icon` are the compact views every thing shares, drawn as every label and icon is ([The compact views](../../../doc/mdx.md#compact-views)). A block written `view=icon` before there were two was drawn as a small tile in a row; it is the square tile now, and `view=label` is the small one.
 
 **What holds where the info says nothing** is the host's choice, in the config: `codeView` (`card` unless said otherwise) and `codeLineNumbers` (`false` unless said otherwise). A block switched to the view of the config is written by taking the option away, so documents stay as plain as they can.
 
-**Lines are never numbered in the icon view**: its tile shows no line. The code it opens is numbered when the block says so.
+**Lines are never numbered in the label and icon views**: they show no line. The code it opens is numbered when the block says so.
 
 **Its language is the first word of its info.** An option is never read as a language, so `title="main.js"` on a Python block does not color it as JavaScript.
 
@@ -117,20 +120,24 @@ Typed where it stands, as lines. Enter at the end of the block leaves it, as in 
 | on the label | does |
 | --- | --- |
 | a press on its name | opens a field below it for the language and the title (Enter writes both, Escape leaves it, an empty language or title takes it away) |
-| three small buttons, shown while the pointer is on the label | the view: card, plain lines, icon. The one it is in is marked |
+| **Display**, shown while the pointer is on the label | the view, in a list under it: card, plain lines, label, icon, the one it is in marked (`comp/ViewMenu.js`) |
 | `#`, shown while the pointer is on the label | numbers its lines, or takes the numbers away |
 | the cross, shown while the pointer is on the label | takes the block away whole |
 
 What the pointer brings stands left of the name, and the label is held at its right end: the name does not move from under the pointer.
 
-## The icon view
+<a id="the-icon-view"></a>
+## The label and icon views
 
-In the view `icon` the block is a **tile** in place of its lines (`CodeIcon.js`): a document with long listings stays short, and a reader opens the ones of interest.
+In the views `label` and `icon` the block is its **label**, or a **tile**, in place of its lines (`CodeIcon.js`, drawing `CompactLabel` or `CompactIcon`): a document with long listings stays short, and a reader opens the ones of interest.
 
-- **A press on the tile opens the code in a panel floating under it.** Nothing on the page moves: the panel takes no room. Escape, or a press outside it, closes it.
+- **A press on the label or the tile opens the code in a panel floating under it.** Nothing on the page moves: the panel takes no room. Escape, or a press outside it, closes it.
 - **The code is edited in the panel as a code block of its own.** The panel holds an editor of the document's kind on one fenced block, so everything of this document holds there: the keys, the colors, its label. What is typed in it is written into the block of the document as it is typed.
 - **Where the document is only read**, the tile still opens the code, which is then not typed in.
-- **The tile is one unit**, like a component: the caret stands before it or after it, Backspace right after it takes the block away whole, and its label (the view switch, the cross) is shown beside it while the pointer is on it.
+- **It stands in the line of the text it is written against**, as a word does; an empty line between in the source keeps it on a row of its own ([A block in the line](../../../doc/kind.md#a-block-in-the-line)).
+- **The panel holds that block alone**: no grip shows beside it, there is nowhere to move it, and the caret stands only in its code (Enter at its end is a new line of code).
+- **Over the code stands the label of the block** of the document: Display (the view it is in, changed from there), its language and title, the cross. The block in the panel shows no label of its own; while the panel is open the bar of the tile is not shown, the panel may stand over it.
+- **The label or the tile is one unit**, like a component: the caret stands before it or after it, Backspace right after it takes the block away whole, and the label of the block (Display, the cross) is shown above it, from its left, while the pointer is on it. It takes no room beside it: the caret after the block stands right at its right edge.
 
 ## Adding one
 

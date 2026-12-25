@@ -7,7 +7,8 @@
 //   $a^2$               InlineMath: InlineMathMark … InlineMathMark
 //   $$ … $$             BlockMath: BlockMathMark … BlockMathMark   (lines of its own)
 //   [[target|alias]]    WikiLink: WikiLinkMark WikiLinkTarget [WikiLinkAlias] WikiLinkMark
-//   - [ ] task          Task: TaskMarker …   (GFM's, and "[ ]" with nothing after it too)
+//   - [ ] task          Task: TaskMarker …   (GFM's, and "[ ]" with nothing after it too;
+//   [ ] a line          also outside a list)
 //   <u>under</u>        Underline: UnderlineMark … UnderlineMark   (Markdown has none of its
 //                       own: the HTML element, which GitHub renders and MDX reads as one)
 
@@ -156,7 +157,9 @@ export const wikiLinkSyntax = {
 
 // GFM's task list, which also reads a box with no text after it yet ("- [ ]"
 // at the end of its line): a box typed is a box at once, not two brackets
-// until its first letter
+// until its first letter. And a box is a box wherever a paragraph starts with
+// it, in a list or not ("[ ] a line of the top"): GFM reads one only in a
+// list item, so another renderer shows the brackets there
 class TaskParser {
   nextLine() {
     return false;
@@ -178,7 +181,7 @@ export const taskListSyntax = {
   ],
   parseBlock: [{
     name: 'TaskList',
-    leaf: (cx, leaf) => (/^\[[ xX]\](?:[ \t]|$)/.test(leaf.content) && cx.parentType().name === 'ListItem' ? new TaskParser() : null),
+    leaf: (cx, leaf) => (/^\[[ xX]\](?:[ \t]|$)/.test(leaf.content) ? new TaskParser() : null),
     after: 'SetextHeading',
   }],
 };

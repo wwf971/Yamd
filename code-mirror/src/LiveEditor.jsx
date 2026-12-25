@@ -1,18 +1,43 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { historyField, redo, undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { liveConfigGet, liveEventEmit } from './core/config.js';
 import { docPropGet, docPropSet, DOC_FORMAT_MD, DOC_MODE_EDIT, DOC_MODE_VIEW } from './core/doc-prop.js';
 import { liveExtensionBuild } from './core/extension.js';
+import { blankKept } from './core/blank-keep.js';
 import { widgetHostCreate } from './core/widget.js';
+import { updateInPlace } from './core/widget-stay.js';
+import { edgeMark } from './core/widget-edge.js';
+import { docLangGet, langNearFacet, langNearGet } from './core/text-lang-draw.js';
+import { LangNearContext } from './comp/LangText.js';
 import { liveConfigBuild } from './live-config-full.js';
 import { slashChoose, slashViewGet } from './slash/slash-state.js';
 import { SlashMenu } from './slash/SlashMenu.jsx';
 import { headingLevelSet, linkAt, linkApply, linkHrefSet, linkRemove, styleBarViewGet, styleToggle } from './style/style-command.js';
 import { StyleBar } from './style/StyleBar.jsx';
+import { contextMenuChoose, contextMenuClose, contextMenuGet } from './menu/context-menu.js';
+import { ContextMenu } from './menu/ContextMenu.jsx';
 import { CompFrame } from './comp/CompFrame.jsx';
+import { holdHostBuild } from './drag/hold.js';
+import { itemDragBegin, scrollParentGet } from './drag/drag-session.js';
+import { fileTakeGet, fileTakeSet, filesPutInto } from './file-take/file-take.js';
 import './LiveEditor.css';
+// the compact views every thing offering them shares: a label, an icon (comp/compact-view.js)
+import './comp/compact-view.css';
+import './comp/num-field.css';
+import './comp/line-field.css';
+import './comp/text-in-place.css';
+import './comp/icon.css';
+import './drag/drag.css';
+
+// how many texts told to the host are known again when it gives them back
+const TEXT_TOLD_COUNT_MAX = 24;
+// what a component that holds things asks of the editor (drag/hold.js)
+const HOLD_ACT = { filesPutInto, filesTakenIs: (view) => Boolean(fileTakeGet(view.state)) && !view.state.readOnly, undo, redo };
+// what of a state goes on in an editor made anew beside its text and its selection: what may be undone
+const STATE_FIELD_KEPT = { history: historyField };
 
 // The live editor: a document of Markdown or MDX text, drawn while it is
 // edited. Design: code-mirror/doc/README.md
@@ -27,6 +52,20 @@ import './LiveEditor.css';
 //            extensionList  CodeMirror extensions of the host, after the
 //                         editor's own (a field of one line: core/one-line.js,
 //                         and its keys); taken when the editor is made
+//            barSide      'above' (the default) | 'below': where the style bar
+//                         stands to the text when there is room (a field of a
+//                         component right under the component's own bar: below)
+//            textPlace    'line' | 'box': it is no document but one line in a component,
+//                         read without the blocks of Markdown (core/text-place.js); taken
+//                         when the editor is made
+//            fileTake     what becomes of a file pasted or dropped (a picture, a
+//                         document): (file) -> Promise of { src, name?, … } or
+//                         { text }; absent: files are not taken
+//                         (file-take/file-take.js)
+//            langNear     the language around a document that stands in another
+//                         one ('ja', 'zh-Hans', …), for the fonts of a text that
+//                         does not say its own (core/text-lang.js); taken when
+//                         the editor is made
 //   onEvent  ('textChange', { text })        the text was changed in the editor
 //            ('selectionChange', { anchor, head })
 //            ('linkOpen', { href, linkKind, isNewTab })
@@ -35,7 +74,10 @@ import './LiveEditor.css';
 // The text is the host's: the editor reports a change and shows what it is
 // given, so two editors given one text show each other's typing.
 export function LiveEditor({ data, config, onEvent }) {
-  const liveConfig = config?.liveConfig || liveConfigDefaultGet();
+  const liveConfigGiven = config?.liveConfig || liveConfigDefaultGet();
+  // the config the editor is made with: another one given is taken at once, but
+  // not while a word is composed (an input method loses it with its editor)
+  const [liveConfig, liveConfigSet] = React.useState(liveConfigGiven);
   const format = data?.format || DOC_FORMAT_MD;
   const mode = data?.mode || DOC_MODE_EDIT;
   const text = data?.text ?? '';
@@ -47,32 +89,76 @@ export function LiveEditor({ data, config, onEvent }) {
   // the text the editor holds, as last told to the host: a text given back
   // unchanged is not written into the editor again
   const textHeldRef = React.useRef(text);
+  // texts told to the host that it has not drawn yet, the last ones: a host
+  // draws a moment later, so one it gives back may be older than what the
+  // editor holds by then. such a text is an echo, never a change of the host
+  const textToldRef = React.useRef([]);
+  const fileTake = config?.fileTake || null;
+  const fileTakeRef = React.useRef(fileTake);
+  fileTakeRef.current = fileTake;
   const host = React.useMemo(() => widgetHostCreate(), []);
   const [slash, slashSet] = React.useState(null);
   const [bar, barSet] = React.useState(null);
+  const [menu, menuSet] = React.useState(null);
   // the bar is kept while its field is typed in; it waits while the pointer selects
   const barRef = React.useRef({ isFocused: false, isPointerDown: false });
+  barRef.current.side = config?.barSide || 'above';
+
+  React.useEffect(() => {
+    if (liveConfigGiven === liveConfig) return undefined;
+    const view = viewRef.current;
+    if (!view?.compositionStarted) {
+      liveConfigSet(liveConfigGiven);
+      return undefined;
+    }
+    // the word is in the text a moment after its composition ended
+    let timer;
+    const take = () => { timer = setTimeout(() => liveConfigSet(liveConfigGiven), 60); };
+    view.contentDOM.addEventListener('compositionend', take, { once: true });
+    return () => {
+      clearTimeout(timer);
+      view.contentDOM.removeEventListener('compositionend', take);
+    };
+  }, [liveConfigGiven, liveConfig]);
+
+  // what the editor made anew goes on from, for another config: { json, isFocused, place }
+  const carryRef = React.useRef(null);
 
   React.useEffect(() => {
     const eventEmit = (eventType, eventData) => {
-      if (eventType === 'textChange') textHeldRef.current = eventData.text;
+      if (eventType === 'textChange') {
+        textHeldRef.current = eventData.text;
+        textToldRef.current = [...textToldRef.current.slice(1 - TEXT_TOLD_COUNT_MAX), eventData.text];
+      }
       return onEventRef.current?.(eventType, eventData);
     };
+    const carry = carryRef.current;
+    carryRef.current = null;
+    const extensionList = [
+      liveExtensionBuild({ config: liveConfig, host, onEvent: eventEmit, docProp: { format, mode }, textPlace: config?.textPlace }),
+      config?.extensionList || [],
+      langNearFacet.of(config?.langNear || ''),
+      EditorView.updateListener.of((update) => {
+        slashShow(update.view, slashSet);
+        barShow(update.view, barSet, barRef.current);
+        menuSet(contextMenuGet(update.state));
+      }),
+    ];
     const view = new EditorView({
       parent: elRef.current,
-      state: EditorState.create({
-        doc: textHeldRef.current,
-        extensions: [
-          liveExtensionBuild({ config: liveConfig, host, onEvent: eventEmit, docProp: { format, mode } }),
-          config?.extensionList || [],
-          EditorView.updateListener.of((update) => {
-            slashShow(update.view, slashSet);
-            barShow(update.view, barSet, barRef.current);
-          }),
-        ],
-      }),
+      // typing moves no line but the one typed (core/blank-keep.js), and what
+      // is typed in, in a component of a line, stays on the page (core/widget-stay.js)
+      dispatchTransactions: (transactionList, editorView) => updateInPlace(editorView, () => editorView.update(transactionList.length === 1 ? [blankKept(transactionList[0])] : transactionList), { isOwnWrite: transactionList.some((transaction) => transaction.docChanged && transaction.isUserEvent('input.comp')) }),
+      state: carry && carry.json.doc === textHeldRef.current
+        ? EditorState.fromJSON(carry.json, { extensions: extensionList }, STATE_FIELD_KEPT)
+        : EditorState.create({ doc: textHeldRef.current, extensions: extensionList }),
     });
     viewRef.current = view;
+    if (carry) {
+      if (carry.isFocused) view.focus();
+      placeKeep(view, carry.place, () => viewRef.current === view);
+    }
+    view.dispatch({ effects: fileTakeSet.of(fileTakeRef.current) });
     onEventRef.current?.('viewReady', { view });
     const pointerDown = () => {
       barRef.current.isPointerDown = true;
@@ -88,10 +174,16 @@ export function LiveEditor({ data, config, onEvent }) {
     return () => {
       view.contentDOM.removeEventListener('mousedown', pointerDown);
       window.removeEventListener('mouseup', pointerUp);
+      carryRef.current = {
+        json: view.state.toJSON(STATE_FIELD_KEPT),
+        isFocused: view.dom.contains(document.activeElement),
+        place: placeGet(view),
+      };
       view.destroy();
       viewRef.current = null;
       slashSet(null);
       barSet(null);
+      menuSet(null);
     };
     // the format and the mode of a living editor are changed below
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -99,7 +191,18 @@ export function LiveEditor({ data, config, onEvent }) {
 
   React.useEffect(() => {
     const view = viewRef.current;
-    if (!view || text === textHeldRef.current) return;
+    if (!view) return;
+    if (text === textHeldRef.current) {
+      textToldRef.current = [];
+      return;
+    }
+    const toldIndex = textToldRef.current.lastIndexOf(text);
+    if (toldIndex >= 0) {
+      // the ones after it are still on their way back
+      textToldRef.current = textToldRef.current.slice(toldIndex + 1);
+      return;
+    }
+    textToldRef.current = [];
     textHeldRef.current = text;
     const change = textChangeGet(view.state.doc.toString(), text);
     // the text of the host is taken as it is: nothing of it is held back
@@ -112,6 +215,8 @@ export function LiveEditor({ data, config, onEvent }) {
     const prop = docPropGet(view.state);
     if (prop.format !== format || prop.mode !== mode) view.dispatch({ effects: docPropSet.of({ format, mode }) });
   }, [format, mode]);
+
+  React.useEffect(() => { viewRef.current?.dispatch({ effects: fileTakeSet.of(fileTake) }); }, [fileTake]);
 
   return (
     <div className={`lv-root${config?.className ? ` ${config.className}` : ''}`} data-mode={mode} data-format={format}>
@@ -140,6 +245,17 @@ export function LiveEditor({ data, config, onEvent }) {
           }}
         />
       ) : null}
+      {menu ? (
+        <ContextMenu
+          key={`${menu.x}/${menu.y}/${menu.entryList.map((entry) => entry.whyDisabled ? '-' : entry.name)}`}
+          data={menu}
+          onEvent={(eventType, eventData) => {
+            if (!viewRef.current) return;
+            if (eventType === 'entryChoose') contextMenuChoose(viewRef.current, eventData.name);
+            else contextMenuClose(viewRef.current);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -154,6 +270,51 @@ let liveConfigDefault;
 function liveConfigDefaultGet() {
   if (!liveConfigDefault) liveConfigDefault = liveConfigBuild();
   return liveConfigDefault;
+}
+
+// where the document is on the page: the line at the top of what scrolls it, and its
+// height on the screen. null: another editor of the same scroller, made anew with it,
+// holds the place already (two would pull it to and fro)
+const PLACE_HELD_MS = 300;
+const placeHeldMsByScroller = new WeakMap();
+function placeGet(view) {
+  const scroller = scrollParentGet(view.dom);
+  if (performance.now() - (placeHeldMsByScroller.get(scroller) ?? -Infinity) < PLACE_HELD_MS) return null;
+  placeHeldMsByScroller.set(scroller, performance.now());
+  const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
+  const block = view.lineBlockAtHeight(Math.max(0, top - view.documentTop));
+  return { scroller, scrollTop: scroller.scrollTop, pos: block.from, y: block.top + view.documentTop };
+}
+
+// an editor made anew for the same document brought to the same place. the height of a
+// line not drawn yet is a guess, put right as the lines around the place are measured:
+// measured at once, before anything is painted or typed, and held for the first frames
+// (a picture, a component drawn a moment later)
+const PLACE_MEASURE_COUNT = 5;
+const PLACE_FRAME_COUNT = 8;
+function placeKeep(view, place, isShown) {
+  if (!place) return;
+  place.scroller.scrollTop = place.scrollTop;
+  // -> whether the line had to be moved
+  const bring = () => {
+    const y = view.lineBlockAt(Math.min(place.pos, view.state.doc.length)).top + view.documentTop;
+    if (Math.abs(y - place.y) < 1) return false;
+    place.scroller.scrollTop += y - place.y;
+    return true;
+  };
+  for (let index = 0; index < PLACE_MEASURE_COUNT; index += 1) {
+    // (no word of the editor for it: its own measuring waits for the next frame)
+    view.measure?.();
+    if (!bring() && index > 0) break;
+  }
+  let count = 0;
+  const hold = () => {
+    if (!isShown()) return;
+    bring();
+    count += 1;
+    if (count < PLACE_FRAME_COUNT) requestAnimationFrame(hold);
+  };
+  requestAnimationFrame(hold);
 }
 
 // the smallest change that makes one text another: what differs between
@@ -190,8 +351,9 @@ function barShow(view, barSet, barState) {
       if (!measured || !measured.start) return;
       const { root, start } = measured;
       const end = measured.end || start;
-      // above the text, unless the window has no room there
-      const isBelow = start.top < 64;
+      // on the side asked for (above the text by default), unless the window
+      // has no room there
+      const isBelow = barState.side === 'below' ? end.bottom + 64 <= window.innerHeight : start.top < 64;
       const place = {
         left: Math.max(0, start.left - root.left - 6),
         top: isBelow ? end.bottom - root.top + 6 : start.top - root.top - 6,
@@ -246,6 +408,16 @@ function WidgetPortalList({ host }) {
   return entryList.map((entry) => createPortal(<WidgetBody entry={entry} />, entry.el, String(entry.id)));
 }
 
+// the language of the text a widget stands in (core/text-lang-draw.js)
+function langNearOf({ view, el }) {
+  try {
+    return langNearGet(view.state, view.posAtDOM(el));
+  } catch {
+    // not on the page: what the document is written in
+    return docLangGet(view.state);
+  }
+}
+
 function WidgetBody({ entry }) {
   const { spec, view, el } = entry;
   const entryRef = React.useRef(entry);
@@ -257,22 +429,47 @@ function WidgetBody({ entry }) {
   const format = spec.props?.config?.format;
   // Markdown drawn the way the document draws it: what stands between the
   // tags of an element, the text of a cell
-  const ChildrenRender = React.useMemo(() => function ChildrenRender({ text, className }) {
-    return <LiveView data={{ text: text ?? '', format }} config={{ liveConfig, className: `lv-nested${className ? ` ${className}` : ''}` }} />;
-  }, [liveConfig, format]);
+  // what is followed in a document inside this one is told to the host of this one
+  const linkOpenPass = React.useCallback((eventType, eventData) => (
+    eventType === 'linkOpen' ? liveEventEmit(view.state, 'linkOpen', eventData) : undefined
+  ), [view]);
+  // (format: for a document in this one that is of another format; textPlace: for a line of it, core/text-place.js)
+  const ChildrenRender = React.useMemo(() => function ChildrenRender({ text, className, format: formatOwn, textPlace }) {
+    return <LiveView data={{ text: text ?? '', format: formatOwn || format }} config={{ liveConfig, textPlace, className: `lv-nested${className ? ` ${className}` : ''}`, langNear: langNearOf(entryRef.current) }} onEvent={linkOpenPass} />;
+  }, [liveConfig, format, view, linkOpenPass]);
   // Markdown edited the way the document edits it: an editor of the
-  // document's config and format, for a field of the component (a cell)
-  const ChildrenEdit = React.useMemo(() => function ChildrenEdit({ text, className, extensionList, onEvent: onEditEvent }) {
-    const configEdit = React.useMemo(() => ({ liveConfig, className, extensionList }), [className, extensionList]);
-    return <LiveEditor data={{ text: text ?? '', format, mode: DOC_MODE_EDIT }} config={configEdit} onEvent={onEditEvent} />;
-  }, [liveConfig, format]);
+  // document's config and format, for a field of the component (a cell);
+  // barSide as LiveEditor's
+  const ChildrenEdit = React.useMemo(() => function ChildrenEdit({ text, className, format: formatOwn, textPlace, extensionList, barSide, onEvent: onEditEvent }) {
+    const configEdit = React.useMemo(() => ({ liveConfig, className, textPlace, extensionList, barSide, fileTake: fileTakeGet(view.state), langNear: langNearOf(entryRef.current) }), [className, textPlace, extensionList, barSide]);
+    const onEventPass = (eventType, eventData) => (eventType === 'linkOpen' ? linkOpenPass(eventType, eventData) : onEditEvent?.(eventType, eventData));
+    return <LiveEditor data={{ text: text ?? '', format: formatOwn || format, mode: DOC_MODE_EDIT }} config={configEdit} onEvent={onEventPass} />;
+  }, [liveConfig, format, view, linkOpenPass]);
+  // what a component that holds things is dragged with (drag/hold.js); nothing
+  // is dragged where the document is only read
+  const isHolder = Boolean(liveConfig.compByName[spec.props?.data?.compName]?.hold) && !spec.props?.config?.isReadOnly;
+  const hold = React.useMemo(() => (isHolder ? holdHostBuild(view, el, itemDragBegin, HOLD_ACT) : null), [isHolder, view, el]);
   const Comp = spec.Comp;
   useEditRoomCheck(spec, el);
+  // whether it shows an edge, read each time it has drawn (core/widget-edge.js)
+  React.useLayoutEffect(() => { if (spec.props?.config?.isInline) edgeMark(el); });
+  const langNear = langNearOf(entry);
+  // properties being dragged in its panel: it is drawn at them, its source is not written yet
+  // (comp/CompPropPanel.jsx)
+  const [propDraft, propDraftSet] = React.useState(null);
+  const data = propDraft ? { ...spec.props?.data, props: { ...spec.props?.data?.props, ...propDraft } } : spec.props?.data;
+  const onFrameEvent = React.useCallback((eventType, eventData) => {
+    if (eventType !== 'propsPreview') return onEvent(eventType, eventData);
+    propDraftSet(eventData.props);
+    return undefined;
+  }, [onEvent]);
   // assetUrlGet: where what the document names lies, as the host says (comp/asset-url.js)
-  const body = <Comp {...spec.props} config={{ ...spec.props?.config, ChildrenRender, ChildrenEdit, liveConfig, assetUrlGet: liveConfig.assetUrlGet }} onEvent={onEvent} />;
+  const body = <Comp {...spec.props} data={data} config={{ ...spec.props?.config, ChildrenRender, ChildrenEdit, hold, liveConfig, assetUrlGet: liveConfig.assetUrlGet, langNear }} onEvent={onEvent} />;
   return (
     <WidgetErrorBoundary name={spec.textFallback}>
-      {spec.isFramed ? <CompFrame data={spec.props?.data} config={spec.props?.config} onEvent={onEvent}>{body}</CompFrame> : body}
+      <LangNearContext.Provider value={langNear}>
+        {spec.isFramed ? <CompFrame data={data} config={spec.props?.config} onEvent={onFrameEvent}>{body}</CompFrame> : body}
+      </LangNearContext.Provider>
     </WidgetErrorBoundary>
   );
 }

@@ -8,10 +8,15 @@
 //                                                       it and after it, where text stands beside it
 //   pictureSizeSpecGet(state, picture, width, height)   its size (null: as large as it is)
 //   pictureRemoveSpecGet(state, picture)                its text taken away
+//   pictureSourceSpecGet(state, picture, text)          its Markdown, typed in its Source field, put
+//                                                       in its place
+//   pictureSrcSpecGet(state, picture, src, name)        its image: another address in it ('': none, the picture
+//                                                       stays as a place for one)
+//   pictureEmptyAtCaret(state)                          the picture with no image the caret stands beside
 //   pictureRowTypedSpecGet(state, pos, text)            text typed right before or after a picture on
 //                                                       a row of its own goes to a line of its own
 //
-// Picture = { from, to, src, altText, altFrom, altTo, alt, align, width, height, isInLink }
+// Picture = { from, to, src ('': it has no image), srcFrom, srcTo, altText, altFrom, altTo, alt, align, width, height, isInLink }
 
 import { syntaxTree } from '@codemirror/language';
 import { pictureAltRead, pictureAltWrite, pictureIsRow } from './picture-alt.js';
@@ -31,14 +36,17 @@ export function lineLeadGet(lineText) {
 export function pictureRead(node, state) {
   const markList = node.getChildren('LinkMark');
   const url = node.getChild('URL');
-  if (!url || markList.length < 2) return undefined;
+  // "![alt]()": its brackets and its parentheses with nothing in them, a picture with no image
+  if (markList.length < (url ? 2 : 4)) return undefined;
   const altFrom = markList[0].to;
   const altTo = markList[1].from;
   const altText = state.doc.sliceString(altFrom, altTo);
   let isInLink = false;
   for (let parent = node.parent; parent; parent = parent.parent) if (parent.name === 'Link') isInLink = true;
   return {
-    from: node.from, to: node.to, src: state.doc.sliceString(url.from, url.to), altText, altFrom, altTo, isInLink,
+    from: node.from, to: node.to, src: url ? state.doc.sliceString(url.from, url.to) : '', altText, altFrom, altTo, isInLink,
+    // what stands between its parentheses: the address, and a title
+    srcFrom: markList[2]?.to ?? url.from, srcTo: markList[3]?.from ?? url.to,
     ...pictureAltRead(altText),
   };
 }
@@ -98,7 +106,7 @@ const changeListSort = (changeList) => [...changeList].sort((a, b) => a.from - b
 // inside a link is given no line breaks: they would break the link
 export function pictureAlignSpecGet(state, picture, align) {
   const { doc } = state;
-  const altText = pictureAltWrite({ alt: picture.alt, align, width: picture.width, height: picture.height });
+  const altText = pictureAltWrite({ alt: picture.alt, align, width: picture.width, height: picture.height, view: picture.view });
   const changeList = [{ from: picture.altFrom, to: picture.altTo, insert: altText }];
   if (pictureIsRow(align) && !picture.isInLink) {
     const { line, pad, textFrom, before, after } = besideGet(state, picture);
@@ -121,8 +129,52 @@ export function pictureAlignSpecGet(state, picture, align) {
 
 // its size set: width, height in px, or null for as large as it is
 export function pictureSizeSpecGet(state, picture, width, height = null) {
-  const altText = pictureAltWrite({ alt: picture.alt, align: picture.align, width: width || null, height: width ? height : null });
+  const altText = pictureAltWrite({ alt: picture.alt, align: picture.align, width: width || null, height: width ? height : null, view: picture.view });
   return { changes: { from: picture.altFrom, to: picture.altTo, insert: altText } };
+}
+
+// its view set: full, label, icon (picture-alt.js); its size is kept for when it is full again
+export function pictureViewSpecGet(state, picture, view) {
+  const altText = pictureAltWrite({ alt: picture.alt, align: picture.align, width: picture.width, height: picture.height, view });
+  return { changes: { from: picture.altFrom, to: picture.altTo, insert: altText } };
+}
+
+// its name set: what its alt text says of it. what would end the alt text or
+// read as how it is displayed is written as a space
+export function pictureNameSpecGet(state, picture, name) {
+  const alt = nameAltGet(name);
+  if (!alt || alt === picture.alt) return null;
+  const altText = pictureAltWrite({ alt, align: picture.align, width: picture.width, height: picture.height, view: picture.view });
+  return { changes: { from: picture.altFrom, to: picture.altTo, insert: altText } };
+}
+
+// a name as an alt text may hold it, an address as it may stand between the parentheses
+export const nameAltGet = (name) => String(name ?? '').replace(/[[\]|\\\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
+export const srcWrite = (src) => (/[\s()<>]/.test(src) ? `<${src.replace(/[<>]/g, (char) => encodeURIComponent(char))}>` : src);
+
+// its image: the address of another, or '' for none: the picture stays, as it is displayed,
+// a place for one. name: what it is called when it was called nothing
+export function pictureSrcSpecGet(state, picture, src, name = '') {
+  const changeList = [{ from: picture.srcFrom, to: picture.srcTo, insert: srcWrite(String(src ?? '')) }];
+  if (src && picture.alt.trim() === '' && nameAltGet(name)) {
+    const { align, width, height, view } = picture;
+    changeList.unshift({ from: picture.altFrom, to: picture.altTo, insert: pictureAltWrite({ alt: nameAltGet(name), align, width, height, view }) });
+  }
+  return { changes: changeList };
+}
+
+// the picture with no image the caret stands right beside, or that is selected whole
+export function pictureEmptyAtCaret(state) {
+  const { from, to, empty } = state.selection.main;
+  return pictureListGet(state, Math.max(0, from - 1), Math.min(state.doc.length, to + 1))
+    .find((picture) => picture.src === '' && (empty ? picture.from === from || picture.to === from : picture.from === from && picture.to === to));
+}
+
+// its Markdown typed in its Source field, put in its place (nothing when it is the same)
+export function pictureSourceSpecGet(state, picture, text) {
+  const insert = String(text ?? '');
+  if (state.doc.sliceString(picture.from, picture.to) === insert) return null;
+  return { changes: { from: picture.from, to: picture.to, insert } };
 }
 
 // its text taken away. alone on a line that is no list item, the line goes

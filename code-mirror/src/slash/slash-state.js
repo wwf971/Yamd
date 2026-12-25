@@ -319,10 +319,16 @@ function slashEffectApply(view, slashView, effect) {
     // nothing ("**a x **"): the text is written there without its last spaces
     const isAtMarks = runCloseChainAt(state, head).runList.length > 0;
     const text = isAtMarks ? effect.text.replace(/\s+$/, '') : effect.text;
+    // the component put there with its default edit open (an address to type)
+    const comp = effect.compEdited ? liveConfigGet(state).compByName[effect.compEdited] : undefined;
+    const mode = comp ? compEditModeOwnList(comp)[0] : undefined;
     view.dispatch({
       changes: { from: pos, to: head, insert: text },
       selection: { anchor: pos + Math.min(effect.caretOffset ?? text.length, text.length) },
-      effects: slashEnd.of(null),
+      effects: [
+        slashEnd.of(null),
+        ...(mode ? [compEditOpen.of({ from: pos, compName: effect.compEdited, mode: mode.name, isNew: false, isBlock: false })] : []),
+      ],
       userEvent: 'input.slash',
     });
   } else if (effect.type === SLASH_EFFECT_PARAM_SET && slashView.mode === SLASH_MODE_PARAM) {
@@ -346,7 +352,7 @@ function slashEffectApply(view, slashView, effect) {
     }
     return;
   } else if (effect.type === SLASH_EFFECT_BLOCK) {
-    const insert = blockInsertGet(state, pos, head, effect.source, effect.caretOffset);
+    const insert = blockInsertGet(state, pos, head, effect.source, effect.caretOffset, { isLineAfterTaken: effect.isLineAfterTaken });
     view.dispatch({ ...insert, effects: slashEnd.of(null), userEvent: 'input.slash', scrollIntoView: true, filter: false });
     if (effect.isEditOpened) compEditOpenAfter(view, state.changes(insert.changes).mapPos(pos, -1));
   } else {

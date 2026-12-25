@@ -9,6 +9,10 @@ import DOC_LIST_EDIT from './doc/list-edit.md?raw';
 import DOC_MDX_COMP from './doc/mdx-comp.mdx?raw';
 import DOC_MDX_LIST from './doc/mdx-list.mdx?raw';
 import DOC_MDX_SLASH from './doc/mdx-slash.mdx?raw';
+import DOC_MDX_LABEL from './doc/mdx-label.mdx?raw';
+import DOC_MDX_HOLD from './doc/mdx-hold.mdx?raw';
+import DOC_MDX_GRID from './doc/mdx-grid.mdx?raw';
+import DOC_MDX_DOC from './doc/mdx-doc.mdx?raw';
 import DOC_CONFIG_MODE from './doc/config-mode.mdx?raw';
 import DOC_SLASH_TRIGGER from './doc/slash-trigger.md?raw';
 import DOC_MARKDOWN_FRONTMATTER from './doc/markdown-frontmatter.md?raw';
@@ -60,6 +64,8 @@ const testList = [
     text: DOC_MARKDOWN_BLOCK,
     format: 'md',
     tryList: [
+      'Caret at the start of the line under the rule, Up: the caret before the rule; Up again: past it. Before the rule, Shift + Right: the rule selected whole (framed); Delete takes it away. The same for the table and the code block (Shift + Left from after them).',
+      'The rule under the quote is a line on a row of its own, never its dashes. Right from the end of the quote: before it, then after it (a tall caret). Type there: a line of its own under it; type before it: a line above it; type "-" at its end: it lengthens. Backspace right after it: it goes whole.',
       'Click left of the code block and type "- ": the code block is the text of a new item, beside its bullet, as large as any bullet. Drag it by its grip between other blocks: a block again.',
       'Caret at the start of the code, Left: the caret before the block, as tall as it; Left again: the line above; Right: before the block again, then the code. At the end of the code, Right: after the block.',
       'Click a heading: nothing moves, its # is never shown, and the bar offers its level (H1, H2, H3, ¶ for a paragraph). Backspace at its start makes it a paragraph.',
@@ -70,6 +76,7 @@ const testList = [
       'Click a cell of the table: the Cells edit, a field over that cell, as large as it; nothing moves. Type, Tab to the next cell (Tab at the last cell makes a row), Enter to the cell below, Escape to leave. Whatever is typed (a pipe too), it stays a table: see the source.',
       'In a cell, Ctrl or Cmd + B, then a word: bold; a space, then another word: still bold, no star shown. /math: a formula in the cell. Leave the cell: it is drawn with its style and its formula. The slash menu of a cell offers only what stands in a line.',
       'Put the caret at the end of the quote, Enter twice, type: the text is a paragraph of its own right under the quote, never more of the quote. The source has a blank line between; the page shows none.',
+      'Type a word on a line of its own, Enter, then "---": a rule under the word, the word unchanged (never a heading underlined by the dashes).',
       'Move the pointer over the table and choose Grid in its bar: click a cell, then Row Add above / Add below / Remove, Column Add left / Add right / Remove, Align. The bar floats above the table: nothing moves when it opens.',
       'Click to the right of the table: the caret right after it, drawn beside the table as tall as it. Type: the text stands right under the table, never a row of it. Backspace right after the table takes it away whole.',
       'With the console open (F12), open every edit of this page: none may say "[live-editor] … moved" or "changed its height".',
@@ -141,11 +148,13 @@ const testList = [
     text: DOC_LIST_EDIT,
     format: 'md',
     tryList: [
-      'Move the pointer over an item: a grip left of its bullet. Drag "bread" above "fruit"; drag "milk" under "apple", then a little right: a child of "apple". Drag "first" between "bread" and "milk": a bullet item. Escape while dragging: nothing moves.',
+      'Move the pointer over an item: a grip left of its bullet. Drag "bread" above "fruit"; drag "milk" under "apple", then a little right: a child of "apple". Drag "first" between "bread" and "milk": a bullet item. Drag an item to the very left: out of the list. Let go where it stands: nothing changes. Escape while dragging: nothing moves.',
       'Tab on "pear": it goes under "apple" with its block. Shift + Tab brings it back.',
       'Tab on "second": it goes under "first", and "third", "fourth" are counted again.',
-      'Enter at the end of an item makes the next item; Enter on an empty item leaves the list.',
+      'Enter at the end of an item makes the next item; Backspace on an empty item leaves the list.',
+      'Under the line above a list press Enter, type "- ", a letter, then delete all three: no other line moves at any key (see the source: the empty line Markdown needs comes and goes).',
       'Backspace at the start of an item takes its marker away.',
+      'Right-click an empty line, a paragraph, an item: Delete, Paste. Press Enter at the very start of the text, then Backspace on the empty first line: it goes.',
       'Type "[]" at the start of "milk": it is a box at once. Click the box to check it; Backspace right after it takes the box away whole.',
       'In an item, type ``` : a closed code block at once, its language field open; type "py" and Enter, then lines of code with Shift + Enter: each stays in the item (see the source). Enter at the end of the last line: the next item. Click beside the block instead (on its right) and type: the text goes under the block, in the same item.',
       'Click to the right of the table that ends "fourth": a caret as tall as the table beside it. Press Enter: the next item. Type right after it instead: the text stands right under it, never a row of it. Backspace right after it: the table goes whole.',
@@ -186,6 +195,82 @@ const testList = [
       'The children of the callout hold a list of their own.',
       'Type in the document inside the item: the block of the outer document is written as you type.',
       'Press Source on a callout or a counter of an item: it opens in its room, at its place in the list.',
+    ],
+  },
+  {
+    key: 'cm-mdx-label',
+    parentKey: 'cm-group-mdx',
+    label: 'Text panels and URLs',
+    description: 'Components shown as a label in the line, or expanded: a text panel (a title and a short text) and a URL (a title and an address).',
+    text: DOC_MDX_LABEL,
+    format: 'mdx',
+    tryList: [
+      'Press the label "Why one line": its text opens in a panel under it, the caret at its end. Type, press Enter: a line break, written <br /> in the source. Escape closes it, the caret after the label.',
+      'In that panel type / : only what stands in a line is offered (/url, /panel, /math, …). Choose /url: a URL in the text of the panel.',
+      'Press the text of "Meeting notes": a field over it, where it stands; nothing on the page moves. Type, then press elsewhere in the document: the field closes.',
+      'Move the pointer over a label: its bar offers Label and Expanded. Choose Expanded: view="expanded" is written into its tag; Label takes it away.',
+      'Press the label "React documentation": a panel with its title and its address, both typed there (Enter or a press elsewhere writes, Escape keeps what it was), and Open. Ctrl or Cmd + press on the label opens it at once.',
+      'Type /url (or /link) and Enter: the panel of the new one is open, the caret in its address. With no address, Open is greyed and says why.',
+      'Press the title or the address of an expanded one: typed where it stands, nothing moves. Its Properties set the same two.',
+      'Switch the mode to View: a press on a label still opens it, its text only shown; the address of an expanded link opens with a click.',
+      'Press the button at the end of a label: its address is copied. Show the password, copy it, press it to type another.',
+      'After "Try it here:" type /panel, /url, /copy or /password.',
+    ],
+  },
+  {
+    key: 'cm-mdx-hold',
+    parentKey: 'cm-group-mdx',
+    label: 'Folders and key-value tables',
+    description: 'Components that hold things, written in one line: a tree of things, and rows of a key and its value. Things are dragged into them, out of them and inside them.',
+    text: DOC_MDX_HOLD,
+    format: 'mdx',
+    tryList: [
+      'Press and move a thing of the folder: a line shows where it goes, a frame the folder it goes into. Wait over a folded folder: it opens. Below the last thing of a folder, move left: it goes after the folder.',
+      'Drag the label "Gauss\'s law" out of the text into the folder, and a thing of the folder into a line of the text (a caret shows where). Each is one step of Ctrl or Cmd + Z.',
+      'Drag the item "Experiments" by its grip into the folder: a folder of that name, its items in it. The code block is refused there, and the pointer says why. Escape while dragging: nothing moves.',
+      'Press a thing of the folder (beside its label): it is typed there. Enter: the next thing; Enter on an empty one leaves; Tab: into the folder above it; Shift + Tab: out of its folder.',
+      'Right-click the folder: Add a folder beside it, type its name: two side by side. Drag things from one into the other; drag a folder to the upper edge of the other: it goes beside it. Take one away: one folder again, see the source.',
+      'Right-click a thing that is words: Turn into a folder. While a thing is typed, press anywhere else, also on the page around: the field closes. Press its folder: it folds, no field is left.',
+      'Press a folder: it folds. Double press it: its name is typed. The pointer over a row shows + (a thing in it) and ⋯, the menu of what can be done with it; a right click on the row opens it too.',
+      'Press the icon of a thing: choose another, or type what it is ("idea", "rocket") and Enter. "The icon of its kind" takes it away again. The icon of a folder: from its menu. Drag the thing into another folder: its icon goes along.',
+      'Drop a file of your computer on a folder: a spinning circle at its place, then the file (kept in the memory of this page only).',
+      'Press a key or a value of the table: Enter goes on to the value, the next key, at the end a new row; Enter on the empty last row leaves. Escape puts the cell back.',
+      'Go through the table and the folder with the arrow keys alone: at the end of a cell the caret goes on to the next one, at the ends out of it.',
+      'Drag a row by the dots at its left; into another key-value table too. Paste lines like "Name: Tim" into a cell: each is a row.',
+      'After "Try it here:" type /folder, /kv or /url: each is put in the line, its first field open.',
+    ],
+  },
+  {
+    key: 'cm-mdx-grid',
+    parentKey: 'cm-group-mdx',
+    label: 'Image places and grids',
+    description: 'A picture with no image yet, or whose image is gone, and cells near square that pictures fit into.',
+    text: DOC_MDX_GRID,
+    format: 'mdx',
+    tryList: [
+      'Press Choose an image… in the dashed place, or click beside it and paste one: it takes the place, as wide as it says. The bar: Empty takes it out again.',
+      'Copy an image, press an empty cell of the grid and paste: it fits the cell. Choose several files with the + of a cell: they fill the empty cells after it.',
+      'Press a picture: it is chosen. The arrow keys go on, Delete empties the cell, Ctrl or Cmd + Z brings it back, a double press opens it large.',
+      'Drag a picture onto another cell: the two change places. Drag one out into the text, or a picture of the text into a cell.',
+      'The bar of the grid: Columns and Rows. Everything keeps its place; − is greyed, saying why, where the last one holds something. Properties: how tall a cell is.',
+      'After "Try it here:" type /image, or /grid, then Tab and 5x6.',
+    ],
+  },
+  {
+    key: 'cm-mdx-doc',
+    parentKey: 'cm-group-mdx',
+    label: 'MDX blocks',
+    description: 'A document of its own inside the document, typed where it stands.',
+    text: DOC_MDX_DOC,
+    format: 'mdx',
+    tryList: [
+      'Click into the block and type: lists, styles, the slash menu, files pasted work as in any document; the block in the source follows.',
+      'Type a code block or half a tag (<UrlLink title=") in it: what stands under the block stays as it is.',
+      'Down on its last row, or Escape: the caret after the block; Up on its first row: before it.',
+      'Drag a list item in it by its own grip; drag the whole block by the grip at its left.',
+      'Press the label "A draft": the document in a panel, its title typed at the top.',
+      'After "Try it here:" type /mdx and Enter: a new one, the caret in it.',
+      'Right-click "outer": Turn into an MDX panel: a panel titled "outer" holding what is under it. Right-click its title or its bullet: back into the list. Press the title: it is typed there.',
     ],
   },
   {

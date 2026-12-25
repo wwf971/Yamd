@@ -1,0 +1,17 @@
+# Text panels and links
+
+A text panel is a title in the line that opens a short text: see <TextPanel title="Why one line">The text of a panel stands between its tags, on **one line**, so the panel can stand in a sentence.<br />A line break is written `<br />`: Enter writes one.</TextPanel> before you type in one. It holds styles, a formula like $e^{i\pi} + 1 = 0$, and components written in one line: <TextPanel title="Inside">a <Kbd>Ctrl</Kbd> key and a <UrlLink title="link" url="https://example.com" /></TextPanel>.
+
+A link has a title and an address: the <UrlLink title="React documentation" url="https://react.dev" />, or one with no title, named by its site: <UrlLink url="https://www.wikipedia.org/" />.
+
+A text to copy, <CopyText text="npm install react" />, and a password, <Password value="correct horse" />: not shown until asked.
+
+Expanded, each shows its title on a line of its own:
+
+<TextPanel title="Meeting notes" view="expanded">Decide the **date**<br />Book the room<br />Send the invitations</TextPanel>
+
+<UrlLink title="CodeMirror reference" url="https://codemirror.net/docs/ref/" view="expanded" />
+
+- In an item: <TextPanel title="Details">a panel in a list item, as any word</TextPanel> and <UrlLink title="a link" url="https://example.com" view="expanded" />
+
+Try it here: 

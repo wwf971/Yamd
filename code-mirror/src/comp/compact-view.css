@@ -1,0 +1,306 @@
+/* The compact views (compact-view.js, CompactView.js): a label in the line, an icon tile near
+   square. One look for every thing that offers them: a picture, a file, a code block, a text
+   panel, a link. What a press opens floats over the page (drawn in the body), so nothing moves. */
+
+/* ---------- the label: its mark and its name, in the line like a word ---------- */
+
+.lv-root .lv-compact-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 0.45em;
+  border: 1px solid var(--lv-border);
+  border-radius: 5px;
+  /* the ground the text stands on with a little of the text in it: a host's colors, light or dark, give the label too */
+  background: color-mix(in srgb, var(--lv-fg) 2.7%, var(--lv-bg));
+  color: var(--lv-fg);
+  font-size: 0.92em;
+  line-height: 1.45;
+  vertical-align: baseline;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-root .lv-compact-label:hover { border-color: hsl(0, 0%, 78%); }
+
+.lv-root .lv-compact-label.is-open,
+.lv-root .lv-compact-icon.is-open {
+  border-color: var(--lv-accent);
+  background: color-mix(in srgb, var(--lv-accent) 7%, var(--lv-bg));
+}
+
+.lv-compact-mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--lv-muted, hsl(0, 0%, 46%));
+}
+
+.lv-compact-mark svg {
+  width: 1em;
+  height: 1em;
+}
+
+/* the label stands on the line of its name, not of its mark */
+.lv-root .lv-compact-name {
+  align-self: baseline;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lv-compact-name.is-empty,
+.lv-compact-icon-name.is-empty,
+.lv-compact-panel-name.is-empty {
+  color: var(--lv-muted, hsl(0, 0%, 46%));
+}
+
+.lv-root .lv-compact-sub {
+  flex: none;
+  color: var(--lv-faint);
+  font-size: 0.88em;
+}
+
+/* small buttons at the end of a label (comp/CopyButton.js) */
+.lv-compact-tail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-right: -0.2em;
+}
+
+.lv-tool-button {
+  display: inline-flex;
+  padding: 0.16em;
+  border-radius: 4px;
+  color: var(--lv-muted, hsl(0, 0%, 46%));
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-tool-button svg { width: 1em; height: 1em; }
+.lv-tool-button:hover { background: hsla(0, 0%, 0%, 0.07); color: var(--lv-fg, hsl(0, 0%, 9%)); }
+.lv-tool-button.is-disabled { color: hsl(0, 0%, 78%); background: none; cursor: default; }
+.is-copied.lv-tool-button,
+.is-copied.lv-label-button > svg { color: hsl(145, 55%, 32%); }
+.is-refused.lv-tool-button,
+.is-refused.lv-label-button > svg { color: hsl(3, 70%, 44%); }
+
+/* its name typed where it stands: one line, the edge of the field seen */
+.lv-root .lv-compact-name:has(> .lv-label-input-box) { overflow: visible; }
+.lv-compact-name .lv-label-input-size {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- the icon: a tile near square, larger than a label ---------- */
+
+.lv-root .lv-compact-icon {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 112px;
+  height: 124px;
+  padding: 8px 6px 6px;
+  border: 1px solid var(--lv-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lv-fg) 1.65%, var(--lv-bg));
+  color: var(--lv-fg);
+  line-height: 1.3;
+  text-align: center;
+  vertical-align: middle;
+  white-space: normal;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-root .lv-compact-icon:hover { border-color: hsl(0, 0%, 78%); }
+
+/* its face: as large whatever it shows, so nothing moves when a picture comes */
+.lv-root .lv-compact-icon-face {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 7px;
+  color: var(--lv-muted);
+}
+
+.lv-root .lv-compact-icon-face > svg { width: 40px; height: 40px; }
+.lv-root .lv-compact-icon-face.is-picture { background: var(--lv-code-bg, hsl(0, 0%, 96%)); }
+.lv-root .lv-compact-icon-face.is-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lv-root .lv-compact-icon-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.lv-root .lv-compact-icon-sub {
+  max-width: 100%;
+  margin-top: auto;
+  overflow: hidden;
+  color: var(--lv-faint);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- the mark of a file: a page in the color of its kind ---------- */
+
+.lv-file-mark {
+  --lv-file-color: hsl(215, 14%, 52%);
+  position: relative;
+  display: inline-flex;
+  color: var(--lv-file-color);
+}
+
+.lv-file-mark.is-pdf { --lv-file-color: hsl(3, 68%, 50%); }
+.lv-file-mark.is-doc { --lv-file-color: hsl(214, 72%, 48%); }
+.lv-file-mark.is-sheet { --lv-file-color: hsl(145, 55%, 36%); }
+.lv-file-mark.is-slides { --lv-file-color: hsl(18, 80%, 50%); }
+.lv-file-mark.is-archive { --lv-file-color: hsl(38, 75%, 42%); }
+.lv-file-mark.is-image { --lv-file-color: hsl(178, 55%, 36%); }
+.lv-file-mark.is-audio { --lv-file-color: hsl(326, 55%, 48%); }
+.lv-file-mark.is-video { --lv-file-color: hsl(268, 50%, 54%); }
+.lv-file-mark.is-code { --lv-file-color: hsl(250, 40%, 52%); }
+
+.lv-file-mark svg { width: 1em; height: 1em; }
+.lv-file-mark.is-large svg { width: 44px; height: 44px; stroke-width: 1.6; }
+
+/* its kind written on it, in its color */
+.lv-file-mark-type {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--lv-file-color);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* ---------- what a press opens: a panel floating under it ---------- */
+
+.lv-float-panel.lv-compact-panel { padding: 8px 12px 10px; }
+
+.lv-compact-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.lv-compact-panel-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lv-compact-panel-body {
+  display: block;
+  line-height: 1.55;
+}
+
+.lv-compact-panel-body img {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: 6px;
+}
+
+.lv-compact-fact { color: hsl(0, 0%, 46%); font-size: 13px; }
+
+.lv-compact-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3em;
+  padding: 1px 7px;
+  border: 1px solid hsl(0, 0%, 84%);
+  border-radius: 5px;
+  background: #fff;
+  color: hsl(0, 0%, 9%);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-compact-button svg { width: 1em; height: 1em; }
+.lv-compact-button:hover { background: hsl(0, 0%, 96%); }
+.lv-compact-button.is-disabled { color: hsl(0, 0%, 64%); cursor: default; }
+.lv-compact-button.is-disabled:hover { background: #fff; }
+
+/* ---------- a thing of the text drawn compact ---------- */
+
+/* a picture as a label stands in the line as a word does; as an icon, as a picture does */
+.lv-root .lv-picture.is-label,
+.lv-root .lv-picture.is-label > .lv-picture-frame {
+  line-height: inherit;
+  vertical-align: baseline;
+}
+
+/* a file on its way (builtin/picture/picture-upload.js: fileUploadBegin): drawn as its label or its
+   icon will be, a spinning circle in place of its mark, so nothing moves when it comes */
+.lv-root .lv-file-upload {
+  display: inline-block;
+  vertical-align: baseline;
+}
+
+.lv-root .lv-file-upload .lv-compact-label,
+.lv-root .lv-file-upload .lv-compact-icon { cursor: default; }
+
+.lv-file-upload-spin {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  border: 2px solid hsla(0, 0%, 0%, 0.14);
+  border-top-color: var(--lv-accent, hsl(212, 70%, 42%));
+  border-radius: 50%;
+  animation: lv-picture-spin 0.8s linear infinite;
+}
+
+.lv-compact-icon-face .lv-file-upload-spin {
+  width: 26px;
+  height: 26px;
+  border-width: 2.5px;
+}
+
+.lv-root .lv-file-upload.is-failed .lv-compact-label,
+.lv-root .lv-file-upload.is-failed .lv-compact-icon { border-color: hsl(3, 70%, 62%); }
+
+.lv-root .lv-file-upload.is-failed .lv-compact-sub,
+.lv-root .lv-file-upload.is-failed .lv-compact-icon-sub { color: hsl(3, 70%, 44%); }
+
+/* its label or icon opened: the picture in a panel, its bar out of the way */
+.lv-root .lv-picture-frame.is-compact-open > .lv-picture-bar { display: none; }

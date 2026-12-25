@@ -23,6 +23,7 @@ import { syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { liveConfigGet } from './config.js';
 import { docPropGet } from './doc-prop.js';
+import { unitInsertSpecGet } from './unit.js';
 import { KIND_LAYER_BLOCK, KIND_LAYER_INLINE } from './kind.js';
 
 function frameContextGet(state) {
@@ -83,6 +84,9 @@ export const partTouchIs = (part, change) => (change.to > change.from
 const frameFilter = EditorState.changeFilter.of((transaction) => {
   if (!transaction.docChanged) return true;
   const changeList = changeListGet(transaction.changes);
+  // text put right beside a unit (pasted after a code block, where its frame ends) goes to
+  // a line of its own: no change of the frame (core/unit.js unitInsertFilter)
+  if (changeList.length === 1 && changeList[0].from === changeList[0].to && unitInsertSpecGet(transaction.startState, changeList[0].from, changeList[0].text)) return true;
   const rangeList = [];
   const seenSet = new Set();
   for (const change of changeList) {

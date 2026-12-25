@@ -6,6 +6,7 @@
 // (slashEffect.compEdit).
 // Design: code-mirror/doc/slash.md#components-in-the-menu
 
+import { compWideIs } from '../comp/comp-define.js';
 import { commentCompBlockWrite, commentCompWrite } from '../syntax/comment-comp.js';
 import { slashActionDefine, slashEffect } from './slash-grammar.js';
 
@@ -50,10 +51,11 @@ export function slashActionListOfCompGet(compByName) {
         const source = compSourceTextGet(compName, comp, { docFormat: context.format });
         if (!source) return slashEffect.cancel();
         // a piece in a line is followed by a space, so the caret stands apart
-        // from it and it is drawn at once
+        // from it and it is drawn at once; one that takes the row has no word after it
+        const isWide = compWideIs(comp, {});
         return comp.layout === 'inline'
-          ? slashEffect.replace(`${source.text} `, { caretOffset: source.caretOffset })
-          : slashEffect.block(source.text, { caretOffset: source.caretOffset });
+          ? slashEffect.replace(isWide ? source.text : `${source.text} `, { caretOffset: source.caretOffset, compEdited: comp.isNewEdited ? compName : '' })
+          : slashEffect.block(source.text, { caretOffset: source.caretOffset, isEditOpened: comp.isNewEdited, isLineAfterTaken: comp.form?.isLineAfterTaken === true });
       },
     }));
   }

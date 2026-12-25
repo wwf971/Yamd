@@ -1,0 +1,157 @@
+/* The grid (./grid.md): cells near square, a picture as large as fits its cell.
+   What works on a cell shows while the pointer is on it and takes no room. */
+
+.lv-root .lv-grid {
+  display: inline-grid;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 4px 0;
+  font-size: 0.92em;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+/* the words of its line, and its bullet, stand at its top, whatever its first cell holds */
+.lv-root .lv-comp-inline:has(> .lv-grid) { max-width: 100%; vertical-align: top; }
+
+.lv-root .lv-grid-cell {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  /* more text than fits makes its row taller; a picture never does */
+  aspect-ratio: 1 / var(--lv-grid-ratio, 1.1);
+  padding: 7px 9px;
+  border: 1px solid var(--lv-border);
+  border-radius: 8px;
+  background: var(--lv-bg);
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+/* as high as is set: the rows share that, whatever their cells would be */
+.lv-root .lv-grid.is-height-set { grid-auto-rows: 1fr; }
+.lv-root .lv-grid.is-height-set > .lv-grid-cell { aspect-ratio: auto; }
+
+/* nothing in a cell, or in its field, is wider than it: a label ends its name with "…". (the text of an
+   editor is as wide as the widest thing in it unless it is told that it may be narrower) */
+.lv-root .lv-grid-cell .cm-content,
+.lv-grid-field .cm-content { min-width: 0; }
+.lv-root .lv-grid-cell :is(.lv-comp-inline, .lv-compact-label),
+.lv-grid-field :is(.lv-comp-inline, .lv-compact-label) { max-width: 100%; }
+/* (beside a framed thing the editor keeps a hair for the caret: as wide as the cell it would go to a line of its own) */
+:is(.lv-grid-cell, .lv-grid-field):not(.is-tile) .lv-root .lv-comp-inline { max-width: calc(100% - 6px); }
+
+/* one thing shown as its icon: the tile is the cell. its frame is the cell's, its size the cell's (it is laid on
+   it, as a picture is: what stands between the two is placed nowhere). what it says gives way in a small one:
+   its facts first, then its mark. (no container query: Chromium loses the box of a grid in a line with one) */
+.lv-root .lv-grid-cell.is-tile :is(.lv-root, .lv-editor, .cm-editor, .cm-scroller, .cm-content, .cm-line, .lv-comp-inline) { position: static !important; }
+.lv-root .lv-grid-cell.is-tile .lv-compact-icon { position: absolute; inset: 4px; width: auto; height: auto; }
+.lv-root .lv-grid-cell.is-tile .lv-compact-icon.is-open { background: hsl(212, 70%, 96%); }
+/* in the field over the cell: where it stood (the cell's edge and its padding, on both sides) */
+.lv-grid-field.is-tile .lv-root .lv-compact-icon {
+  width: calc(var(--lv-field-width) - 10px);
+  height: calc(var(--lv-field-height) - 10px);
+}
+.lv-root .lv-grid-cell.is-tile { padding: 4px; }
+.lv-root .lv-grid-cell.is-tile .lv-compact-icon,
+.lv-grid-field.is-tile .lv-root .lv-compact-icon {
+  max-width: none;
+  padding: 4px 2px 2px;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  vertical-align: top;
+}
+:is(.lv-grid-cell, .lv-grid-field):not(.is-tile) .lv-root .lv-compact-icon { max-width: 100%; }
+:is(.lv-grid-cell, .lv-grid-field) .lv-root .lv-compact-icon > .lv-compact-icon-face { flex: 0 1 58px; min-height: 18px; max-width: 100%; }
+:is(.lv-grid-cell, .lv-grid-field) .lv-root .lv-compact-icon-face > .lv-file-mark { height: 100%; align-items: center; }
+:is(.lv-grid-cell, .lv-grid-field) .lv-root .lv-compact-icon-face > .lv-file-mark svg { height: 100%; max-height: 44px; }
+:is(.lv-grid-cell, .lv-grid-field) .lv-root .lv-compact-icon > .lv-compact-icon-name { flex: none; }
+:is(.lv-grid-cell, .lv-grid-field) .lv-root .lv-compact-icon > .lv-compact-icon-sub { flex: 0 10000 auto; min-height: 0; }
+
+.lv-root .lv-grid-cell.is-empty { border-style: dashed; background: none; }
+.lv-root .lv-grid.is-editable > .lv-grid-cell { cursor: text; }
+.lv-root .lv-grid.is-editable > .lv-grid-cell.is-picture { cursor: default; }
+.lv-root .lv-grid-cell.is-chosen { border-color: var(--lv-accent); box-shadow: 0 0 0 1px var(--lv-accent); }
+
+.lv-root .lv-grid-cell > .lv-grid-picture {
+  position: absolute;
+  inset: 4px;
+  display: block;
+  max-width: none;
+}
+
+.lv-root .lv-grid-cell > .lv-grid-picture > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.lv-root .lv-grid-missing,
+.lv-root .lv-grid-wait-name {
+  display: block;
+  color: var(--lv-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.lv-root .lv-grid-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  pointer-events: none;
+}
+.lv-root .lv-grid.is-editable:hover .lv-grid-hint,
+.lv-root .lv-grid.is-edited .lv-grid-hint { color: hsl(0, 0%, 84%); }
+.lv-root .lv-grid-cell.is-field .lv-grid-hint { display: none; }
+
+/* ---------- what works on a cell ---------- */
+
+.lv-root .lv-grid-tools {
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  right: 3px;
+  display: none;
+  align-items: center;
+  max-width: calc(100% - 6px);
+  border: 1px solid var(--lv-border);
+  border-radius: 6px;
+  background: var(--lv-bg);
+  box-shadow: 0 1px 3px hsla(0, 0%, 0%, 0.1);
+  line-height: 1;
+}
+.lv-root .lv-grid-cell:hover > .lv-grid-tools:not(:empty),
+.lv-root .lv-grid-cell.is-menu-open > .lv-grid-tools { display: inline-flex; }
+
+.lv-root .lv-grid-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  color: var(--lv-muted);
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+.lv-root .lv-grid-button svg { width: 14px; height: 14px; }
+.lv-root .lv-grid-button:hover { background: var(--lv-code-bg); color: var(--lv-fg); }
+
+body.lv-dragging .lv-grid-tools { display: none !important; }
+
+/* its columns and its rows, in its bar */
+.lv-root .lv-grid-size { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px 0 8px; }
+.lv-root .lv-grid-size .lv-num-field { gap: 0; margin-right: 4px; }
+.lv-root .lv-grid-size .lv-num-field-step { width: 17px; height: 18px; }
+.lv-root .lv-grid-size .lv-num-field-value { min-width: 24px; height: 18px; padding: 0 3px; line-height: 16px; text-align: center; }
+
+/* the field of a cell: as tall as the cell, its words from the top */
+.lv-line-field.lv-grid-field { border-radius: 8px; }

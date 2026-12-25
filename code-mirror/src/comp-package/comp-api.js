@@ -15,3 +15,11 @@ export { useCompBarSlot } from '../comp/CompFrame.jsx';
 export { SourceField } from '../comp/SourceField.jsx';
 export { FloatPanel } from '../comp/FloatPanel.js';
 export { useAssetUrl, assetUrlResolve } from '../comp/asset-url.js';
+// the compact views every thing shares (since version 2 of the host bridge)
+export { CompactLabel, CompactIcon, CompactPanel, CompactButton, FileMark, COMPACT_MARK } from '../comp/CompactView.js';
+export { VIEW_DEF, compactViewIs, fileKindOf, fileSizeText, fileNameOf } from '../comp/compact-view.js';
+// components that hold things written in one line, dragged into them and out of them (since version 3)
+export { LineField } from '../comp/LineField.jsx';
+export { useHoldZone } from '../drag/hold.js';
+export { lineElementListRead, lineElementWrite, lineTextSafe, lineTextPlainIs, lineTextWordsGet } from '../comp/line-element.js';
+export { langTextOf } from '../comp/LangText.js';

@@ -10,6 +10,9 @@
 
 import { kindDefine, part, KIND_LAYER_INLINE } from '../core/kind.js';
 import { liveEventEmit } from '../core/config.js';
+import { boxAloneIs } from '../core/text-place.js';
+import { lineTextWordsGet } from '../comp/line-element.js';
+import { LinkTile } from './LinkTile.js';
 
 const CLASS_SYNTAX = 'lv-syntax';
 
@@ -99,8 +102,25 @@ const kindLink = kindDefine({
   },
   frame: (thing) => ({ partList: [[thing.from, thing.data.textFrom], [thing.data.textTo, thing.to]], contentFrom: thing.data.textFrom, contentTo: thing.data.textTo }),
   link: (thing) => ({ href: thing.data.href, hrefFrom: thing.data.hrefFrom, hrefTo: thing.data.hrefTo, linkKind: 'link' }),
-  draw(thing) {
+  draw(thing, context) {
     const { textFrom, textTo, href } = thing.data;
+    // alone in a box, where the text is read: its tile, which fills the box; a press goes there
+    if (context.modeDef?.isReadOnly === true && boxAloneIs(context.state, thing.from, thing.to)) {
+      const words = lineTextWordsGet(context.textGet(textFrom, textTo));
+      return {
+        partList: [part.widget(thing.from, thing.to, {
+          type: 'linkTile',
+          key: JSON.stringify([href, words]),
+          className: 'lv-comp-inline lv-link-tile-unit',
+          isUnitInline: true,
+          Comp: LinkTile,
+          props: { data: { href, words } },
+          eventHandle: (eventType, eventData, { view }) => (eventType === 'linkOpen' ? linkFollow(view, { href, linkKind: 'link', isNewTab: eventData?.isNewTab === true }) : undefined),
+          textFallback: words,
+        })],
+        isChildSkipped: true,
+      };
+    }
     return [
       part.hide(thing.from, textFrom),
       part.mark(textFrom, textTo, { class: 'lv-link', attributes: { 'data-href': href } }),
@@ -172,10 +192,12 @@ const kindHtmlTag = kindDefine({
   draw: (thing) => [part.mark(thing.from, thing.to, { class: 'lv-tag' })],
 });
 
-// [ ] and [x] of a task: a box, from the moment it is written, with the
-// space after it. it leads the text of its item: the caret stands after it,
-// Backspace there takes it away whole, and nothing is typed inside it. a
-// press on it writes the other state into the text
+// [ ] and [x] of a task: a box, from the moment it is written, drawn with
+// the space after it. a box is one thing like a letter: the caret stands
+// before it and after it, nothing is typed inside it, Backspace right after
+// it (list/task-input.js) and Delete right before it take it away whole, and
+// it may be followed by nothing (Enter right after it cuts the item there,
+// list/task-input.js). a press on it writes the other state into the text
 const kindTaskMarker = kindDefine({
   name: 'taskMarker',
   layer: KIND_LAYER_INLINE,
@@ -202,7 +224,7 @@ const kindTaskMarker = kindDefine({
           view.dispatch({ changes: { from: pos + 1, to: pos + 2, insert: text[1] === ' ' ? 'x' : ' ' }, userEvent: 'input.task', filter: false });
         });
       },
-    }, { caret: 'after', isRemovable: true })];
+    })];
   },
 });
 
@@ -231,6 +253,30 @@ const kindWikiLink = kindDefine({
   },
 });
 
+// <br /> (and <br>, <br/>) in a line: a line break inside the line, the way
+// Markdown breaks a line where it has to stay one line (the cell of a table,
+// the text of a component written in a line). Its tag is never shown: it is
+// one place the caret steps over, and it is deleted whole. It is asked before
+// the kinds of tags (an HTML tag, a JSX tag), so it is put after them in a
+// config (live-config.js)
+export const LINE_BREAK_TAG = '<br />';
+export const lineBreakTagIs = (text) => /^<br\s*\/?>$/i.test(text);
+
+export const kindLineBreak = kindDefine({
+  name: 'lineBreak',
+  layer: KIND_LAYER_INLINE,
+  nodeList: ['HTMLTag', 'JsxSelfTag'],
+  read: (node, context) => (lineBreakTagIs(context.textGet(node.from, node.to)) ? {} : undefined),
+  draw: (thing) => [part.widget(thing.from, thing.to, {
+    type: 'lineBreak',
+    key: 'br',
+    className: 'lv-br',
+    domBuild(el) {
+      el.appendChild(document.createElement('br'));
+    },
+  })],
+});
+
 export const kindListInline = [
   kindStrong, kindEmphasis, kindUnderline, kindStrike, kindHighlight, kindCodeInline,
   kindLink, kindAutolink, kindUrl, kindEscape, kindComment, kindHtmlTag, kindTaskMarker, kindWikiLink,
@@ -247,7 +293,13 @@ export function linkPressHandle(event, view) {
   const href = el.getAttribute('data-href') || '';
   const linkKind = el.getAttribute('data-link-kind') || 'url';
   event.preventDefault();
-  const answer = liveEventEmit(view.state, 'linkOpen', { href, linkKind, isNewTab: event.metaKey || event.ctrlKey });
-  if (answer === undefined && linkKind === 'url' && /^(https?:|mailto:)/.test(href)) window.open(href, '_blank', 'noopener');
+  linkFollow(view, { href, linkKind, isNewTab: event.metaKey || event.ctrlKey });
   return true;
+}
+
+// a link followed: the host is told; one that answers nothing gets the browser's own opening of an address of the web
+export function linkFollow(view, { href, linkKind, isNewTab }) {
+  const answer = liveEventEmit(view.state, 'linkOpen', { href, linkKind, isNewTab });
+  if (answer === undefined && /^(https?:|mailto:)/.test(href)) window.open(href, '_blank', 'noopener');
+  return answer;
 }

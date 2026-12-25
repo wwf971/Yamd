@@ -37,3 +37,35 @@ test('a document of one line: a line break is a space', () => {
   const state = EditorState.create({ doc: 'a b', extensions: [liveOneLineExtension] });
   assert.equal(state.update({ changes: { from: 1, insert: '\nx\n' }, userEvent: 'input.paste' }).state.doc.toString(), 'a x  b');
 });
+
+test('a line of dashes typed under a paragraph is a rule, never the underline of a heading', () => {
+  assert.equal(typed('a\n§\nb\n', '-'), 'a\n\n-§\nb\n');
+  assert.equal(typed('a\n§', '='), 'a\n\n=§');
+  // under an item, "-" makes the next item
+  assert.equal(typed('- a\n§', '-'), '- a\n-§');
+  // after a blank line already: as it is
+  assert.equal(typed('a\n\n§', '-'), 'a\n\n-§');
+});
+
+test('in the source of a document, what is typed is written as it is', () => {
+  const state = testStateBuild('a\n', { mode: 'source' });
+  const next = state.update({ changes: { from: 2, insert: '-' }, selection: { anchor: 3 }, userEvent: 'input.type' }).state;
+  assert.equal(next.doc.toString(), 'a\n-');
+  const quote = testStateBuild('> q\n', { mode: 'source' });
+  assert.equal(quote.update({ changes: { from: 4, insert: 'x' }, userEvent: 'input.type' }).state.doc.toString(), '> q\nx');
+});
+
+test('a line of dashes made by Enter or by a deletion stays a rule', () => {
+  // Enter cutting "aaa-----" in two
+  const state = testStateBuild('aaaa\naaa-----\n');
+  const pos = state.doc.toString().indexOf('-');
+  const next = state.update({ changes: { from: pos, insert: '\n' }, selection: { anchor: pos + 1 }, userEvent: 'input' }).state;
+  assert.equal(next.doc.toString(), 'aaaa\naaa\n\n-----\n');
+  assert.equal(next.doc.lineAt(next.selection.main.head).text, '-----');
+  // the blank line between deleted
+  const rule = testStateBuild('a\n\n---\n');
+  assert.equal(rule.update({ changes: { from: 2, to: 3 }, userEvent: 'delete.backward' }).state.doc.toString(), 'a\n\n---\n');
+  // a heading underlined in the text as given is kept
+  const heading = testStateBuild('Title\n=====\n\ntext\n');
+  assert.equal(heading.update({ changes: { from: heading.doc.length, insert: 'x' }, userEvent: 'input.type' }).state.doc.toString(), 'Title\n=====\n\ntext\nx');
+});

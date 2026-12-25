@@ -5,8 +5,11 @@
 // that it loads without them (tests, a reader of the syntax tree).
 //
 //   isBuiltinCompIncluded   default true: the built-in components (the
-//                           formulas, the table) and their slash actions
-//                           (/math); a host's component of the same name
+//                           formulas, the table, the text panel, the link, the file,
+//                           the key-value table, the folder, the text to copy, the
+//                           password, the grid, the MDX block)
+//                           and their slash actions
+//                           (/math, /grid); a host's component of the same name
 //                           replaces one
 
 import { jsxLanguage } from '@codemirror/lang-javascript';
@@ -15,9 +18,24 @@ import { liveConfigBuild as liveConfigBaseBuild, syntaxMdxBuild } from './live-c
 import { mathCompByName } from './builtin/math/math-comp.js';
 import { mathSlashAction } from './builtin/math/math-form.js';
 import { tableCompByName } from './builtin/table/table-comp.js';
+import { labelCompByName } from './builtin/label/label-comp.js';
+import { fileCompByName } from './builtin/file/file-comp.js';
+import { keyValueCompByName } from './builtin/key-value/key-value-comp.js';
+import { folderCompByName } from './builtin/folder/folder-comp.js';
+import { copyValueCompByName } from './builtin/copy-value/copy-value-comp.js';
+import { gridCompByName } from './builtin/grid/grid-comp.js';
+import { gridSlashAction } from './builtin/grid/grid-options.js';
+import { mdxDocCompByName } from './builtin/mdx-doc/mdx-doc-comp.js';
+import { mdxBlockSlashAction } from './builtin/mdx-doc/mdx-doc-options.js';
 
-// the table is a component here: edited as a table, never as its text
-export const builtinCompByName = Object.freeze({ ...mathCompByName, ...tableCompByName });
+// the table is a component here: edited as a table, never as its text. The
+// text panel and the link: shown as a label in the line, or expanded. A file:
+// shown as a label or an icon (the compact views, comp/compact-view.js). A
+// key-value table and a folder, both written in one line (comp/line-element.js).
+// A text to copy and a password: labels with a button that copies them.
+// A grid: pictures and lines of text in cells near square.
+// An MDX block: a document of its own in the document.
+export const builtinCompByName = Object.freeze({ ...mathCompByName, ...tableCompByName, ...labelCompByName, ...fileCompByName, ...keyValueCompByName, ...folderCompByName, ...copyValueCompByName, ...gridCompByName, ...mdxDocCompByName });
 
 export function liveConfigBuild(options = {}) {
   const { isBuiltinCompIncluded = true, ...rest } = options;
@@ -25,7 +43,7 @@ export function liveConfigBuild(options = {}) {
     codeLanguageList: languages,
     ...rest,
     compByName: { ...(isBuiltinCompIncluded ? builtinCompByName : {}), ...(rest.compByName || {}) },
-    slashActionList: [...(isBuiltinCompIncluded ? [mathSlashAction] : []), ...(rest.slashActionList || [])],
+    slashActionList: [...(isBuiltinCompIncluded ? [mathSlashAction, gridSlashAction, mdxBlockSlashAction] : []), ...(rest.slashActionList || [])],
     syntaxList: [syntaxMdxBuild({ jsParser: jsxLanguage.parser }), ...(rest.syntaxList || [])],
   });
 }

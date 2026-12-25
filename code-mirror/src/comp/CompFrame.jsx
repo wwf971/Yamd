@@ -1,15 +1,20 @@
 import React from 'react';
 import { CompPropPanel } from './CompPropPanel.jsx';
+import { ViewMenu } from './ViewMenu.js';
+import { compactViewIs } from './compact-view.js';
 
 // What stands around a component of a document: nothing where the document
 // is only read; where it is edited, its bar, shown while the pointer is over
 // it, and all the while one of its own edits is open. The component itself
 // is the children. Design: code-mirror/doc/mdx.md#edit-modes
 //
-//   [label] [Full | Icon] [View | Cells | Grid] [Properties] [Source] [Remove] [tools of the open edit]
+//   [label] [Display ▾] [View | Cells | Grid] [Properties] [Source] [Remove] [tools of the open edit]
 //
-// - its views (how it is displayed: compDefine({ viewList })) are one switch:
-//   the one this instance is in is marked, a press on another writes it into
+// - the label of a component in a line drags it (drag/drag-session.js), also one whose own face takes
+//   every press (the cells of a key-value table)
+// - its views (how it is displayed: compDefine({ viewList })) are one button,
+//   Display, opening their list (ViewMenu.js): the one this instance is in is
+//   marked, a press on another writes it into
 //   its source
 // - its own edit modes are one switch of states: View (no edit open), then
 //   each mode; the one it is in is marked, a press on another opens it
@@ -36,6 +41,8 @@ export function useCompBarSlot() {
 export function CompFrame({ data, config, onEvent, children }) {
   const [slotEl, slotElSet] = React.useState(null);
   const [isPropOpen, isPropOpenSet] = React.useState(false);
+  // the list of its views open: the bar stays while it is
+  const [isViewMenuOpen, isViewMenuOpenSet] = React.useState(false);
   const barRef = React.useRef(null);
   if (config?.isReadOnly) return children;
   // a press on the bar is the bar's: the text keeps its selection
@@ -45,7 +52,7 @@ export function CompFrame({ data, config, onEvent, children }) {
     if (eventType) onEvent(eventType, eventData);
   };
   const modeList = config?.editModeList || [];
-  const ownList = modeList.filter((mode) => mode.name !== 'source');
+  const ownList = modeList.filter((mode) => mode.name !== 'source' && mode.isInBar !== false);
   const isSourceOffered = modeList.some((mode) => mode.name === 'source');
   const editMode = config?.editMode || '';
   const segList = ownList.length > 0 ? [{ name: '', label: 'View', description: 'drawn as it is read' }, ...ownList] : [];
@@ -54,23 +61,23 @@ export function CompFrame({ data, config, onEvent, children }) {
   return (
     <CompBarSlotContext.Provider value={slotEl}>
       {children}
-      <span ref={barRef} className={`lv-comp-bar${config?.isInline ? ' is-inline' : ''}${editMode ? ' is-editing' : ''}${isPropOpen ? ' is-open' : ''}`} contentEditable={false}>
-        <span className="lv-comp-bar-label">{config?.label || data?.compName}</span>
-        {viewList.length > 1 ? (
-          <span className="lv-comp-bar-seg" role="radiogroup" aria-label="Shown as" title="How it is shown">
-            {viewList.map((view) => (
-              <span
-                key={view.name}
-                className={`lv-comp-bar-seg-item${view.name === config.view ? ' is-selected' : ''}`}
-                role="radio"
-                aria-checked={view.name === config.view}
-                title={view.description || `Shown as: ${view.label}`}
-                onMouseDown={view.name === config.view ? press('') : press('viewSet', { view: view.name })}
-              >
-                {view.label}
-              </span>
-            ))}
+      {/* above a component in a line, and above one shown as a label or an icon (it would cover it) */}
+      <span ref={barRef} className={`lv-comp-bar${config?.isInline || compactViewIs(config?.view) ? ' is-inline' : ''}${editMode ? ' is-editing' : ''}${isPropOpen || isViewMenuOpen ? ' is-open' : ''}`} contentEditable={false}>
+        {config?.isInline ? (
+          <span className="lv-comp-bar-label is-handle" data-drag-handle="" title="Drag to move" onMouseDown={press('')}>
+            <span className="lv-grip-dots" aria-hidden="true" />
+            {config?.label || data?.compName}
           </span>
+        ) : <span className="lv-comp-bar-label">{config?.label || data?.compName}</span>}
+        {viewList.length > 1 ? (
+          <ViewMenu
+            data={{ viewList, view: config.view }}
+            config={{ className: 'lv-comp-bar-button' }}
+            onEvent={(eventType, eventData) => {
+              if (eventType === 'openChange') isViewMenuOpenSet(eventData.isOpen);
+              else if (eventType === 'viewChoose') onEvent('viewSet', { view: eventData.view });
+            }}
+          />
         ) : null}
         {segList.length > 0 ? (
           <span className="lv-comp-bar-seg" role="radiogroup" aria-label="Edit mode">

@@ -1,0 +1,12 @@
+/* A value to copy (./copy-value.md): the label every thing has (comp/compact-view.css),
+   its value typed where it stands, its buttons at its end. */
+
+.lv-root .lv-value-chip { cursor: text; }
+.lv-root .lv-value-chip.is-read { cursor: default; }
+.lv-root .lv-value-chip.lv-compact-label.is-editing {
+  border-color: var(--lv-accent);
+  background: #fff;
+}
+
+/* the field fills its place in the frame, which says that it is typed in */
+.lv-root .lv-value-chip .lv-label-input.is-value { background: none; box-shadow: none; }

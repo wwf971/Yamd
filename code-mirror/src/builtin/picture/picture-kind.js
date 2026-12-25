@@ -6,16 +6,26 @@
 //                        way (picture-upload.js), text typed beside a picture on a row of
 //                        its own put on a line of its own
 //
+// A picture with no image, `![alt]()`, is drawn as a place for one; an image is put into it by a
+// paste beside it, a drop on it, or its button (file-take/file-take.js pictureFill).
+//
 // A press on the picture puts the caret on the side of it the press was on,
 // drawn as tall as the picture (core/unit.js: a unit in a line); its source is
-// opened only by its Source button, in the room it took (core/source.js).
+// opened only by its Source button, in a field floating under the picture, the
+// picture staying where it is (PictureWidget.js, comp/SourceField.js).
 
 import { EditorState, Transaction } from '@codemirror/state';
 import { kindDefine, part, KIND_LAYER_INLINE, REVEAL_SOURCE } from '../../core/kind.js';
-import { CLASS_SYNTAX, unitSourceOpen } from '../../kind/kind-util.js';
+import { besideWordClassGet, CLASS_SYNTAX } from '../../kind/kind-util.js';
+import { VIEW_ICON, VIEW_LABEL } from '../../comp/compact-view.js';
 import { pictureIsRow } from './picture-alt.js';
-import { pictureAlignSpecGet, pictureFind, pictureRead, pictureRemoveSpecGet, pictureRowTypedSpecGet, pictureSizeSpecGet } from './picture-edit.js';
+import { pictureAlignSpecGet, pictureFind, pictureRead, pictureRemoveSpecGet, pictureRowTypedSpecGet, pictureSizeSpecGet, pictureSourceSpecGet, pictureSrcSpecGet, pictureViewSpecGet, pictureNameSpecGet } from './picture-edit.js';
 import { pictureLeadsLine, pictureUploadField } from './picture-upload.js';
+import { WAIT_PLACE_PICTURE, fileTakeGet, fileWaitListGet } from '../../file-take/file-wait.js';
+import { pictureFill } from '../../file-take/file-take.js';
+import { pictureFormListGet } from '../file/file-form.js';
+import { docPropGet } from '../../core/doc-prop.js';
+import { liveConfigGet } from '../../core/config.js';
 import { PictureWidget } from './PictureWidget.js';
 
 // what the picture's component asks of the document
@@ -33,14 +43,35 @@ function pictureEventHandle(eventType, eventData, { view, el }) {
     view.focus();
     return { code: 0 };
   }
+  // its Markdown, for its Source field
+  if (eventType === 'sourceGet') return { code: 0, data: { text: view.state.doc.sliceString(picture.from, picture.to) } };
   if (view.state.readOnly) return { code: -8, message: 'the document is only read' };
+  // an image chosen for it
+  if (eventType === 'fileTake') {
+    void pictureFill(view, picture.from, eventData?.file);
+    return { code: 0 };
+  }
   let spec = null;
   if (eventType === 'alignSet') spec = pictureAlignSpecGet(view.state, picture, eventData?.align);
   else if (eventType === 'sizeSet') spec = pictureSizeSpecGet(view.state, picture, eventData?.width ?? null, eventData?.height ?? null);
+  else if (eventType === 'viewSet') {
+    // as a file: another thing in its place (file/file-form.js)
+    const form = pictureFormListGet(picture, { format: docPropGet(view.state).format, compByName: liveConfigGet(view.state).compByName }).find((one) => one.name === eventData?.view);
+    spec = form ? { changes: { from: picture.from, to: picture.to, insert: form.text } } : pictureViewSpecGet(view.state, picture, eventData?.view);
+  }
+  else if (eventType === 'srcClear') spec = pictureSrcSpecGet(view.state, picture, '');
   else if (eventType === 'remove') spec = pictureRemoveSpecGet(view.state, picture);
-  else if (eventType === 'sourceOpen') {
-    unitSourceOpen(view, el, ['Image'], (found) => found.from + 2);
+  else if (eventType === 'nameSet') {
+    spec = pictureNameSpecGet(view.state, picture, eventData?.name);
+    if (!spec) return { code: 0 };
+    // named in its panel, which stays: the focus is not taken from it
+    view.dispatch({ ...spec, userEvent: 'input.picture', filter: false });
     return { code: 0 };
+  }
+  else if (eventType === 'sourceSet') {
+    spec = pictureSourceSpecGet(view.state, picture, eventData?.text);
+    // the same text: nothing written; the caret stays where it was
+    if (!spec) return { code: 0 };
   } else return { code: -1, message: `a picture does not know "${eventType}"` };
   // the editor's own writes: no filter holds them back
   view.dispatch({ ...spec, userEvent: eventType === 'remove' ? 'delete.picture' : 'input.picture', filter: false, scrollIntoView: true });
@@ -55,25 +86,35 @@ export const kindPicture = kindDefine({
   reveal: REVEAL_SOURCE,
   read(node, context) {
     const picture = pictureRead(node.node, context.state);
-    return picture ? { src: picture.src, alt: picture.alt, align: picture.align, width: picture.width, height: picture.height } : undefined;
+    return picture ? { src: picture.src, alt: picture.alt, align: picture.align, width: picture.width, height: picture.height, view: picture.view } : undefined;
   },
   draw(thing, context) {
     if (context.isRevealed) return { partList: [part.mark(thing.from, thing.to, { class: CLASS_SYNTAX })], isChildSkipped: true };
-    const { src, alt, align, width, height } = thing.data;
+    const { src, alt, align, width, height, view } = thing.data;
     const isRow = pictureIsRow(align);
+    // a compact view: its label stands in the line as a word does, its icon as a picture does
+    const viewClass = view === VIEW_LABEL ? ' is-label' : view === VIEW_ICON ? ' is-icon' : '';
     // leading its line (alone, or right after a list marker): its top on the bullet's row
     const isLeading = pictureLeadsLine(context.doc, thing.from);
     const isReadOnly = context.modeDef.isReadOnly === true;
+    // an image on its way into it: { previewUrl, name, message }
+    const wait = fileWaitListGet(context.state, thing.from).filter((one) => one.place === WAIT_PLACE_PICTURE).at(-1);
+    const isFileTaken = Boolean(fileTakeGet(context.state));
+    const formList = isReadOnly ? [] : pictureFormListGet({ src, alt }, { format: context.format, compByName: context.config.compByName });
+    // the spaces that end its line (one is written after a picture pasted) take no
+    // room: after a picture as wide as its line they would be an empty row under it
+    const lineTo = context.doc.lineAt(thing.to).to;
+    const isTail = !isRow && lineTo > thing.to && context.doc.sliceString(thing.to, lineTo).trim() === '';
     return {
-      partList: [part.widget(thing.from, thing.to, {
+      partList: [...(isTail ? [part.mark(thing.to, lineTo, { class: 'lv-picture-tail' })] : []), part.widget(thing.from, thing.to, {
         type: 'picture',
-        key: JSON.stringify([src, alt, align, width, height, isLeading, isReadOnly]),
-        className: `lv-picture${isRow ? ` is-row is-${align}` : ''}${isLeading ? ' is-leading' : ''}`,
+        key: JSON.stringify([src, alt, align, width, height, view, isLeading, isReadOnly, isFileTaken, formList.length, wait]),
+        className: `lv-picture${isRow ? ` is-row is-${align}` : ''}${isLeading ? ' is-leading' : ''}${viewClass}${isRow ? '' : besideWordClassGet(context, thing.from, thing.to)}`,
         attributes: { 'data-unit-inline': '' },
         // a unit in a line: the caret beside it is drawn as tall as it (core/unit.js)
         isUnitInline: true,
         Comp: PictureWidget,
-        props: { data: { src, alt, align, width, height }, config: { isReadOnly, mode: context.mode } },
+        props: { data: { src, alt, align, width, height, view, wait }, config: { isReadOnly, isFileTaken, formList, mode: context.mode } },
         eventHandle: pictureEventHandle,
         textFallback: alt || 'picture',
       })],

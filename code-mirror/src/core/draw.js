@@ -20,6 +20,7 @@ import { syntaxTree } from '@codemirror/language';
 import { Facet, StateField } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin } from '@codemirror/view';
 import { liveConfigFacet } from './config.js';
+import { inLineHoldField } from './in-line.js';
 import { docPropField, liveFocusField } from './doc-prop.js';
 import { KIND_LAYER_BLOCK, KIND_LAYER_INLINE, REVEAL_ALWAYS, REVEAL_LINE, REVEAL_NEVER, REVEAL_SOURCE } from './kind.js';
 import { liveSourceField, liveSourceIs } from './source.js';
@@ -27,7 +28,7 @@ import { compEditField } from '../comp/comp-edit.js';
 import { LiveWidget } from './widget.js';
 
 const layerEmpty = Object.freeze({
-  deco: Decoration.none, atomic: Decoration.none, coverList: [], unitList: [], unitInlineList: [], seamList: [], revealList: [], revealKey: '', thingList: [],
+  deco: Decoration.none, atomic: Decoration.none, coverList: [], unitList: [], unitInlineList: [], inLineList: [], seamList: [], revealList: [], revealKey: '', thingList: [],
 });
 
 // parts drawn that no node of the tree stands for (a component put at the
@@ -68,6 +69,7 @@ export const liveBlockField = StateField.define({
       || state.field(docPropField) !== startState.field(docPropField)
       || state.facet(liveConfigFacet) !== startState.facet(liveConfigFacet)
       || state.field(compEditField, false) !== startState.field(compEditField, false)
+      || state.field(inLineHoldField, false) !== startState.field(inLineHoldField, false)
       || drawDependChangedIs(state, startState)
     ) {
       return blockLayerBuild(state);
@@ -151,9 +153,17 @@ export function liveUnitListGet(state) {
   return state.field(liveBlockField, false)?.unitList || [];
 }
 
-// the units drawn in a line, of what is on screen (a picture): [{ from, to, type }]
+// the units drawn in a line, of what is on screen (a picture, a component; one
+// alone on its line is read as a block): [{ from, to, type }]
 export function liveInlineUnitListGet(view) {
-  return view.plugin(liveInlinePlugin)?.layer.unitInlineList || [];
+  const inBlockList = view.state.field(liveBlockField, false)?.unitInlineList || [];
+  const inLineList = view.plugin(liveInlinePlugin)?.layer.unitInlineList || [];
+  return inBlockList.length === 0 ? inLineList : [...inLineList, ...inBlockList];
+}
+
+// the blocks drawn in the line, in order: their places (core/in-line.js), each with its type
+export function liveInLineListGet(state) {
+  return state.field(liveBlockField, false)?.inLineList || [];
 }
 
 function blockLayerBuild(state) {
@@ -423,7 +433,7 @@ function decoBuild(partListRaw, state, isInlineLayer) {
       if (isInlineLayer && doc.lineAt(from).to < to) continue;
       decoList.push(Decoration.replace({}).range(from, to));
       atomicList.push(atomicMark.range(from, to));
-      seamList.push({ from, to, caret: item.caret === 'after' ? 'after' : 'before', isRemovable: item.isRemovable === true, isIndent: item.isIndent === true, isEndStop: item.isEndStop === true, stopList: item.stopList || [] });
+      seamList.push({ from, to, caret: item.caret === 'after' ? 'after' : 'before', isRemovable: item.isRemovable === true, isIndent: item.isIndent === true, isEndStop: item.isEndStop === true, isBlankLine: item.isBlankLine === true, isBeforeDash: item.isBeforeDash === true, stopList: item.stopList || [] });
     } else if (item.type === 'widget') {
       const widget = new LiveWidget(item.widget);
       if (to > from) {
@@ -468,6 +478,10 @@ function decoBuild(partListRaw, state, isInlineLayer) {
     unitInlineList: partList
       .filter((item) => item.type === 'widget' && item.to > item.from && item.widget.isUnitInline === true)
       .map((item) => ({ from: item.from, to: item.to, type: item.widget.type || '' })),
+    // blocks of lines of their own, drawn in the line of what they stand against
+    inLineList: partList
+      .filter((item) => item.type === 'widget' && item.widget.inLine)
+      .map((item) => ({ ...item.widget.inLine, type: item.widget.type || '' })),
   };
 }
 

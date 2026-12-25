@@ -6,8 +6,11 @@ export { liveConfigBuild } from './live-config-full.js';
 export {
   kindListDefault, syntaxListDefault, syntaxGfm, syntaxHighlight, syntaxUnderline, syntaxMath, syntaxWikiLink, syntaxFrontmatter, syntaxMdxBuild,
 } from './live-config.js';
-export { syntaxDefine, liveConfigGet } from './core/config.js';
+export { syntaxDefine, liveConfigGet, liveEventEmit } from './core/config.js';
 export { kindDefine, part, KIND_LAYER_BLOCK, KIND_LAYER_INLINE, REVEAL_NEVER, REVEAL_CARET, REVEAL_LINE, REVEAL_SOURCE } from './core/kind.js';
+// where a text stands when it is one line in a component, and whether a thing is alone in a box there: what a kind
+// of a host draws then may fill the box, as the editor's own link does (core/text-place.js)
+export { TEXT_PLACE_LINE, TEXT_PLACE_BOX, textPlaceGet, boxAloneIs } from './core/text-place.js';
 export { kindMarkedBuild } from './kind/kind-inline.js';
 // what a kind of a host needs to draw a unit of its own, as the editor draws a table
 // (doc/kind.md#a-unit-of-a-hosts-own): a widget in place of whole lines at its place in lists and
@@ -20,7 +23,8 @@ export { liveBlockThingListGet } from './core/draw.js';
 // components (doc/mdx.md, doc/comp-package.md)
 export { compDefine, compViewGet, compPropRead, COMP_EDIT_SOURCE, COMP_VIEW_PROP } from './comp/comp-define.js';
 export { useCompBarSlot } from './comp/CompFrame.jsx';
-export { SourceField } from './comp/SourceField.jsx';
+export { SourceField } from './comp/SourceField.js';
+export { LineField } from './comp/LineField.jsx';
 export { FloatPanel } from './comp/FloatPanel.js';
 export { useAssetUrl, assetUrlResolve } from './comp/asset-url.js';
 
@@ -37,12 +41,35 @@ export { slashActionDefine, slashEffect, slashItemMatchList } from './slash/slas
 export { frontmatterRead, frontmatterDataRead } from './syntax/syntax-frontmatter.js';
 export { FRONTMATTER_VIEW_BLOCK, FRONTMATTER_VIEW_HIDDEN } from './kind/kind-frontmatter.js';
 
+// what a component written in one line keeps between its tags (doc/mdx.md#a-component-holding-things-in-one-line)
+export { lineElementListRead, lineElementWrite, lineTextSafe, lineTextPlainIs, lineTextWordsGet } from './comp/line-element.js';
+// things dragged into a component, out of it and inside it (doc/drag.md)
+export { useHoldZone } from './drag/hold.js';
+// files a host hands over, as those pasted or dropped are taken (LiveEditor config.fileTake, doc/file-take.md)
+export { filesTake, fileTextGet } from './file-take/file-take.js';
+// what a host puts at the caret from outside the text: the caret first moved off the marks that begin a line
+export { caretTextPlaceSet } from './core/caret.js';
+// a press in the empty room a host has under the editor: the caret on the last line, over the press
+export { caretBelowPut } from './core/press-below.js';
+// the marks of the entries of a link in the right-click menu, for a host's link of its own (menuGet of a widget)
+export { MENU_ICON } from './menu/link-menu.js';
+export { textCopy } from './comp/CopyButton.js';
+// the language of a text of Chinese, Japanese or Korean (doc/text-lang.md)
+export { textLangOf, textLangRunListGet, langOfReader, LANG_JA, LANG_ZH_HANS, LANG_ZH_HANT, LANG_KO } from './core/text-lang.js';
+export { langTextOf } from './comp/LangText.js';
+
 // pictures: their display options, a picture on its way while a host uploads it (src/builtin/picture/picture.md)
-export { pictureAltRead, pictureAltWrite, PICTURE_ALIGN_LIST } from './builtin/picture/picture-alt.js';
-export { pictureUploadBegin, pictureUploadEnd, pictureUploadFail } from './builtin/picture/picture-upload.js';
+export { pictureAltRead, pictureAltWrite, PICTURE_ALIGN_LIST, PICTURE_VIEW_FULL, pictureViewList } from './builtin/picture/picture-alt.js';
+export { pictureUploadBegin, pictureUploadEnd, pictureUploadFail, fileUploadBegin, fileUploadEnd, fileUploadFail } from './builtin/picture/picture-upload.js';
+// the compact views every thing shares: a label, an icon (comp/compact-view.js); the file
+export { VIEW_LABEL, VIEW_ICON, VIEW_DEF, compactViewIs, fileKindOf, fileSizeText, fileNameOf, fileFactTextOf } from './comp/compact-view.js';
+export { CompactLabel, CompactIcon, CompactPanel, CompactButton, FileMark, COMPACT_MARK } from './comp/CompactView.js';
+export { FILE_LINK, fileLinkTextBuild } from './builtin/file/file-options.js';
+// the MDX block written in one line, where a fenced block cannot stand: its tag for a text (src/builtin/mdx-doc/mdx-doc.md#written-in-one-line)
+export { MDX_BLOCK, mdxBlockTextBuild, mdxBlockTextRead } from './builtin/mdx-doc/mdx-doc-options.js';
 
 // the code block and its views (src/builtin/code/code.md)
-export { codeViewList, CODE_VIEW_CARD, CODE_VIEW_PLAIN, CODE_VIEW_ICON } from './builtin/code/CodeLabel.js';
+export { codeViewList, CODE_VIEW_CARD, CODE_VIEW_PLAIN, CODE_VIEW_LABEL, CODE_VIEW_ICON } from './builtin/code/CodeLabel.js';
 export { fenceInfoRead, fenceInfoWrite } from './kind/kind-util.js';
 
 // text typed and not saved yet, kept in the browser (doc/README.md#drafts)

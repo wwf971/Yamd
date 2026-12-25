@@ -4,7 +4,7 @@ import { testStateBuild } from '../../test-util.js';
 import { codeBlockRemoveChangeGet, codeLeaveGet, codeLineNumbersGet, codeViewGet } from './code-kind.js';
 import { codePanelTextGet, codePanelTextRead } from './CodeIcon.js';
 import { fenceInfoRead, fenceInfoWrite, fenceRead } from '../../kind/kind-util.js';
-import { liveUnitListGet } from '../../core/draw.js';
+import { liveInLineListGet, liveUnitListGet } from '../../core/draw.js';
 import { liveConfigBuild } from '../../live-config.js';
 import { ensureSyntaxTree } from '@codemirror/language';
 
@@ -114,6 +114,7 @@ test('how a block is displayed: what its info says, else the config, else a card
   const fence = (info) => ({ optionByName: fenceInfoRead(info).optionByName });
   assert.equal(codeViewGet(fence('js'), {}), 'card');
   assert.equal(codeViewGet(fence('js view=icon'), {}), 'icon');
+  assert.equal(codeViewGet(fence('js view=label'), {}), 'label', 'the compact views every thing shares: label and icon');
   assert.equal(codeViewGet(fence('js view=plain'), { codeView: 'icon' }), 'plain');
   assert.equal(codeViewGet(fence('js'), { codeView: 'plain' }), 'plain');
   // a view nobody knows is not one
@@ -131,14 +132,17 @@ test('whether its lines are numbered, and from which number', () => {
   assert.deepEqual(codeLineNumbersGet(fence('js lineNumbers=many'), {}), { isOn: false, start: 1 });
 });
 
-test('the icon view is one unit in place of its lines; the other views are its lines', () => {
+test('the label and icon views are drawn in the line, one thing in place of its lines; the other views are its lines', () => {
   const unitOf = (text) => liveUnitListGet(testStateBuild(text)).map((unit) => [unit.type, Boolean(unit.isLines)]);
   assert.deepEqual(unitOf('```js\na\n```\n'), [['code', true]]);
   assert.deepEqual(unitOf('```js view=plain lineNumbers\na\n```\n'), [['code', true]]);
-  assert.deepEqual(unitOf('```js view=icon\na\n```\n'), [['codeIcon', false]]);
+  for (const view of ['icon', 'label']) {
+    assert.deepEqual(unitOf(`\`\`\`js view=${view}\na\n\`\`\`\n`), []);
+    assert.deepEqual(liveInLineListGet(testStateBuild(`\`\`\`js view=${view}\na\n\`\`\`\n`)).map((place) => place.type), ['codeIcon']);
+  }
   // the config says what holds where the info says nothing
   const state = testStateBuild('```js\na\n```\n', { config: liveConfigBuild({ codeView: 'icon' }) });
-  assert.deepEqual(liveUnitListGet(state).map((unit) => unit.type), ['codeIcon']);
+  assert.deepEqual(liveInLineListGet(state).map((place) => place.type), ['codeIcon']);
 });
 
 test('the block a tile opens in its panel: one fenced block, read back as code', () => {

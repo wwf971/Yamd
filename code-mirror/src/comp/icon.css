@@ -1,0 +1,74 @@
+/* The icons (comp/Icon.js) and the panel one is chosen in (comp/IconPicker.jsx;
+   drawn in the body, so it carries its own colors). */
+
+.lv-icon {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.lv-float-panel.lv-icon-picker { padding: 8px; }
+
+.lv-icon-picker-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid hsl(0, 0%, 86%);
+  border-radius: 6px;
+  color: hsl(0, 0%, 56%);
+}
+.lv-icon-picker-find:focus-within { border-color: hsl(212, 70%, 42%); }
+.lv-icon-picker-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: hsl(0, 0%, 9%);
+  font: inherit;
+  font-size: 13px;
+}
+
+.lv-icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  align-content: start;
+  gap: 1px;
+  /* as high with one icon found as with all: nothing under it jumps */
+  height: 255px;
+  margin: 7px 0;
+}
+
+.lv-icon-picker-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 31px;
+  border-radius: 6px;
+  color: hsl(0, 0%, 36%);
+  cursor: pointer;
+}
+.lv-icon-picker-item .lv-icon { width: 18px; height: 18px; }
+.lv-icon-picker-item:hover { background: hsl(0, 0%, 95%); color: hsl(0, 0%, 9%); }
+.lv-icon-picker-item.is-selected { background: hsl(212, 70%, 94%); color: hsl(212, 70%, 42%); }
+.lv-icon-picker-none { grid-column: 1 / -1; padding: 8px 4px; color: hsl(0, 0%, 46%); font-size: 13px; }
+
+.lv-icon-picker-default {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 -8px -8px;
+  padding: 7px 12px 8px;
+  border-top: 1px solid hsl(0, 0%, 90%);
+  color: hsl(0, 0%, 36%);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.lv-icon-picker-default:hover { background: hsl(0, 0%, 97%); color: hsl(0, 0%, 9%); }
+.lv-icon-picker-default.is-selected { color: hsl(212, 70%, 42%); }

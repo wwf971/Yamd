@@ -190,7 +190,36 @@ function jsxInlineParse(cx, next, pos) {
   const tag = jsxTagScan(cx.text, pos - cx.offset);
   if (!tag || tag.isIncomplete) return -1;
   const type = tag.type === JSX_TAG_SELF ? 'JsxSelfTag' : tag.type === JSX_TAG_OPEN ? 'JsxOpenTag' : 'JsxCloseTag';
+  if (tag.type === JSX_TAG_CLOSE) elementContentClose(cx, tag.name);
   return cx.addElement(cx.elt(type, pos, cx.offset + tag.to));
+}
+
+// What stands between the tags of an element is its own: a mark of a style
+// opened there closes there or is text, and none from outside closes in it
+// (as MDX reads it: a style never crosses a tag). So a lone "*" in an element
+// written in a line takes neither its closing tag nor its neighbours into an
+// emphasis, and the element stays one. Done as a link does it, at its end:
+// the marks met since the opening tag of that name are resolved among
+// themselves, the elements put back as they stood
+function elementContentClose(cx, name) {
+  const { parts } = cx;
+  const typeOpen = cx.parser.getNodeType('JsxOpenTag');
+  const typeClose = cx.parser.getNodeType('JsxCloseTag');
+  let depth = 0;
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index];
+    if (!part || (part.type !== typeOpen && part.type !== typeClose)) continue;
+    const tag = jsxTagScan(cx.text, part.from - cx.offset);
+    if (!tag || tag.name !== name) continue;
+    if (part.type === typeClose) {
+      depth += 1;
+    } else if (depth > 0) {
+      depth -= 1;
+    } else {
+      for (const element of cx.takeContent(index)) cx.addElement(element);
+      return;
+    }
+  }
 }
 
 function expressionInlineParse(cx, next, pos) {

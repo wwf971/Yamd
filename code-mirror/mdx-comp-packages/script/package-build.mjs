@@ -34,12 +34,20 @@ const require = createRequire(import.meta.url);
 export async function hostOfNodeInstall() {
   if (globalThis[COMP_HOST_KEY]) return;
   const srcOf = (file) => import(pathToFileURL(path.resolve(DIR_PACKAGES, '../src', file)).href);
-  const [define, slash, float, asset] = await Promise.all([srcOf('comp/comp-define.js'), srcOf('slash/slash-grammar.js'), srcOf('comp/FloatPanel.js'), srcOf('comp/asset-url.js')]);
+  const [define, slash, float, asset, compactDraw, compact, line, lang] = await Promise.all([
+    srcOf('comp/comp-define.js'), srcOf('slash/slash-grammar.js'), srcOf('comp/FloatPanel.js'), srcOf('comp/asset-url.js'), srcOf('comp/CompactView.js'), srcOf('comp/compact-view.js'),
+    srcOf('comp/line-element.js'), srcOf('comp/LangText.js'),
+  ]);
   const api = {
     compDefine: define.compDefine, compViewGet: define.compViewGet, compPropRead: define.compPropRead,
     slashActionDefine: slash.slashActionDefine, slashEffect: slash.slashEffect, slashItemMatchList: slash.slashItemMatchList,
     useCompBarSlot: () => null, SourceField: () => null, FloatPanel: float.FloatPanel,
     useAssetUrl: asset.useAssetUrl, assetUrlResolve: asset.assetUrlResolve,
+    CompactLabel: compactDraw.CompactLabel, CompactIcon: compactDraw.CompactIcon, CompactPanel: compactDraw.CompactPanel, CompactButton: compactDraw.CompactButton,
+    FileMark: compactDraw.FileMark, COMPACT_MARK: compactDraw.COMPACT_MARK,
+    VIEW_DEF: compact.VIEW_DEF, compactViewIs: compact.compactViewIs, fileKindOf: compact.fileKindOf, fileSizeText: compact.fileSizeText, fileNameOf: compact.fileNameOf,
+    LineField: () => null, useHoldZone: () => {}, langTextOf: lang.langTextOf,
+    lineElementListRead: line.lineElementListRead, lineElementWrite: line.lineElementWrite, lineTextSafe: line.lineTextSafe, lineTextPlainIs: line.lineTextPlainIs, lineTextWordsGet: line.lineTextWordsGet,
   };
   const missing = COMP_API_NAME_LIST.filter((name) => !(name in api));
   if (missing.length > 0) throw new Error(`the host bridge of this script lacks ${missing.join(', ')}`);

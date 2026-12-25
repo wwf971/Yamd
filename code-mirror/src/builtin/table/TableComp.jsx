@@ -1,12 +1,14 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Prec } from '@codemirror/state';
-import { keymap } from '@codemirror/view';
 import { useCompBarSlot } from '../../comp/CompFrame.jsx';
-import { liveOneLineExtension } from '../../core/one-line.js';
+import { ARROW_NAME_BY_KEY, caretAtOf } from '../../comp/caret-edge.js';
+import { LineField } from '../../comp/LineField.jsx';
+import { langTextOf } from '../../comp/LangText.js';
+import { TableHandles } from './TableHandles.jsx';
+import { TableWidthPanel } from './TablePanel.jsx';
 import {
   tableAlignSet, tableCellSet, tableColInsert, tableColRemove, tableColRemoveProblem, tableModelRead, tableModelWrite,
-  tableRowInsert, tableRowRemove, tableRowRemoveProblem,
+  tableRowInsert, tableRowRemove, tableRowRemoveProblem, tableTemplateGet, tableWidthPropsGet, TABLE_FULL,
 } from './table-model.js';
 
 // A table, written as a GFM table and drawn as one. It is never edited as
@@ -15,7 +17,7 @@ import {
 //
 //   cells   (default; a press on a cell opens it) a field over the cell pressed,
 //           as large as the cell: an editor of the document's own, of one line
-//           (core/one-line.js), where the cell's Markdown is typed and drawn as
+//           (comp/LineField.jsx), where the cell's Markdown is typed and drawn as
 //           it is typed (styles, a formula, a component of one line, by keys,
 //           the style bar and the slash menu); the table follows it. Tab and
 //           Shift + Tab to the next and the cell before (Tab at the last cell: a
@@ -25,23 +27,32 @@ import {
 //           its row and its column: rows and columns put before and after it,
 //           taken away, the alignment of the column
 //
+// In both, and while it is only looked at: rows and columns are moved, and
+// columns made wider, by the pointer (TableHandles.jsx); how wide it is, by
+// Width in its bar (TablePanel.jsx). It is drawn as a grid, whose tracks are
+// the widths of its columns.
+//
 // Design: ./table.md
 //
-//   data     { raw, parsed }   the text of the table; whether each cell is plain text
+//   data     { raw, props, parsed }   the text of the table; its widths (width, cols);
+//            whether each cell is plain text
 //   config   { editMode, isReadOnly, ChildrenRender, ChildrenEdit }
 //            a cell that holds Markdown is drawn by ChildrenRender, the way the
 //            document draws it; the field of a cell is a ChildrenEdit
-//   onEvent  ('editOpen', { mode }) ('editEnd') ('rawChange', { raw })
+//   onEvent  ('editOpen', { mode }) ('editEnd') ('rawChange', { raw, props })
 
 export const TABLE_EDIT_CELLS = 'cells';
 export const TABLE_EDIT_GRID = 'grid';
 
+const CELL_KEY = Object.freeze({ Enter: 'below', Tab: 'next', 'Shift-Tab': 'previous', Escape: 'cancel' });
+
 const cellClamp = (cell, model) => (cell
-  ? { row: Math.min(cell.row, model.rowList.length - 1), col: Math.min(cell.col, model.alignList.length - 1) }
+  ? { ...cell, row: Math.min(cell.row, model.rowList.length - 1), col: Math.min(cell.col, model.alignList.length - 1) }
   : null);
 
 export function TableComp({ data, config, onEvent }) {
-  const model = React.useMemo(() => tableModelRead(data.raw), [data.raw]);
+  const { width: widthProp, cols: colsProp } = data.props || {};
+  const model = React.useMemo(() => tableModelRead(data.raw, { width: widthProp, cols: colsProp }), [data.raw, widthProp, colsProp]);
   const editMode = config.isReadOnly ? '' : config.editMode || '';
   const isCells = editMode === TABLE_EDIT_CELLS;
   const isGrid = editMode === TABLE_EDIT_GRID;
@@ -51,17 +62,33 @@ export function TableComp({ data, config, onEvent }) {
   // a cell pressed while the table is read: its field opens with the mode
   const cellPendingRef = React.useRef(null);
   const tableRef = React.useRef(null);
+  const boxRef = React.useRef(null);
+  const scrollRef = React.useRef(null);
+  const [hover, hoverSet] = React.useState(null);
   const slotEl = useCompBarSlot();
 
   React.useEffect(() => {
-    if (isCells) cellSet((now) => cellPendingRef.current || now || { row: 0, col: 0 });
+    // read now: the state may be worked out after this effect has ended
+    const cellPending = cellPendingRef.current;
+    if (isCells) cellSet((now) => cellPending || now || { row: 0, col: 0 });
     else if (!isGrid) cellSet(null);
     cellPendingRef.current = null;
   }, [isCells, isGrid]);
 
   const write = (modelNext) => {
     const raw = tableModelWrite(modelNext);
-    if (raw !== data.raw) onEvent('rawChange', { raw });
+    const props = tableWidthPropsGet(modelNext);
+    if (raw !== data.raw || props.width !== widthProp || props.cols !== colsProp) onEvent('rawChange', { raw, props });
+  };
+  // the cell under the pointer: its row and its column show their handles
+  const hoverRead = (event) => {
+    if (document.body.classList.contains('lv-dragging')) return;
+    const el = event.target instanceof Element ? event.target.closest('[data-row]') : null;
+    // on a handle or an edge: as it was
+    if (!el || !tableRef.current?.contains(el)) return;
+    const row = Number(el.dataset.row);
+    const col = Number(el.dataset.col);
+    hoverSet((now) => (now && now.row === row && now.col === col ? now : { row, col }));
   };
 
   const cellPress = (row, col) => (event) => {
@@ -95,43 +122,67 @@ export function TableComp({ data, config, onEvent }) {
         style={model.alignList[col] ? { textAlign: model.alignList[col] } : undefined}
         onMouseDown={cellPress(row, col)}
       >
-        {text === '' ? '\u00a0' : isMarkdown ? <config.ChildrenRender text={text} className="lv-cell" /> : text}
+        {text === '' ? '\u00a0' : isMarkdown ? <config.ChildrenRender text={text} textPlace="line" className="lv-cell" /> : langTextOf(text, config.langNear)}
       </Tag>
     );
   };
 
   return (
-    <div className={`lv-table lv-table-comp${editMode ? ` is-${editMode}` : ''}`} title={editMode || config.isReadOnly ? undefined : 'Press a cell to type in it'}>
-      <table ref={tableRef}>
-        <thead><tr>{header.map((text, col) => cellRender(text, 0, col))}</tr></thead>
-        <tbody>
-          {body.map((cellList, index) => <tr key={index}>{cellList.map((text, col) => cellRender(text, index + 1, col))}</tr>)}
-        </tbody>
-      </table>
+    <div
+      ref={boxRef}
+      className={`lv-table lv-table-comp${editMode ? ` is-${editMode}` : ''}`}
+      style={model.width === TABLE_FULL ? { width: '100%' } : typeof model.width === 'number' ? { width: `${model.width}px` } : undefined}
+    >
+      <div ref={scrollRef} className="lv-table-scroll" onMouseMove={config.isReadOnly ? undefined : hoverRead} onMouseLeave={() => hoverSet(null)}>
+        <div className="lv-table-body">
+          <table ref={tableRef} style={{ gridTemplateColumns: tableTemplateGet(model.widthList) }} title={editMode || config.isReadOnly ? undefined : 'Press a cell to type in it'}>
+            <thead><tr>{header.map((text, col) => cellRender(text, 0, col))}</tr></thead>
+            <tbody>
+              {body.map((cellList, index) => <tr key={index}>{cellList.map((text, col) => cellRender(text, index + 1, col))}</tr>)}
+            </tbody>
+          </table>
+          {config.isReadOnly ? null : <TableHandles model={model} config={{ tableRef, boxRef, scrollRef, cell }} hover={hover} onModel={write} />}
+        </div>
+      </div>
       {isCells && cell ? (
-        <CellField
+        <LineField
           key={`${cell.row}/${cell.col}`}
-          tableRef={tableRef}
-          cell={cell}
-          text={model.rowList[cell.row][cell.col]}
-          ChildrenEdit={config.ChildrenEdit}
+          data={{ text: model.rowList[cell.row][cell.col] }}
+          config={{
+            anchorGet: () => tableRef.current?.querySelector(`[data-row="${cell.row}"][data-col="${cell.col}"]`),
+            ChildrenEdit: config.ChildrenEdit,
+            className: 'lv-table-field',
+            keyEventByKey: CELL_KEY,
+            // past the last cell: out of the table
+            edgeKeyByKey: ARROW_NAME_BY_KEY,
+            caretAt: cell.caretAt,
+            // the bar of the table stands above its first row: the style bar of
+            // a cell there goes below it, so it never covers the bar
+            barSide: cell.row === 0 ? 'below' : 'above',
+          }}
           onEvent={(eventType, eventData) => {
-            if (eventType === 'textChange') write(tableCellSet(model, cell.row, cell.col, eventData.text));
-            else if (eventType === 'move') {
-              const next = cellNextGet(model, cell, eventData.direction);
-              if (next === 'rowNew') {
+            if (eventType === 'leave') onEvent('editEnd', {});
+            else if (eventType === 'textChange') write(tableCellSet(model, cell.row, cell.col, eventData.text));
+            else if (eventData.name === 'cancel') {
+              // the cell back as it was when its field opened
+              write(tableCellSet(model, cell.row, cell.col, eventData.textOpen));
+              onEvent('editEnd', {});
+            } else {
+              const next = cellNextGet(model, cell, eventData.name);
+              if (next === 'before' || next === 'after') {
+                onEvent('editEnd', { side: next });
+              } else if (next === 'rowNew') {
                 write(tableRowInsert(model, model.rowList.length));
                 cellSet({ row: model.rowList.length, col: 0 });
               } else {
-                cellSet(next);
+                cellSet({ ...next, caretAt: caretAtOf(eventData.name, eventData.x) });
               }
-            } else if (eventType === 'cancel') {
-              write(tableCellSet(model, cell.row, cell.col, eventData.text));
-              onEvent('editEnd', {});
             }
+            return undefined;
           }}
         />
       ) : null}
+      {slotEl ? createPortal(<WidthTool model={model} tableRef={tableRef} onModel={write} />, slotEl) : null}
       {isGrid && slotEl ? createPortal(<GridTools model={model} cell={cell} onModel={(modelNext, cellNext) => {
         write(modelNext);
         if (cellNext !== undefined) cellSet(cellNext);
@@ -140,8 +191,9 @@ export function TableComp({ data, config, onEvent }) {
   );
 }
 
-// the cell a key goes to from a cell: { row, col }, null (the field closes),
-// or 'rowNew' (Tab at the last cell: a new row, its first cell)
+// the cell a key goes to from a cell: { row, col }, 'before' or 'after' (out of
+// the table, on that side), or 'rowNew' (Tab at the last cell: a new row, its
+// first cell). The arrow keys go as a text is read: past the end of a row to the next
 function cellNextGet(model, cell, direction) {
   const rowCount = model.rowList.length;
   const colCount = model.alignList.length;
@@ -153,113 +205,49 @@ function cellNextGet(model, cell, direction) {
     if (cell.col > 0) return { row: cell.row, col: cell.col - 1 };
     return cell.row > 0 ? { row: cell.row - 1, col: colCount - 1 } : cell;
   }
-  if (direction === 'down') return cell.row + 1 < rowCount ? { row: cell.row + 1, col: cell.col } : null;
-  if (direction === 'up') return cell.row > 0 ? { row: cell.row - 1, col: cell.col } : cell;
+  if (direction === 'down' || direction === 'below') return cell.row + 1 < rowCount ? { row: cell.row + 1, col: cell.col } : 'after';
+  if (direction === 'up') return cell.row > 0 ? { row: cell.row - 1, col: cell.col } : 'before';
+  if (direction === 'left' || direction === 'right') {
+    const order = cell.row * colCount + cell.col + (direction === 'right' ? 1 : -1);
+    if (order < 0) return 'before';
+    return order < rowCount * colCount ? { row: Math.floor(order / colCount), col: order % colCount } : 'after';
+  }
   return cell;
 }
 
-// the field of a cell: over the cell, as large as it (and wider as what is
-// typed needs it, over what is beside it), in its face, so that opening it
-// moves nothing. an editor of the document's own, of one
-// line: what is typed is drawn as the document draws it, and written at once
-// (the table follows it, and the field follows the cell)
-function CellField({ tableRef, cell, text, ChildrenEdit, onEvent }) {
-  const [place, placeSet] = React.useState(null);
-  const [draft, draftSet] = React.useState(text);
-  const viewRef = React.useRef(null);
-  const onEventRef = React.useRef(onEvent);
-  onEventRef.current = onEvent;
-  // the text of the cell when its field opened: Escape puts it back
-  const textOpenRef = React.useRef(text);
-
-  React.useLayoutEffect(() => {
-    let frame = 0;
-    let placeLast = '';
-    const follow = () => {
-      const cellEl = tableRef.current?.querySelector(`[data-row="${cell.row}"][data-col="${cell.col}"]`);
-      if (cellEl) {
-        const rect = cellEl.getBoundingClientRect();
-        const style = getComputedStyle(cellEl);
-        const next = {
-          left: rect.left, top: rect.top, minWidth: rect.width, minHeight: rect.height,
-          font: style.font, padding: style.padding, textAlign: style.textAlign,
-        };
-        const key = JSON.stringify(next);
-        if (key !== placeLast) {
-          placeLast = key;
-          placeSet(next);
-        }
-      }
-      frame = requestAnimationFrame(follow);
-    };
-    follow();
-    return () => cancelAnimationFrame(frame);
-  }, [tableRef, cell.row, cell.col]);
-
-  // the keys of a cell, after those of the editor (an open slash menu keeps
-  // its own): the cells around it, and Escape
-  const extensionList = React.useMemo(() => {
-    const move = (direction) => () => {
-      onEventRef.current('move', { direction });
-      return true;
-    };
-    const cancel = () => {
-      onEventRef.current('cancel', { text: textOpenRef.current });
-      return true;
-    };
-    return [liveOneLineExtension, Prec.highest(keymap.of([
-      { key: 'Enter', run: move('down') },
-      { key: 'ArrowDown', run: move('down') },
-      { key: 'ArrowUp', run: move('up') },
-      { key: 'Tab', run: move('next'), shift: move('previous') },
-      { key: 'Escape', run: cancel },
-    ]))];
-  }, []);
-
-  // focused once placed, its text selected: what is typed takes its place
-  const isPlaced = Boolean(place);
+// Width, in the bar of the table: how wide the table is
+function WidthTool({ model, tableRef, onModel }) {
+  const [isOpen, isOpenSet] = React.useState(false);
+  const buttonRef = React.useRef(null);
+  // read once the table is drawn at what was just set, and when its place changes
+  const [widthShown, widthShownSet] = React.useState(0);
+  const measure = React.useCallback(() => { widthShownSet(tableRef.current?.getBoundingClientRect().width || 0); }, [tableRef]);
+  React.useLayoutEffect(() => { if (isOpen) measure(); });
   React.useEffect(() => {
-    const view = viewRef.current;
-    if (!isPlaced || !view) return;
-    view.focus();
-    view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
-  }, [isPlaced]);
-
-  if (!ChildrenEdit) return null;
-  return createPortal(
-    <div
-      className="lv-table-field"
-      style={place ? {
-        left: place.left, top: place.top, minWidth: place.minWidth, minHeight: place.minHeight,
-        font: place.font, padding: place.padding, textAlign: place.textAlign,
-      } : { visibility: 'hidden' }}
-      onMouseDown={(event) => {
-        event.stopPropagation();
-        // a press on the field beside its text: the caret at the nearest place
-        // of the text, the focus kept in the field
-        const view = viewRef.current;
-        if (!view || view.contentDOM.contains(event.target)) return;
-        event.preventDefault();
-        view.focus();
-        const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }, false);
-        view.dispatch({ selection: { anchor: pos ?? view.state.doc.length }, userEvent: 'select.pointer' });
-      }}
-    >
-      <ChildrenEdit
-        text={draft}
-        className="lv-cell lv-cell-editor"
-        extensionList={extensionList}
-        onEvent={(eventType, eventData) => {
-          if (eventType === 'viewReady') {
-            viewRef.current = eventData.view;
-          } else if (eventType === 'textChange') {
-            draftSet(eventData.text);
-            onEventRef.current('textChange', { text: eventData.text });
-          }
+    if (!isOpen || !tableRef.current) return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(tableRef.current);
+    return () => observer.disconnect();
+  }, [isOpen, measure, tableRef]);
+  return (
+    <>
+      <span
+        ref={buttonRef}
+        className={`lv-comp-bar-button lv-table-width-button${isOpen ? ' is-open is-selected' : ''}`}
+        role="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        title="How wide the table is"
+        onMouseDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          isOpenSet((value) => !value);
         }}
-      />
-    </div>,
-    document.body,
+      >
+        Width
+      </span>
+      {isOpen ? <TableWidthPanel model={model} widthShown={widthShown} anchorRef={buttonRef} onModel={onModel} onClose={() => isOpenSet(false)} /> : null}
+    </>
   );
 }
 

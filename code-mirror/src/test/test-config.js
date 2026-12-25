@@ -1,6 +1,8 @@
 // The configs of the tests: the default config with the components of the
 // test documents, and what single tests add to show how a host extends it.
 
+import { createElement as h, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { tags } from '@lezer/highlight';
 import { liveConfigBuild } from '../live-config-full.js';
 import { syntaxFrontmatter, syntaxWikiLink } from '../live-config.js';
@@ -11,11 +13,27 @@ import { modeDefine, modeListDefault } from '../core/doc-prop.js';
 import { demoCompByName } from './DemoComp.jsx';
 import { testAssetUrlGet } from './test-asset.js';
 
-export const testConfig = liveConfigBuild({ compByName: demoCompByName });
+// a host that keeps the files named asset:hosted-…: their names as it says them, and a menu of its own,
+// drawn at the end of the page (src/comp/host-file.js)
+const testHostFile = {
+  isOf: (src) => String(src).startsWith('asset:hosted-'),
+  // its menu opens the file: the editor offers no Open beside it
+  isOpenInMenu: () => true,
+  NameComp: ({ src, name }) => h('span', { className: 'cmt-host-name' }, `${name} (the file: ${String(src).slice('asset:hosted-'.length)})`),
+  MenuComp({ place, onOpenChange, onClose }) {
+    const [isOpen, isOpenSet] = useState(false);
+    const openSet = (isNext) => { isOpenSet(isNext); onOpenChange?.(isNext); };
+    // (the menu beside its button, not in it: a press in it is none of the button)
+    return h('span', null, h('span', { className: 'cmt-host-menu-button', role: 'button', 'data-place': place, onMouseDown: (event) => { event.preventDefault(); event.stopPropagation(); openSet(!isOpen); } }, '…'),
+      isOpen ? createPortal(h('div', { className: 'cmt-host-menu', 'data-lv-float-part': '', style: { position: 'fixed', left: 8, top: 8, zIndex: 2000, padding: 8, background: '#fff', border: '1px solid #999' } },
+        h('button', { type: 'button', onClick: () => { document.body.dataset.hostMenu = 'stay'; } }, 'Stay'),
+        h('button', { type: 'button', onClick: () => { openSet(false); onClose(); } }, 'Done')), document.body) : null);
+  },
+};
 
-// ---- the test Pictures: pictures of the test page's own files, looked up a moment later ----
-export const testConfigPicture = liveConfigBuild({ compByName: demoCompByName, assetUrlGet: testAssetUrlGet });
-
+// the files a test document names are looked up a moment later, as a host that has to ask does
+const testOptions = { compByName: demoCompByName, assetUrlGet: (src) => testAssetUrlGet(testHostFile.isOf(src) ? src.replace('hosted-', '') : src), hostFile: testHostFile };
+export const testConfig = liveConfigBuild(testOptions);
 // ---- the test Modes: a mode of the host, and a kind drawn by mode ----
 
 // %%a note%%: a syntax of the test
@@ -69,6 +87,7 @@ const modeReview = modeDefine({
 
 export const testConfigMode = liveConfigBuild({
   compByName: demoCompByName,
+  assetUrlGet: testAssetUrlGet,
   syntaxList: [noteSyntax],
   kindList: [kindNote],
   modeList: [...modeListDefault, modeReview],
@@ -111,6 +130,7 @@ const kindHeadingPlain = kindDefine({
 
 export const testConfigKind = liveConfigBuild({
   compByName: demoCompByName,
+  assetUrlGet: testAssetUrlGet,
   syntaxList: [mentionSyntax, syntaxWikiLink],
   kindList: [kindMention, kindHeadingPlain],
 });
@@ -151,6 +171,7 @@ const noteLinkAction = slashActionDefine({
 
 export const testConfigTrigger = liveConfigBuild({
   compByName: demoCompByName,
+  assetUrlGet: testAssetUrlGet,
   syntaxList: [syntaxWikiLink],
   slashActionList: [noteLinkAction],
   slashTriggerList: [{ text: '[[', action: 'link', endList: [']'] }],
@@ -158,4 +179,4 @@ export const testConfigTrigger = liveConfigBuild({
 
 // ---- the test Properties: frontmatter turned on ----
 
-export const testConfigFrontmatter = liveConfigBuild({ compByName: demoCompByName, syntaxList: [syntaxFrontmatter] });
+export const testConfigFrontmatter = liveConfigBuild({ compByName: demoCompByName, assetUrlGet: testAssetUrlGet, syntaxList: [syntaxFrontmatter] });

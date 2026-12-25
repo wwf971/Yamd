@@ -1,0 +1,348 @@
+/* The folder (./folder.md): a tree drawn as a file manager draws one, the look
+   of the compact tree of the Material UI kit: rows of 28 px, a narrow place for
+   the arrow of a folder, an outlined icon of 16 px, the name right after it, 16 px
+   further in a level, no lines. What works on a row shows while the pointer is
+   over it and takes no room. */
+
+.lv-root .lv-folder {
+  --lv-folder-step-px: 16;
+  --lv-folder-hover: hsl(from var(--lv-fg) h s l / 0.04);
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 3px 0;
+  padding: 4px;
+  border: 1px solid var(--lv-border);
+  border-radius: 9px;
+  background: var(--lv-bg);
+  font-size: max(13px, 0.88em);
+  line-height: 22px;
+  vertical-align: baseline;
+  white-space: normal;
+}
+
+.lv-root .lv-folder-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 3px 4px 3px calc(4px + var(--lv-folder-level) * var(--lv-folder-step-px) * 1px);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.lv-root .lv-folder.is-editable .lv-folder-row:hover,
+.lv-root .lv-folder-row.is-folder:hover,
+.lv-root .lv-folder-row.is-active { background: var(--lv-folder-hover); }
+
+/* the arrow of a folder; a thing keeps its room, so names of one level stand
+   under each other */
+.lv-root .lv-folder-arrow,
+.lv-root .lv-folder-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 22px;
+  color: var(--lv-muted);
+}
+
+/* as narrow as the arrow itself: the drawing has room around it */
+.lv-root .lv-folder-arrow {
+  width: 9px;
+  margin-right: -2px;
+}
+
+.lv-root .lv-folder-arrow .lv-icon {
+  transform: rotate(90deg);
+  transition: transform 0.12s;
+}
+.lv-root .lv-folder-row.is-folded .lv-folder-arrow .lv-icon { transform: none; }
+
+/* the icon of a thing is pressed to choose another */
+.lv-root .lv-folder-icon.is-button { cursor: pointer; }
+.lv-root .lv-folder-icon.is-button .lv-icon { border-radius: 3px; }
+.lv-root .lv-folder-icon.is-button:hover .lv-icon {
+  background: hsl(from var(--lv-fg) h s l / 0.09);
+  box-shadow: 0 0 0 2px hsl(from var(--lv-fg) h s l / 0.09);
+  color: var(--lv-fg);
+}
+
+/* ---------- a folder ---------- */
+
+.lv-root .lv-folder-row.is-folder {
+  cursor: pointer;
+  user-select: none;
+}
+
+.lv-root .lv-folder-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lv-root .lv-folder-row.is-head .lv-folder-name { font-weight: 500; }
+.lv-root .lv-folder-name.is-empty { color: var(--lv-muted); }
+
+.lv-root .lv-folder-count {
+  flex: none;
+  margin-left: 2px;
+  color: var(--lv-faint);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the name typed where it stands: its text does not move */
+.lv-root .lv-folder-name-field {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 22px;
+  margin: 0 0 0 -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  outline: 0;
+  background: var(--lv-bg);
+  box-shadow: inset 0 0 0 1.5px var(--lv-accent);
+  color: inherit;
+  font: inherit;
+}
+
+.lv-root .lv-folder-row.is-head .lv-folder-name-field { font-weight: 500; }
+
+/* ---------- a thing ---------- */
+
+.lv-root .lv-folder.is-editable .lv-folder-row.is-item { cursor: text; }
+
+/* its field stands over it, a little wider than its text on each side */
+.lv-root .lv-folder-content {
+  flex: 1;
+  min-width: 0;
+  margin-left: -4px;
+  padding: 0 4px;
+}
+
+.lv-line-field.lv-folder-field {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px hsl(212, 70%, 42%);
+}
+
+/* a label in a row: its name is the row's; its mark is the icon of the row
+   where it is all there is */
+.lv-root .lv-folder-row .lv-compact-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  line-height: inherit;
+}
+.lv-root .lv-folder-row.is-label .lv-compact-label > .lv-compact-mark { display: none; }
+
+.lv-root .lv-folder-row .lv-compact-label:hover .lv-compact-name { text-decoration: underline; text-underline-offset: 2px; }
+.lv-root .lv-folder-row .lv-picture img { max-height: 72px; width: auto; border-radius: 4px; }
+
+.lv-root .lv-folder-row.is-empty-hint { color: var(--lv-faint); }
+.lv-root .lv-folder-row.is-empty-hint .lv-folder-icon { color: inherit; }
+.lv-root .lv-folder.is-editable .lv-folder-row.is-empty-hint { cursor: text; }
+
+.lv-root .lv-folder-row.is-waiting { color: var(--lv-muted); }
+.lv-root .lv-folder-row.is-failed .lv-file-upload-spin { display: none; }
+.lv-root .lv-folder-why { margin-left: 8px; color: hsl(0, 66%, 45%); }
+
+/* ---------- as icons: the things of one folder side by side ---------- */
+
+/* the way down to the folder shown: each folder of it is pressed to go back there */
+.lv-root .lv-folder-row.is-path {
+  align-items: center;
+  cursor: default;
+  user-select: none;
+}
+
+.lv-root .lv-folder-arrow.is-button { cursor: pointer; }
+.lv-root .lv-folder-arrow.is-button:hover { color: var(--lv-fg); }
+
+.lv-root .lv-folder-path {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.lv-root .lv-folder-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 240px;
+  padding: 0 4px 0 2px;
+  border-radius: 4px;
+  color: var(--lv-muted);
+  cursor: pointer;
+}
+.lv-root .lv-folder-crumb:hover { background: hsl(from var(--lv-fg) h s l / 0.07); color: var(--lv-fg); }
+.lv-root .lv-folder-crumb.is-here { color: inherit; font-weight: 500; cursor: default; }
+.lv-root .lv-folder-crumb.is-here:hover { background: none; }
+.lv-root .lv-folder-crumb .lv-folder-name-field { flex: none; width: 150px; margin-left: 0; }
+
+.lv-root .lv-folder-crumb-gap {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 22px;
+  color: var(--lv-faint);
+}
+.lv-root .lv-folder-crumb-gap .lv-icon { width: 14px; height: 14px; }
+
+.lv-root .lv-folder-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 2px 0 0;
+}
+.lv-root .lv-folder-tiles > .lv-folder-row { flex: 1 0 100%; }
+
+/* a thing: its icon, its name under it, two lines of it at most */
+.lv-root .lv-folder-tile {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 88px;
+  padding: 7px 4px 6px;
+  border-radius: 7px;
+  cursor: default;
+  user-select: none;
+}
+.lv-root .lv-folder-tile.is-folder,
+.lv-root .lv-folder-tile.is-opened { cursor: pointer; }
+.lv-root .lv-folder.is-editable .lv-folder-tile.is-item:not(.is-opened) { cursor: text; }
+
+.lv-root .lv-folder-tile:hover,
+.lv-root .lv-folder-tile.is-active { background: var(--lv-folder-hover); }
+
+.lv-root .lv-folder-tile-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  color: var(--lv-muted);
+}
+.lv-root .lv-folder-tile-face .lv-icon { width: 34px; height: 34px; }
+.lv-root .lv-folder-tile.is-folder .lv-folder-tile-face { color: hsl(212, 46%, 56%); }
+.lv-root .lv-folder-tile-face .lv-file-upload-spin { width: 20px; height: 20px; }
+
+.lv-root .lv-folder-tile-frame { overflow: hidden; border-radius: 3px; box-shadow: 0 0 0 1px var(--lv-border); }
+.lv-root .lv-folder-tile-frame > img.lv-folder-tile-picture {
+  display: block;
+  max-width: 100%;
+  max-height: 40px;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+.lv-root .lv-folder-tile-name {
+  display: -webkit-box;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 16px;
+  /* (what the document draws in it is a box of its own: cut by the height too) */
+  max-height: 32px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.lv-root .lv-folder-tile-name.is-empty { color: var(--lv-muted); }
+.lv-root .lv-folder-tile.is-waiting { color: var(--lv-muted); }
+
+/* a label under an icon: its name is the tile's, its mark the icon of the tile */
+.lv-root .lv-folder-tile .lv-compact-label {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: normal;
+}
+.lv-root .lv-folder-tile.is-label .lv-compact-label > .lv-compact-mark,
+.lv-root .lv-folder-tile .lv-compact-label > .lv-compact-sub,
+.lv-root .lv-folder-tile .lv-compact-label > .lv-compact-tail { display: none; }
+.lv-root .lv-folder-tile .lv-compact-name { white-space: normal; overflow-wrap: anywhere; }
+
+/* the name of a folder typed under its icon */
+.lv-root .lv-folder-tile .lv-folder-name-field {
+  flex: none;
+  width: 100%;
+  height: 18px;
+  margin: -1px 0;
+  font-size: 12px;
+  text-align: center;
+}
+
+.lv-root .lv-folder-tile > .lv-folder-tools { top: 2px; right: 2px; padding-left: 0; border-radius: 4px; }
+.lv-root .lv-folder-tile:hover > .lv-folder-tools,
+.lv-root .lv-folder-tile.is-active > .lv-folder-tools { display: inline-flex; }
+
+/* ---------- what works on a row ---------- */
+
+/* over the end of the row, on its ground: the words under it give way */
+.lv-root .lv-folder-tools {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  display: none;
+  gap: 1px;
+  padding-left: 4px;
+  background: linear-gradient(var(--lv-folder-hover), var(--lv-folder-hover)), var(--lv-bg);
+}
+
+.lv-root .lv-folder-row:hover > .lv-folder-tools,
+.lv-root .lv-folder-row.is-active > .lv-folder-tools { display: inline-flex; }
+
+.lv-root .lv-folder-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--lv-muted);
+  cursor: pointer;
+}
+
+.lv-root .lv-folder-button:hover { background: hsl(from var(--lv-fg) h s l / 0.07); color: var(--lv-fg); }
+
+body.lv-dragging .lv-folder-tools { display: none !important; }
+
+/* ---------- the panel its label opens ---------- */
+
+.lv-float-panel.lv-folder-panel {
+  margin: 0;
+  padding: 4px;
+}
+
+.lv-folder-panel .lv-folder {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

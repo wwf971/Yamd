@@ -86,7 +86,7 @@ export function StyleBar({ data, onEvent }) {
           </span>
         </span>
       ) : null}
-      <span className="lv-bar-group" role="group" aria-label="Style">
+      {styleList.length > 0 || (isLinkable && !isFieldShown) ? <span className="lv-bar-group" role="group" aria-label="Style">
         {styleList.map((style) => (
           <span
             key={style.name}
@@ -115,7 +115,7 @@ export function StyleBar({ data, onEvent }) {
             <BarIcon pathList={ICON_LINK} />
           </span>
         ) : null}
-      </span>
+      </span> : null}
       {isFieldShown ? (
         <span className="lv-bar-group lv-bar-link" role="group" aria-label="Link">
           <span className="lv-bar-link-icon"><BarIcon pathList={ICON_LINK} /></span>

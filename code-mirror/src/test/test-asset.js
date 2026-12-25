@@ -49,16 +49,43 @@ const urlByName = {
   'notes.txt': () => `data:text/plain;charset=utf-8,${encodeURIComponent('Lecture notes\n\n1. Fields\n2. Their curl\n')}`,
 };
 
+// ---- files given to a test document: pasted, dropped, picked ----
+// Kept in the memory of this page only, as a host would keep them somewhere:
+// nothing is sent anywhere or written to a disk, and a reload forgets them.
+
+const KEPT_PREFIX = 'given-';
+const KEEP_MS = 900;
+let keptCount = 0;
+const keptUrlByName = new Map();
+
+// LiveEditor config.fileTake of the bench: a moment later, the file by the
+// name it is kept under. a file named "refuse…" is refused, to see that said
+export function testFileTake(file) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (/^refuse/i.test(file.name || '')) {
+        reject(new Error('This test page takes no file of that name'));
+        return;
+      }
+      keptCount += 1;
+      const name = `${KEPT_PREFIX}${keptCount}`;
+      keptUrlByName.set(name, URL.createObjectURL(file));
+      resolve({ src: `asset:${name}`, name: file.name, type: file.type, size: file.size });
+    }, KEEP_MS);
+  });
+}
+
 // the address of a name of a test document: a url as it is; "asset:{name}" a
 // moment later, or refused when the test page has no such file
 export function testAssetUrlGet(src) {
   const text = String(src ?? '');
   if (!text.startsWith('asset:')) return text;
   const name = text.slice('asset:'.length);
+  if (keptUrlByName.has(name)) return keptUrlByName.get(name);
   return new Promise((resolve, reject) => {
     setTimeout(() => {
       if (urlByName[name]) resolve(urlByName[name]());
-      else reject(new Error(`No file called ${name} here`));
+      else reject(new Error(name.startsWith(KEPT_PREFIX) ? 'Given to this page before it was loaded again: it was kept in its memory only' : `No file called ${name} here`));
     }, 350);
   });
 }
