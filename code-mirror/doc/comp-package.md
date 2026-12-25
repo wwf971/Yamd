@@ -196,6 +196,8 @@ What the host draws over the page from there (its menu) carries the attribute `d
 
 ### Things the host keeps
 
+A host may keep more than files, a thing of a document itself for instance. That is no part of the editor: the host adds it as a feature of its own ([Features](README.md#features)), and what it means is the host's.
+
 ## A package
 
 A package is a folder of `mdx-comp-packages/`:

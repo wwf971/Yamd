@@ -81,6 +81,8 @@ function pictureEventHandle(eventType, eventData, { view, el }) {
 
 export const kindPicture = kindDefine({
   name: 'image',
+  // a picture on its way, a row of pictures typed in (below): in the editor where the kind is in its config
+  editorExtension: () => pictureExtension,
   layer: KIND_LAYER_INLINE,
   nodeList: ['Image'],
   reveal: REVEAL_SOURCE,

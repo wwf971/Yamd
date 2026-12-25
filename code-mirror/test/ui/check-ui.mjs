@@ -10,6 +10,12 @@
 // YAMD_UI_URL. A check fails on what it asserts, and on any message of the
 // editor's own checks in the console ("[live-editor] …": something moved).
 //
+// A HOST CHECKS A PART OF ITS OWN THE SAME WAY (a feature it adds to the editor): its checks lie
+// in a folder of its own, YAMD_UI_DIR, and run on a page of its own that shows the bench of the
+// test page (src/test-kit.js LiveBench), YAMD_UI_URL. Such a page is one bench: the checks open
+// on it as it is. What the checks of this folder share (ui-helper.mjs: expect, near, benchSet, …)
+// is given to a host's checks as globalThis.yamdUiKit, since they lie outside this package.
+//
 // The checks run in the Chromium Playwright brings, which can be years older
 // than the browser people use: YAMD_UI_CHANNEL=chrome (or msedge) runs them in
 // the one installed on this desk, headless too.
@@ -17,9 +23,11 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { helperBuild } from './ui-helper.mjs';
+import * as kit from './ui-helper.mjs';
 
-const dir = path.dirname(fileURLToPath(import.meta.url));
+const { helperBuild } = kit;
+const dir = process.env.YAMD_UI_DIR ? path.resolve(process.env.YAMD_UI_DIR) : path.dirname(fileURLToPath(import.meta.url));
+globalThis.yamdUiKit = kit;
 const url = process.env.YAMD_UI_URL || 'http://localhost:45471/?portal=code-mirror';
 const filter = process.argv[2] || '';
 

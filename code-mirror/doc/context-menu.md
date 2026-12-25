@@ -9,7 +9,7 @@ A right click on a thing in the text opens a menu of what may be done with it (`
 | what a host draws as one thing in the line (a link of its own) | what the host says (`menuGet` of its widget) | `core/widget.js` |
 | any text: an empty line, a paragraph, a heading, a quote, a list element | **Paste** there; **Delete** it, with its lines. Of a paragraph of several lines: the line, or all of it | `menu/text-menu.js` |
 
-A block drawn as one (a table, a code block, a component) is taken away from its own bar. Where nothing is offered, the browser's own menu comes, as always.
+A block drawn as one (a table, a code block, a component) is taken away from its own bar, and what a feature of the editor offers for it stands there too, as a switch ([A switch of a feature](mdx.md#a-switch-of-a-feature)). Where nothing is offered, the browser's own menu comes, as always.
 
 ## What offers it
 

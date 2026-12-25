@@ -272,3 +272,8 @@
   min-width: 0;
   text-align: right;
 }
+
+/* a thing held by a component (DemoComp.jsx Held): a thin line around it, so that where it ends is seen */
+.cmt-held { display: block; position: relative; border-radius: 6px; outline: 1px dashed hsl(0, 0%, 82%); outline-offset: 2px; }
+/* a cell of a grid while the button of the test feature runs on it (test-feature.js) */
+.lv-root .cmt-mark-pending { opacity: 0.55; cursor: progress; }

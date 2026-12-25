@@ -23,7 +23,7 @@ import { listItemRead } from '../../kind/kind-list.js';
 import { blankLineIs } from '../../kind/kind-util.js';
 import { listItemNodeAt } from '../../list/list-command.js';
 import { contextMenuFacet } from '../../menu/context-menu.js';
-import { MDX_DOC, MDX_DOC_EDIT_TEXT, mdxDocForm } from './mdx-doc-options.js';
+import { MDX_DOC, MDX_DOC_EDIT_TEXT, mdxDocForm } from './mdx-doc-form.js';
 
 const ICON_PANEL = 'M4 5h16v14H4ZM4 9.5h16M8 14h8';
 const ICON_LIST = 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01';
@@ -278,4 +278,5 @@ export function elementAt(state, pos) {
   return item ? elementRead(state, item) : null;
 }
 
+// what the component brings to the editor (mdx-doc-options.js editorExtension): its entry of the menu
 export const mdxDocListExtension = contextMenuFacet.of(mdxDocItemMenuGet);

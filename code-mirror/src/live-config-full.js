@@ -15,6 +15,7 @@
 import { jsxLanguage } from '@codemirror/lang-javascript';
 import { languages } from '@codemirror/language-data';
 import { liveConfigBuild as liveConfigBaseBuild, syntaxMdxBuild } from './live-config.js';
+import { featureListNormalize } from './core/feature.js';
 import { mathCompByName } from './builtin/math/math-comp.js';
 import { mathSlashAction } from './builtin/math/math-form.js';
 import { tableCompByName } from './builtin/table/table-comp.js';
@@ -43,7 +44,8 @@ export function liveConfigBuild(options = {}) {
     codeLanguageList: languages,
     ...rest,
     compByName: { ...(isBuiltinCompIncluded ? builtinCompByName : {}), ...(rest.compByName || {}) },
-    slashActionList: [...(isBuiltinCompIncluded ? [mathSlashAction, gridSlashAction, mdxBlockSlashAction] : []), ...(rest.slashActionList || [])],
+    // in the menu: the built-in ones, those of the host's features (featureList), the host's own
+    slashActionList: [...(isBuiltinCompIncluded ? [mathSlashAction, gridSlashAction, mdxBlockSlashAction] : []), ...featureListNormalize(rest.featureList).flatMap((feature) => feature.slashActionList), ...(rest.slashActionList || [])],
     syntaxList: [syntaxMdxBuild({ jsParser: jsxLanguage.parser }), ...(rest.syntaxList || [])],
   });
 }

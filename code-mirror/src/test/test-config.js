@@ -12,6 +12,7 @@ import { kindDefine, part, KIND_LAYER_BLOCK, KIND_LAYER_INLINE, REVEAL_CARET } f
 import { modeDefine, modeListDefault } from '../core/doc-prop.js';
 import { demoCompByName } from './DemoComp.jsx';
 import { testAssetUrlGet } from './test-asset.js';
+import { testFeature } from './test-feature.js';
 
 // a host that keeps the files named asset:hosted-…: their names as it says them, and a menu of its own,
 // drawn at the end of the page (src/comp/host-file.js)
@@ -32,8 +33,13 @@ const testHostFile = {
 };
 
 // the files a test document names are looked up a moment later, as a host that has to ask does
-const testOptions = { compByName: demoCompByName, assetUrlGet: (src) => testAssetUrlGet(testHostFile.isOf(src) ? src.replace('hosted-', '') : src), hostFile: testHostFile };
+// (given to a host too, for a bench of its own: ../test-kit.js)
+export const testOptions = { compByName: demoCompByName, assetUrlGet: (src) => testAssetUrlGet(testHostFile.isOf(src) ? src.replace('hosted-', '') : src), hostFile: testHostFile };
 export const testConfig = liveConfigBuild(testOptions);
+// the same with a feature of the test page (test-feature.js: the test What a host adds): what a feature
+// offers is there, and in no other test
+export const testConfigFeature = liveConfigBuild({ ...testOptions, featureList: [testFeature] });
+
 // ---- the test Modes: a mode of the host, and a kind drawn by mode ----
 
 // %%a note%%: a syntax of the test

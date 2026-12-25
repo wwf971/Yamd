@@ -8,6 +8,7 @@
 
 import { Facet } from '@codemirror/state';
 import { kindIndexBuild } from './kind.js';
+import { featureListNormalize } from './feature.js';
 import { modeListDefault } from './doc-prop.js';
 
 // a syntax: an extension of the Markdown parser, for some formats
@@ -24,6 +25,13 @@ import { modeListDefault } from './doc-prop.js';
 //                      this answers (a text) changes, the document is parsed anew
 //   editorExtension    optional: CodeMirror extensions an editor reading this
 //                      syntax needs (a key of its own)
+//
+// WHAT A THING OF THE CONFIG ADDS TO THE EDITOR: a syntax, a kind (core/kind.js), a component
+// (comp/comp-define.js) and a feature (core/feature.js) may each bring CodeMirror extensions
+// of their own, as editorExtension: its keys, its state, its entry of the right-click menu. So
+// the editor is put together from its config alone (core/extension.js), and names none of the
+// things it is given. editorExtension is the extensions, or a function answering them (for one
+// defined before what it brings, in the same file): read with editorExtensionOf.
 export function syntaxDefine(options) {
   const name = String(options?.name || '').trim();
   if (!name) throw new Error('syntaxDefine: a syntax needs a name');
@@ -46,6 +54,8 @@ const COMPOSITE_NODE_LIST_BASE = ['Document', 'Blockquote', 'BulletList', 'Order
 //   kindByName, modeByName
 //   compositeNodeSet
 //   syntaxListOf(format)
+//   featureList, featureByName   the features of the host (feature.js), each name once
+//   boxToolList   what the features offer on a thing alone in a box (comp/box-tool.js)
 export function liveConfigNormalize(options = {}) {
   // a syntax given again under a name replaces the earlier one
   const syntaxByName = new Map();
@@ -55,6 +65,9 @@ export function liveConfigNormalize(options = {}) {
   const modeList = options.modeList && options.modeList.length > 0 ? options.modeList : modeListDefault;
   const modeByName = {};
   for (const mode of modeList) modeByName[mode.name] = mode;
+  const featureList = featureListNormalize(options.featureList);
+  const featureByName = {};
+  for (const feature of featureList) featureByName[feature.name] = feature;
   const compositeNodeSet = new Set(COMPOSITE_NODE_LIST_BASE);
   for (const syntax of syntaxList) for (const nodeName of syntax.compositeNodeList) compositeNodeSet.add(nodeName);
   return Object.freeze({
@@ -66,8 +79,17 @@ export function liveConfigNormalize(options = {}) {
     ...kindIndexBuild(kindList),
     compositeNodeSet,
     compByName: options.compByName || {},
+    featureList,
+    featureByName,
+    boxToolList: featureList.flatMap((feature) => feature.boxToolList),
     syntaxListOf: (format) => syntaxList.filter((syntax) => !syntax.formatList || syntax.formatList.includes(format)),
   });
+}
+
+// what a thing of the config adds to the editor (above): [] when it adds nothing
+export function editorExtensionOf(one) {
+  const extension = one?.editorExtension;
+  return (typeof extension === 'function' ? extension() : extension) || [];
 }
 
 const liveConfigEmpty = liveConfigNormalize();

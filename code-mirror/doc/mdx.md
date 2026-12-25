@@ -79,6 +79,8 @@ compDefine(Callout, {
 | `propDefineList` | its properties, declared: their names, types and defaults ([below](#properties)) |
 | `isNewEdited` | a new one, put by the slash menu, has its default edit open at once |
 | `hold` | it holds things: what becomes of its data when one is taken out, put in or moved ([Dragging things](drag.md#a-component-that-holds-things)) |
+| `isBlockLike` | written in a line, it reads as a block of its own (a folder, a grid, a document written in one line): what is about the blocks of a document, a feature of a host, takes it as one |
+| `editorExtension` | what the component adds to the editor beside how it is drawn: an entry of the right-click menu that is about it, a key (CodeMirror extensions, or a function answering them). In the editor where the component is in its config ([What a thing of the config adds to the editor](README.md#what-a-thing-of-the-config-adds-to-the-editor)) |
 
 A component is given the three props of every component here:
 
@@ -312,13 +314,43 @@ A component of the inline layout may hold several things and still be written wi
 | state | drawn |
 | --- | --- |
 | read, or edited and not opened | the component in place of its source, as one unit, as its [layout](#layout) says: a selection dragged across it and the arrow keys leave it drawn |
-| the pointer over it, in an edited document | a small bar: its label, **Display** (its [views](#views)) when it has more than one, the switch of its own [edit modes](#edit-modes) when it has any, **Properties** when it declares some, **Source** when it offers it, **Remove** |
+| the pointer over it, in an edited document | a small bar: its label, **Display** (its [views](#views)) when it has more than one, the switch of its own [edit modes](#edit-modes) when it has any, **Properties** when it declares some, **Source** when it offers it, the switches the features of the editor offer for it ([below](#a-switch-of-a-feature)), **Remove** |
 | an edit of its own open | drawn by the component for that mode, in the room it took; the bar stays, with the tools of the mode |
 | its source opened (**Source**) | its source, **in the room the component took**: tags as tags, what stands between them as the Markdown it is, the marked block as code. Nothing around it moves ([The source of a unit](kind.md#the-source-of-a-unit)) |
 | a tag naming no component of the config | its source, as a tag |
 | it throws while it draws | a line saying so, in its place |
 
 Where it stands follows the rules of every block: on lines of its own it takes those lines, as deep as its place in lists; written right after a list marker it stands beside the bullet ([Lists](list.md#how-an-item-is-drawn)).
+
+<a id="a-switch-of-a-feature"></a>
+### A switch of a feature, in the bar
+
+A block drawn as one has no right-click menu of the editor's, so a feature that is about such blocks offers what it does **in the bar of the block**, as one switch: a state of the thing, on or off, pressed to change it (`comp/comp-tool.js`).
+
+```js
+compToolFacet.of({
+  name,                                                                    // a word for the switch
+  get(state, thing) -> { label, description, isOn, whyDisabled } | null,   // null: not offered for this thing
+  run(view, thing),                                                        // pressed
+});
+```
+
+`thing` is `{ from, to, type, comp }`: where it stands, and the name of its component (`code` for a fenced code block, whose label shows the switches as the bar of a component does). `get` is asked while the thing is drawn, so it works with the text and the config alone. A feature says it in what it adds to the editor (`editorExtension` of `featureDefine`: [Features](README.md#features)); nothing of the editor knows which features there are.
+
+<a id="a-button-of-a-feature-in-a-box"></a>
+### A button of a feature in a box
+
+A thing that stands alone in a box (a cell of a grid) is no block of the document: it is the text of the box, written by what holds the box. So a feature offers it a **button** there instead, among the buttons of the box (`comp/box-tool.js`):
+
+```js
+featureDefine({ boxToolList: [{
+  name,
+  get(liveConfig, thing) -> { label, icon, whyDisabled, pendingClassName, pendingWords, busyWords } | null,
+  run({ liveConfig, thing, text, textNowGet }) -> Promise of { code, message, data: { text } },
+}] })
+```
+
+`thing` is what the box holds, one component and nothing else (`{ comp, compName, name }`). What holds the box asks the config for the buttons of its thing (`boxToolListGet(liveConfig, thing)`), draws them, and writes `data.text` into the box in the place of the thing: it knows nothing of what a feature does. A button may ask a host and take a while: the box has the class `pendingClassName` meanwhile, its button says `pendingWords` and those of the other boxes `busyWords`, and `textNowGet()` answers the text of the box as it is when the answer has come (`null`: the thing is no longer the one in the box, and nothing is written).
 
 ### A component in a line that takes the row
 

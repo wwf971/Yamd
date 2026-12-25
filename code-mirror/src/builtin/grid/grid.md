@@ -26,10 +26,11 @@ It is written in **one line**, as the [folder](../folder/folder.md) and the [key
 | one component shown as its icon: a file, unless its label was chosen | its tile fills the cell; in a small one its size gives way first, then its mark | opened: what it is, and Open |
 | **one link and nothing else** (`[words](address)`) | its tile fills the cell: a mark, **the words of the link**, where it leads under them ([A link cell](#a-link-cell)) | followed: the host is told where it leads |
 | **one MDX block**, written in one line (`<MdxBlock … />`) | its tile fills the cell: its title, how many lines it holds ([A block cell](#a-block-cell)) | its document opens in a panel floating over the page, typed there |
+| **one component that is worked where it stands** (`isLiveInBox`), a host's own included | drawn by the component itself, in the cell: the grid knows nothing of what it is | what the component does |
 | anything else that stands in a line | as the document draws it, no wider than the cell (a label ends its name with "…"); more lines than fit make its row taller | typed in, a field over it ([a field of one line](../../../doc/mdx.md#a-field-of-one-line)) |
 | nothing, or a picture with no image | a dashed place | typed in; an image pasted goes into the cell |
 
-While the pointer is on a cell its buttons float at its top right: choose files (an empty one), open large, type in it (one whose thing takes every press), how its thing is shown, the host's menu of a file it keeps ([Files the host keeps](../../../doc/comp-package.md#files-the-host-keeps)), empty the cell.
+While the pointer is on a cell its buttons float at its top right: choose files (an empty one), open large, type in it (one whose thing takes every press), how its thing is shown, the buttons the features of the host offer on its thing ([A button of a feature in a box](../../../doc/mdx.md#a-button-of-a-feature-in-a-box)), the host's menu of a file it keeps ([Files the host keeps](../../../doc/comp-package.md#files-the-host-keeps)), empty the cell.
 
 **A cell is one line of text and holds no blocks**: `- a` typed is a dash and a letter, as it is once the cell is left ([A field of one line](../../../doc/mdx.md#a-field-of-one-line)). What a cell is follows from what it holds, and from nothing else: there is no mode of a cell to set, so a cell is never one thing while it holds another.
 

@@ -36,6 +36,7 @@ import { blockInsertGet } from '../../list/list-command.js';
 import { listContentEnterGet, listItemNextGet } from '../../list/list-content.js';
 import { listItemRead } from '../../kind/kind-list.js';
 import { CodeLabel, CODE_VIEW_CARD, CODE_VIEW_ICON, CODE_VIEW_LABEL, CODE_VIEW_PLAIN, codeViewIsCompact } from './CodeLabel.js';
+import { compToolListGet, compToolRun } from '../../comp/comp-tool.js';
 import { CodeIcon } from './CodeIcon.js';
 
 // ---- the field of the language ----
@@ -102,6 +103,8 @@ export function codeLineNumbersGet(fence, config) {
 
 export const kindCode = kindDefine({
   name: 'code',
+  // its keys and its state (below): in the editor where the kind is in its config
+  editorExtension: () => codeExtension,
   layer: KIND_LAYER_BLOCK,
   nodeList: ['FencedCode', 'CodeBlock'],
   // only what is not framed shows its fences by the caret: an empty or an
@@ -133,8 +136,10 @@ export const kindCode = kindDefine({
     const lineCount = lineLast.number - lineFirst.number + 1;
     // the label and icon views (the compact views every thing shares): its label, or a tile, in
     // place of its lines, as one unit
+    // the switches the features of the editor offer for it, in its label (comp/comp-tool.js)
+    const toolList = isReadOnly ? [] : compToolListGet(context.state, { from: thing.from, to: thing.to, type: 'code' });
     if (codeViewIsCompact(view)) {
-      const data = { lang: fence.lang, title: String(fence.optionByName.title ?? ''), raw: fence.raw, lineCount, lineNumbers: fence.optionByName.lineNumbers, view };
+      const data = { lang: fence.lang, title: String(fence.optionByName.title ?? ''), raw: fence.raw, lineCount, lineNumbers: fence.optionByName.lineNumbers, view, toolList };
       const config = { isReadOnly, isEditing, format: context.format };
       const widget = {
         type: 'codeIcon',
@@ -169,7 +174,7 @@ export const kindCode = kindDefine({
       part.hide(fence.openFrom, fence.contentFrom, { caret: 'after', stopList: [isFenceLeading ? doc.lineAt(fence.openFrom).from : fence.openFrom] }),
       part.hide(fence.contentTo, fence.closeTo, { isEndStop: true }),
       part.unit(isFenceLeading ? doc.lineAt(fence.openFrom).from : fence.openFrom, fence.closeTo, { type: 'code' }),
-      part.widget(fence.openFrom, fence.openFrom, codeLabelWidgetGet(fence, { view, isNumbered: numbers.isOn }, { isReadOnly, isEditing }), { side: -1 }),
+      part.widget(fence.openFrom, fence.openFrom, codeLabelWidgetGet(fence, { view, isNumbered: numbers.isOn, toolList }, { isReadOnly, isEditing }), { side: -1 }),
     ];
     if (numbers.isOn) {
       // each line says its number; the first line of code is drawn on the line of the opening fence
@@ -184,7 +189,7 @@ export const kindCode = kindDefine({
 });
 
 function codeLabelWidgetGet(fence, shown, config) {
-  const data = { lang: fence.lang, title: String(fence.optionByName.title ?? ''), view: shown.view, isNumbered: shown.isNumbered };
+  const data = { lang: fence.lang, title: String(fence.optionByName.title ?? ''), view: shown.view, isNumbered: shown.isNumbered, toolList: shown.toolList || [] };
   return {
     type: 'codeLabel',
     key: JSON.stringify([data, config]),
@@ -285,6 +290,8 @@ function codeEventHandle(eventType, eventData, { view, el }) {
     return { code: 0 };
   }
   if (state.readOnly) return { code: -1, message: 'the document is read only' };
+  // a switch of its label pressed: the feature that offers it does what it is (comp/comp-tool.js)
+  if (eventType === 'toolRun') return compToolRun(view, { from: found.node.from, to: found.node.to, type: 'code' }, String(eventData?.name ?? ''));
   let change;
   let isFocusKept = false;
   if (eventType === 'infoSet' || eventType === 'langSet') {

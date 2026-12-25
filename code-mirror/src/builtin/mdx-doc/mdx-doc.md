@@ -87,8 +87,9 @@ In a Markdown document the block is one of Markdown (```` ```md doc ````): its t
 
 | file | what it holds |
 | --- | --- |
-| `mdx-doc-options.js` | its form (the fence read and written), the same block written in one line (its tag), their definitions and `/mdx`, without React |
+| `mdx-doc-form.js` | how it is written: its names, its properties, the fence read and written |
+| `mdx-doc-options.js` | the same block written in one line (its tag), the definitions of both and `/mdx`, without React; the definition brings the entry of the right-click menu to the editor (`editorExtension`) |
 | `MdxDocComp.jsx`, `mdx-doc.css` | the component |
-| `mdx-doc-list.js` | a list element turned into one, and back; its entry of the right-click menu |
+| `mdx-doc-list.js` | a list element turned into one, and back; its entry of the right-click menu, in the editor where the component is in its config |
 
 What must hold, rule by rule: [MDX blocks](../../../doc/behavior/mdx-doc.md).

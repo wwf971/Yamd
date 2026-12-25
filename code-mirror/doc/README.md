@@ -4,6 +4,8 @@ This version keeps a document as **plain text** and draws it while it is edited,
 
 It is meant to become an alternative editor of the `.md` and `.mdx` documents of a documentation framework, so almost everything is decided by a **config** the host hands in: what is parsed as what, how each parsed thing is drawn, in which modes, with which components.
 
+> **It is a live editor of text, and nothing else.** It holds no meaning of an application: what a host keeps, owns or names is the host's, and lives in the host's code. The editor gives a host general places that mean nothing by themselves, and the host puts its part there. Before adding anything a host asked for, read [What belongs in the editor, and what does not](boundary.md).
+
 ```text
 text ──► syntaxes ──► syntax tree ──► kinds ──► things ──► parts ──► decorations
          (parse)                      (read)               (draw)    of CodeMirror
@@ -114,6 +116,7 @@ The component follows the usual contract: `data` is the document, `config` how i
 | `assetUrlGet(src)` | the address of a picture or a file a document names; it may answer a Promise ([Addresses](comp-package.md#addresses)) | the name itself |
 | `pictureRemoveConfirm({ src, alt })` | asked before a picture is taken away by its bar, answers a Promise of true or false: the host's own dialog ([the picture](../src/builtin/picture/picture.md#the-bar)) | the editor asks in a small panel of its own |
 | `hostFile` | the files the host keeps: their name as it says it and its own menu, in the panel of a label or an icon and in the bar of a picture ([Files the host keeps](comp-package.md#files-the-host-keeps)) | the words of the document, typed in the panel |
+| `featureList` | the features of the host: parts of the editor that are not of its core, each added whole ([Features](#features)) | none |
 | `codeView`, `codeLineNumbers` | how a code block is displayed where its info says nothing: `card`, `plain` or `icon`; its lines numbered or not ([the code block](../src/builtin/code/code.md#its-views)) | `card`, `false` |
 | `frontmatterView` | how frontmatter is shown where the document is only read: `block` or `hidden` ([Frontmatter](kind.md#frontmatter)) | `block` |
 | `listIndentMode` | how Tab moves a list item a level in: `item`, the item alone (the items it holds stay where they were), or `subtree`, with all it holds ([Lists](list.md#editing)) | `item` |
@@ -123,6 +126,43 @@ The component follows the usual contract: `data` is the document, `config` how i
 A config is built once and handed over; a new config makes a new editor, which goes on from the one before it: its text, its selection, what may be undone, the focus and the place on the page ([display-8](behavior/display.md)). Still hand over a new one only when something in it changed. Everything that parses or draws reads the config from the state of the editor (`liveConfigGet(state)`), never from a module-level variable, so two editors with two configs live on one page.
 
 Components come from the host's own code, or from **packages**: `compPackageListMerge(packageList, options)` puts the components of linked or loaded packages into these options ([Components and their packages](comp-package.md)).
+
+<a id="what-a-thing-of-the-config-adds-to-the-editor"></a>
+### What a thing of the config adds to the editor
+
+The editor is put together from its config alone (`core/extension.js`): the core imports no built-in thing and no feature (`core/feature.test.js` checks it). What a thing needs of the editor beside being read and drawn, it brings itself, as `editorExtension` (CodeMirror extensions, or a function answering them):
+
+| Thing | What it brings, for example |
+| --- | --- |
+| a syntax (`syntaxDefine`) | a key of its own |
+| a kind (`kindDefine`) | the keys and the state of a code block; a picture on its way |
+| a component (`compDefine`) | the entry of the right-click menu of a list element that turns it into an MDX panel, and back |
+| a feature (`featureDefine`, below) | its state, its switch in the bar of a block |
+
+So a thing left out of a config leaves nothing of itself in the editor.
+
+<a id="features"></a>
+### Features
+
+A **feature** is a part of the editor that is neither of its core nor one of its built-in components: something a host wants and another host does not. It is added whole by the config, and **nothing of the editor names one**: no file of the core, of the components or of the built-in things imports a feature or says its name (`core/feature.test.js` checks it). A config without a feature is an editor that has nothing of it.
+
+```js
+liveConfigBuild({ featureList: [aFeatureBuild({ … })] })     // a feature of the host's own
+```
+
+A feature (`featureDefine`, `core/feature.js`) brings what it needs through the places every feature has:
+
+| It brings | Where it goes |
+| --- | --- |
+| `compByName` | components of documents, beside the host's (one the host gives under the same name replaces one) |
+| `slashActionList` | slash actions, after the built-in ones and before the host's own |
+| `editorExtension` | CodeMirror extensions: its state, and its **switch in the bar of a block** (`compToolFacet`: [A switch of a feature](mdx.md#a-switch-of-a-feature)) |
+| `boxToolList` | its **button on a thing alone in a box**, a cell of a grid ([A button of a feature in a box](mdx.md#a-button-of-a-feature-in-a-box)) |
+| `data` | what it keeps for itself, what its host gave it; read by its own code (`featureDataGet(liveConfig, name)`) |
+
+What the editor offers a feature beyond these is general too: a component says that it reads as a block of its own though it is written in a line (`isBlockLike`), and a document can be held to one thing ([A document that is one thing](one-unit.md)).
+
+**The editor brings no feature and names none** ([What belongs in the editor, and what does not](boundary.md)). What a feature is about (what it keeps, what its words mean) is the host's: it lives in the host's code, built with what `index.js` exports (in a test in node: `index-base.js`, which loads without a page), and it is checked there, with the runner of the editor's browser checks on a bench of the host's own (`src/test-kit.js`, [Expected behavior](behavior/README.md)). The editor's own checks try the places with a feature of the test page that means nothing ([What a feature of a host offers](behavior/feature.md)).
 
 There are two builders of the same name. `live-config.js` is the base: it loads without React, KaTeX or the languages of code blocks, for tests and for anything that only reads a syntax tree. `live-config-full.js` (what `index.js` exports) adds the languages of code blocks, colors the JavaScript inside MDX, and brings the built-in components.
 
@@ -161,12 +201,16 @@ const draftList = await keeper.list('vault-1/');          // what is not saved y
 ```text
 code-mirror/src/
 ├── index.js                 what a host imports
+├── index-base.js            the part of it that loads without a page: what a host builds a feature of its
+│                            own with, and tests in node
+├── test-kit.js              the bench of the test page, for a host that checks a part of its own in a page
 ├── LiveEditor.jsx, .css     the component, and the look (a few CSS variables on .lv-root)
 ├── live-config.js           the base config: default syntaxes and kinds
 ├── live-config-full.js      … with the languages of code blocks
 ├── core/
 │   ├── doc-prop.js          format and mode in the state; modeDefine
 │   ├── config.js            syntaxDefine; the config in the state
+│   ├── feature.js           featureDefine: a part of the editor a host adds whole by its config
 │   ├── kind.js              kindDefine; the parts of a drawing
 │   ├── draw.js              things read from the tree, parts turned into decorations
 │   ├── source.js            the open source of a unit, kept to the room the unit took
@@ -178,11 +222,14 @@ code-mirror/src/
 │   ├── widget-stay.js       a component typed in stays on the page while its line is drawn again
 │   ├── widget-edge.js       whether a component in a line shows an edge: text and caret stand apart from it
 │   ├── one-line.js          a document of one line: the field of a component (a cell)
+│   ├── one-unit.js          a document that is one thing: what a component holding an editor of its
+│   │                        own shows of a thing it keeps
 │   ├── text-place.js        where a text stands when it is a line in a component: read without blocks
 │   ├── text-lang.js, text-lang-draw.js   the runs of Chinese, Japanese and Korean, each in the
 │   │                        fonts of its language
 │   ├── widget.js            widgets as data; React widgets through one host
-│   └── extension.js         the extensions put together: language, keys, drawing
+│   └── extension.js         the extensions put together: language, keys, drawing, and what the
+│                            kinds, components and features of the config add
 ├── syntax/                  text to nodes: Markdown extras, frontmatter, MDX, the marker comment of a component
 ├── kind/                    nodes to drawings: in a line, blocks, frontmatter, lists, math, components;
 │                            the columns of an indentation, a tab up to four (column.js)
@@ -196,7 +243,9 @@ code-mirror/src/
 ├── slash/                   the slash menu: grammar (with direct triggers), state (with lists
 │                            that arrive later), menu, the actions of components
 ├── comp/                    compDefine (views, edit modes, properties); the bar of a component
-│                            and its properties panel; its tags kept whole; the component that
+│                            and its properties panel; a switch a feature offers in the bar of a
+│                            block (comp-tool.js), a button it offers on a thing alone in a box
+│                            (box-tool.js); its tags kept whole; the component that
 │                            edits itself, and the field below it; a panel floating beside an
 │                            element; the address of what a document names; the compact views
 │                            every thing shares, a label and an icon (compact-view.js, CompactView.js);
@@ -222,7 +271,7 @@ code-mirror/mdx-comp-packages/   packages of components (callout, media), and th
                                  builds them into what a page loads
 ```
 
-The documents: [Kinds](kind.md) (syntaxes, kinds, parts, modes, the caret, frames, frontmatter, how a document is drawn), [Styles](style.md) (the style bar), [Lists](list.md) (anything as an element of an item, editing, tasks), [MDX and components](mdx.md) (layout, forms, views, properties, components that edit themselves), [Components and their packages](comp-package.md) (the contract of a component, packages, building, loading), [Slash](slash.md) (actions, direct triggers, lists that arrive later), [Dragging things](drag.md) (the contract of a component that holds things), [Files given to a document](file-take.md), [The fonts of Chinese, Japanese and Korean](text-lang.md). What must hold, rule by rule, with the checks that hold it: [Expected behavior](behavior/README.md). The built-in things have theirs beside their code: [the code block](../src/builtin/code/code.md), [the formula](../src/builtin/math/math.md), [the table](../src/builtin/table/table.md), [the picture](../src/builtin/picture/picture.md), [the text panel and the URL](../src/builtin/label/label.md), [the file](../src/builtin/file/file.md), [the key-value table](../src/builtin/key-value/key-value.md), [the folder](../src/builtin/folder/folder.md), [the grid](../src/builtin/grid/grid.md), [the MDX block](../src/builtin/mdx-doc/mdx-doc.md). The menu of a right click: [context-menu.md](context-menu.md). The views every thing shares, a label and an icon: [The compact views](mdx.md#compact-views).
+The documents: [What belongs in the editor, and what does not](boundary.md) (read first, before adding what a host asked for), [Kinds](kind.md) (syntaxes, kinds, parts, modes, the caret, frames, frontmatter, how a document is drawn), [Styles](style.md) (the style bar), [Lists](list.md) (anything as an element of an item, editing, tasks), [MDX and components](mdx.md) (layout, forms, views, properties, components that edit themselves), [Components and their packages](comp-package.md) (the contract of a component, packages, building, loading), [Slash](slash.md) (actions, direct triggers, lists that arrive later), [Dragging things](drag.md) (the contract of a component that holds things), [Files given to a document](file-take.md), [The fonts of Chinese, Japanese and Korean](text-lang.md). What must hold, rule by rule, with the checks that hold it: [Expected behavior](behavior/README.md). The built-in things have theirs beside their code: [the code block](../src/builtin/code/code.md), [the formula](../src/builtin/math/math.md), [the table](../src/builtin/table/table.md), [the picture](../src/builtin/picture/picture.md), [the text panel and the URL](../src/builtin/label/label.md), [the file](../src/builtin/file/file.md), [the key-value table](../src/builtin/key-value/key-value.md), [the folder](../src/builtin/folder/folder.md), [the grid](../src/builtin/grid/grid.md), [the MDX block](../src/builtin/mdx-doc/mdx-doc.md). A document held to one thing: [one-unit.md](one-unit.md). The menu of a right click: [context-menu.md](context-menu.md). The views every thing shares, a label and an icon: [The compact views](mdx.md#compact-views).
 
 ## Tests
 

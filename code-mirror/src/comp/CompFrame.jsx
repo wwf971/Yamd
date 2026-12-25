@@ -24,11 +24,13 @@ import { compactViewIs } from './compact-view.js';
 //   (useCompBarSlot), so that its tools float over the page with the bar and
 //   take no room
 // - Source: the editor's own mode, when the component offers it
+// - the switches of the features of the editor (config.toolList: comp/comp-tool.js): each a
+//   state of the thing, on or off, pressed to change it
 //
 //   data     { compName, … } of the component
-//   config   { isReadOnly, isInline, label, editMode, editModeList, view, viewList, propDefineList }
+//   config   { isReadOnly, isInline, label, editMode, editModeList, view, viewList, propDefineList, toolList }
 //   onEvent  the component's own: 'editOpen' { mode }, 'editEnd', 'viewSet' { view },
-//            'propsChange' { props }, 'remove'
+//            'propsChange' { props }, 'remove', 'toolRun' { name }
 
 const CompBarSlotContext = React.createContext(null);
 
@@ -111,6 +113,20 @@ export function CompFrame({ data, config, onEvent, children }) {
           </span>
         ) : null}
         {isSourceOffered ? <span className="lv-comp-bar-button" role="button" title="Show the source" onMouseDown={press('editOpen', { mode: 'source' })}>Source</span> : null}
+        {(config?.toolList || []).map((tool) => (
+          <span
+            key={tool.name}
+            className={`lv-comp-bar-button lv-comp-bar-tool${tool.isOn ? ' is-selected' : ''}${tool.whyDisabled ? ' is-disabled' : ''}`}
+            role="button"
+            data-tool={tool.name}
+            aria-pressed={tool.isOn}
+            aria-disabled={tool.whyDisabled ? true : undefined}
+            title={tool.whyDisabled || tool.description || tool.label}
+            onMouseDown={tool.whyDisabled ? press('') : press('toolRun', { name: tool.name })}
+          >
+            {tool.label}
+          </span>
+        ))}
         <span className="lv-comp-bar-button is-danger" role="button" title="Remove from the document" onMouseDown={press('remove')}>Remove</span>
         <span className="lv-comp-bar-slot" ref={slotElSet} />
       </span>

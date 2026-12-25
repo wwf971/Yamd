@@ -19,6 +19,7 @@ import { TEXT_PLACE_BOX } from '../../core/text-place.js';
 import { useHoldZone } from '../../drag/hold.js';
 import { filePick } from '../../file-take/file-pick.js';
 import { PicturePopup } from '../picture/PictureWidget.js';
+import { boxToolListGet } from '../../comp/box-tool.js';
 import { pictureHandoverDone, pictureHandoverGet } from '../picture/picture-upload.js';
 import { cellThingGet } from './grid-cell-view.js';
 import {
@@ -127,6 +128,9 @@ export function GridComp({ data, config, onEvent }) {
   const [popup, popupSet] = React.useState(null);
   // the cell one of whose menus is open: its buttons stay
   const [menuIndex, menuIndexSet] = React.useState(-1);
+  // the cell a button of a feature runs on (comp/box-tool.js: it may ask a host, and take a while):
+  // { index, name, className }, or null
+  const [toolRun, toolRunSet] = React.useState(null);
 
   // the cell each file on its way goes into: as it will be put there (grid-options.js gridHold)
   const waitByIndex = new Map();
@@ -279,6 +283,26 @@ export function GridComp({ data, config, onEvent }) {
   });
 
   const cellThingOf = (text) => (cellEmptyIs(text) ? null : cellThingGet(text, { compByName: config.liveConfig?.compByName, format: config.format }));
+  // a button of a feature pressed on the thing of a cell (comp/box-tool.js): what it answers is written
+  // into the cell in the place of the thing. it may take a while: the cell is read again when it asks
+  // (typed in meanwhile, the thing is taken as it is then; no longer there, nothing is written)
+  const latestRef = React.useRef(null);
+  latestRef.current = { grid, write };
+  const cellToolRun = async (index, thing, tool) => {
+    if (toolRun) return;
+    toolRunSet({ index, name: tool.name, className: tool.pendingClassName });
+    const answer = await tool.run({
+      text: cellList[index],
+      textNowGet: () => {
+        const textNow = latestRef.current.grid.cellList[index] ?? '';
+        return cellThingOf(textNow)?.compName === thing.compName ? textNow : null;
+      },
+    });
+    toolRunSet(null);
+    if (answer.code !== 0 || typeof answer.data?.text !== 'string') return;
+    const now = latestRef.current;
+    now.write(gridCellSet(now.grid, index, answer.data.text));
+  };
   const cellRender = (index) => {
     const text = cellList[index] ?? '';
     const wait = waitByIndex.get(index);
@@ -300,7 +324,7 @@ export function GridComp({ data, config, onEvent }) {
       <span
         // a cell has no name of its own: it is its place
         key={index}
-        className={`lv-grid-cell${picture || wait ? ' is-picture' : ''}${isTile && !wait ? ' is-tile' : ''}${isEmpty && !wait ? ' is-empty' : ''}${isHere ? (isChosen ? ' is-chosen' : ' is-field') : ''}${menuIndex === index ? ' is-menu-open' : ''}`}
+        className={`lv-grid-cell${picture || wait ? ' is-picture' : ''}${isTile && !wait ? ' is-tile' : ''}${isEmpty && !wait ? ' is-empty' : ''}${isHere ? (isChosen ? ' is-chosen' : ' is-field') : ''}${menuIndex === index ? ' is-menu-open' : ''}${toolRun?.index === index && toolRun.className ? ` ${toolRun.className}` : ''}`}
         role="gridcell"
         data-index={index}
         data-press-own=""
@@ -340,6 +364,15 @@ export function GridComp({ data, config, onEvent }) {
                 }}
               />
             ) : null}
+            {isThing ? boxToolListGet(config.liveConfig, thing).map((tool) => {
+              // (while one runs, on this cell or another: said on the button, which waits)
+              const why = tool.whyDisabled || (toolRun ? (toolRun.index === index && toolRun.name === tool.name ? tool.pendingWords : tool.busyWords) || 'Wait a moment' : '');
+              return (
+                <CellButton key={tool.name} label={why || tool.label} onPress={why ? undefined : () => { void cellToolRun(index, thing, tool); }}>
+                  <svg className="lv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={why ? { opacity: 0.4 } : undefined}><path d={tool.icon} /></svg>
+                </CellButton>
+              );
+            }) : null}
             {hostFile?.MenuComp ? (
               <hostFile.MenuComp src={thing.src} name={thing.name} isReadOnly={!isEditable} place="bar" onOpenChange={menuOpenSet} onClose={() => {}} />
             ) : null}

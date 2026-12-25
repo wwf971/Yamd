@@ -755,6 +755,9 @@
 }
 
 .lv-root .lv-code-label-button { font-weight: 600; }
+/* a switch a feature of the editor offers for the block (comp/comp-tool.js): a word, as in the bar of a component */
+.lv-root .lv-code-label-button.lv-code-label-tool-switch { width: auto; min-width: 0; padding: 0 5px; font-weight: 500; white-space: nowrap; }
+.lv-root .lv-code-label-button.lv-code-label-tool-switch.is-disabled { color: var(--lv-faint); cursor: default; }
 
 .lv-root .lv-code-label-button.is-selected {
   background: var(--lv-code-bg);

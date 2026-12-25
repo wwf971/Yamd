@@ -39,6 +39,8 @@ export const keyValueOptions = Object.freeze({
   label: 'Key-value',
   description: 'rows of a key and its value, in one line of the source',
   layout: 'inline',
+  // written in a line, it reads as a block of its own
+  isBlockLike: true,
   // no source mode: it stays a table of two columns whatever is typed
   editModeList: [{ name: KEY_VALUE_EDIT_CELLS, label: 'Cells', description: 'type in the keys and the values, in place' }],
   hold: keyValueHold,

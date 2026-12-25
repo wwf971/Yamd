@@ -69,6 +69,7 @@ Beside `read` and `draw` a kind may say:
 | `drawByMode` | another drawing in a document mode | [Drawing by mode](#drawing-by-mode) |
 | `frame(thing)` | what of its text is its frame, kept whole | [The frame of a thing](#the-frame-of-a-thing) |
 | `style: { label, mark, key, icon }` | it is a style of text: a button of the bar, a key | [Styles](style.md) |
+| `editorExtension` | what the kind adds to the editor beside its drawing: its keys, its state (CodeMirror extensions, or a function answering them). In the editor where the kind is in its config | [What a thing of the config adds to the editor](README.md#what-a-thing-of-the-config-adds-to-the-editor) |
 | `link(thing)` | it is a link: where its address is | [Styles](style.md#links) |
 
 - **`read`** turns a node into a **thing**: `{ kind, from, to, data, place }`. It may answer `undefined` (this node is not one of mine), and it may reach beyond its node by answering `from` / `to`: the marker comment of a component reads the block after it as its own, and that block is then not read again.

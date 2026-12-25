@@ -42,6 +42,9 @@
 //                                      selection is given and taken away
 //                                      (style/style-command.js): the bar has a button
 //                                      for it, its key toggles it
+//     editorExtension,                 optional: what the kind adds to the editor beside its
+//                                      drawing (CodeMirror extensions: its keys, its state), or
+//                                      a function answering them (core/config.js editorExtensionOf)
 //   })
 
 export const KIND_LAYER_BLOCK = 'block';
@@ -73,6 +76,7 @@ export function kindDefine(options) {
     isInLine: typeof options.isInLine === 'function' ? options.isInLine : undefined,
     link: typeof options.link === 'function' ? options.link : undefined,
     style: options.style ? Object.freeze({ name, ...options.style }) : undefined,
+    editorExtension: options.editorExtension || undefined,
   });
 }
 

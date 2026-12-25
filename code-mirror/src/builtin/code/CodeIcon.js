@@ -133,12 +133,12 @@ export function CodeIcon({ data, config, onEvent }) {
     isIconView
       ? h(CompactIcon, { ...tileProps, sub: data.title && data.lang ? `${data.lang} · ${count}` : count })
       : h(CompactLabel, { ...tileProps, sub: `${count}${data.title && data.lang ? ` · ${data.lang}` : ''}` }),
-    h(CodeLabel, { data: { lang: data.lang, title: '', view: data.view, isNumbered: false }, config: { isReadOnly: config.isReadOnly, isEditing: config.isEditing }, onEvent }),
+    h(CodeLabel, { data: { lang: data.lang, title: '', view: data.view, isNumbered: false, toolList: data.toolList }, config: { isReadOnly: config.isReadOnly, isEditing: config.isEditing }, onEvent }),
     isOpen ? h(FloatPanel, { config: { anchorRef: tileRef, className: 'lv-code-panel', widthMin: 420, isToTextEnd: true, label: `The code of ${name}` }, onEvent: () => isOpenSet(false) },
       // the label of the block of the document: how it is shown, set here too (the panel may
       // stand over the bar of its tile)
       config.isReadOnly ? null : h('div', { className: 'lv-root lv-code-panel-head' },
-        h(CodeLabel, { data: { lang: data.lang, title: data.title || '', view: data.view, isNumbered }, config: { isReadOnly: config.isReadOnly, isEditing: config.isEditing }, onEvent })),
+        h(CodeLabel, { data: { lang: data.lang, title: data.title || '', view: data.view, isNumbered, toolList: data.toolList }, config: { isReadOnly: config.isReadOnly, isEditing: config.isEditing }, onEvent })),
       config.isReadOnly || !ChildrenEdit
         ? (ChildrenRender ? h(ChildrenRender, { text }) : h('pre', null, data.raw))
         : h(ChildrenEdit, { text, extensionList: panelExtensionList, onEvent: panelEventHandle })) : null);

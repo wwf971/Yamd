@@ -1,6 +1,7 @@
 import React from 'react';
 import yaml from 'js-yaml';
 import { compDefine } from '../comp/comp-define.js';
+import { liveOneUnitExtension } from '../core/one-unit.js';
 
 // The components of the test documents. Each is given { data, config,
 // onEvent } (comp/comp-define.js) and keeps no copy of its data: a press
@@ -133,6 +134,30 @@ function Badge({ data }) {
   return <span className="cmt-badge">{data.props.text}</span>;
 }
 
+// <Held text={"…"} />: a thing (a table, a code block) the component holds as a text of its own,
+// typed in an editor of its own that is held to that one thing (core/one-unit.js). What is typed
+// is written into its prop; the caret that leaves the thing is the document's, beside the tag.
+function Held({ data, config, onEvent }) {
+  const text = typeof data.props.text === 'string' ? data.props.text : '';
+  const onEventRef = React.useRef(onEvent);
+  onEventRef.current = onEvent;
+  const extensionList = React.useMemo(() => [liveOneUnitExtension({ onLeave: (side) => onEventRef.current('editEnd', { side }) })], []);
+  if (config.isReadOnly || !config.ChildrenEdit) return <span className="cmt-held"><config.ChildrenRender text={text} format={config.format} /></span>;
+  return (
+    <span className="cmt-held">
+      <config.ChildrenEdit
+        text={text}
+        format={config.format}
+        className="cmt-held-editor"
+        extensionList={extensionList}
+        onEvent={(eventType, eventData) => {
+          if (eventType === 'textChange' && eventData.text !== text) onEventRef.current('propsChange', { props: { text: { expression: JSON.stringify(eventData.text) } } });
+        }}
+      />
+    </span>
+  );
+}
+
 export const demoCompByName = {
   Callout: compDefine(Callout, {
     label: 'Callout',
@@ -179,6 +204,14 @@ export const demoCompByName = {
     layout: 'inline',
     slashName: 'kbd',
     sourceDefaultCreate: ({ docFormat }) => (docFormat === 'mdx' ? { text: '<Kbd>Ctrl</Kbd>' } : undefined),
+  }),
+  Held: compDefine(Held, {
+    label: 'Held thing',
+    description: 'a table or a code block held as a text of its own, typed where it stands',
+    // written in one line, it takes its row; it has no source to open: what it holds is typed in it
+    layout: 'inline',
+    isWideGet: () => true,
+    isEditOwn: true,
   }),
   Badge: compDefine(Badge, {
     label: 'Badge',

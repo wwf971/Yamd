@@ -94,6 +94,8 @@ export const gridOptions = Object.freeze({
   label: 'Grid',
   description: 'cells near square in rows and columns: a picture fits its cell, or a line of text',
   layout: 'inline',
+  // written in a line, it reads as a block of its own
+  isBlockLike: true,
   // as wide as its cells, in the line; Full takes the row
   isWideGet: (props) => props.width === GRID_WIDTH_FULL,
   propDefineList: gridPropDefineList,

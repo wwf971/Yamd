@@ -68,6 +68,15 @@ export { FILE_LINK, fileLinkTextBuild } from './builtin/file/file-options.js';
 // the MDX block written in one line, where a fenced block cannot stand: its tag for a text (src/builtin/mdx-doc/mdx-doc.md#written-in-one-line)
 export { MDX_BLOCK, mdxBlockTextBuild, mdxBlockTextRead } from './builtin/mdx-doc/mdx-doc-options.js';
 
+// WHAT A HOST BUILDS PARTS OF ITS OWN WITH (index-base.js: everything there loads without a page, so a
+// host's tests in node import it from there): features, parts of the editor a host adds whole by its
+// config (liveConfigBuild({ featureList }): doc/README.md#features), what one offers in the bar of a block
+// and on a thing alone in a box, a document held to one thing (doc/one-unit.md), the CodeMirror the
+// editor runs on. The editor names no feature: what one means is its host's.
+export * from './index-base.js';
+// the menu of a right click, for a part of a host that opens one of its own
+export { ContextMenu } from './menu/ContextMenu.jsx';
+
 // the code block and its views (src/builtin/code/code.md)
 export { codeViewList, CODE_VIEW_CARD, CODE_VIEW_PLAIN, CODE_VIEW_LABEL, CODE_VIEW_ICON } from './builtin/code/CodeLabel.js';
 export { fenceInfoRead, fenceInfoWrite } from './kind/kind-util.js';

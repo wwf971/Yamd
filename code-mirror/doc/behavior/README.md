@@ -32,6 +32,7 @@ Every rule names the checks that hold it, and every check names its rule:
 - Read the rules of what a change touches first, and run `pnpm test` and `pnpm check:ui` before the change is done.
 - A rule changes only with the author's agreement: the rule, where it came from and its checks change together.
 - A new behavior comes with its rule and its checks.
+- **A behavior that is about a host's concept is not the editor's**: it goes into the host, with its rules and its checks, and the editor gets at most a general place for it ([What belongs in the editor, and what does not](../boundary.md)). A host's checks run with this runner on a bench of its own: `YAMD_UI_DIR` (its folder of `*.ui.mjs`) and `YAMD_UI_URL` (its page, which shows the bench of `src/test-kit.js`).
 
 ## The rules
 
@@ -53,6 +54,8 @@ Every rule names the checks that hold it, and every check names its rule:
 - [Key-value tables](key-value.md)
 - [Grids](grid.md)
 - [MDX blocks](mdx-doc.md)
+- [A document that is one thing](one-unit.md)
+- [What a feature of a host offers](feature.md)
 - [Dragging](drag.md)
 - [Files](file-take.md)
 - [Fonts of Chinese, Japanese and Korean](text-lang.md)

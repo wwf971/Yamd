@@ -1,13 +1,15 @@
 // What the browser checks share: the test page opened on the Playground, its
 // document replaced by the text of the check, and ways to drive and read the
 // live editor. The editor of the bench is window.cmtView (test/LiveBench.jsx).
+// A page that is one bench (a host's, for the checks of a part of its own:
+// check-ui.mjs) is taken as it is: it has no list of tests to choose from.
 
 const PAPER = '.cmt-paper:not(.cmt-paper-source)';
 
 export async function helperBuild(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.side-list-item-label', { timeout: 60000 });
-  await page.locator('.side-list-item-label', { hasText: /^Playground$/ }).first().click();
+  await page.waitForFunction(() => Boolean(document.querySelector('.side-list-item-label') || window.cmtView), null, { timeout: 60000 });
+  if (await page.locator('.side-list-item-label').count()) await page.locator('.side-list-item-label', { hasText: /^Playground$/ }).first().click();
   await page.waitForFunction(() => Boolean(window.cmtView), null, { timeout: 30000 });
   await page.waitForTimeout(300);
 

@@ -7,7 +7,7 @@ import { LanguageDescription, syntaxHighlighting } from '@codemirror/language';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
-import { liveConfigFacet, liveEventEmit, liveEventFacet } from './config.js';
+import { editorExtensionOf, liveConfigFacet, liveEventEmit, liveEventFacet } from './config.js';
 import { docPropField, docPropSet, liveFocusField, liveFocusSet } from './doc-prop.js';
 import { liveDrawExtension } from './draw.js';
 import { liveSourceExtension } from './source.js';
@@ -31,8 +31,6 @@ import { listContentEnter, listContentExtension, listLineBreak, markupContinueEn
 import { blockDragExtension } from '../list/block-drag.js';
 import { unitDragExtension } from '../drag/drag-session.js';
 import { fileTakeExtension } from '../file-take/file-take.js';
-import { codeExtension } from '../builtin/code/code-kind.js';
-import { pictureExtension } from '../builtin/picture/picture-kind.js';
 import { slashExtension } from '../slash/slash-state.js';
 import { styleExtension } from '../style/style-command.js';
 import { styleEnter } from '../style/style-enter.js';
@@ -42,7 +40,6 @@ import { linkMenuExtension } from '../menu/link-menu.js';
 import { textMenuExtension } from '../menu/text-menu.js';
 import { pressBelowExtension } from './press-below.js';
 import { lineRemoveKeymap } from '../list/line-remove.js';
-import { mdxDocListExtension } from '../builtin/mdx-doc/mdx-doc-list.js';
 import { readAsNewSyntax } from '../syntax/syntax-item.js';
 import { oneLineSyntax, textPlaceFacet } from './text-place.js';
 
@@ -139,16 +136,20 @@ export function liveExtensionBuild({ config, host = null, onEvent = null, docPro
     unitDragExtension,
     fileTakeExtension,
     textLangExtension,
-    codeExtension,
-    pictureExtension,
+    // what the kinds of the config add (the keys of a code block, a picture on its way): the
+    // editor is put together from its config, and names none of the things it is given
+    config.kindList.map(editorExtensionOf),
     contextMenuExtension,
     linkMenuExtension,
     pressBelowExtension,
-    mdxDocListExtension,
+    // what the components of the config add (an entry of the right-click menu that is about one),
+    // then what its features add (core/feature.js)
+    Object.values(config.compByName).map(editorExtensionOf),
+    (config.featureList || []).map(editorExtensionOf),
     textMenuExtension,
     Prec.highest(keymap.of(lineRemoveKeymap)),
     // what the syntaxes of the config bring for the editor (a key of their own)
-    config.syntaxList.map((syntax) => syntax.editorExtension),
+    config.syntaxList.map(editorExtensionOf),
     keymap.of([
       ...listKeymap,
       // what is written inside an item stays inside it; a table ends at Enter

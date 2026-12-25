@@ -47,6 +47,7 @@ import { jsxPropsRead, jsxTagScan, jsxTagWrite, JSX_TAG_CLOSE, JSX_TAG_SELF } fr
 import { besideWordClassGet, blockPartBuild, changeShrink, inLinePartListBuild, fenceLinePartListGet, fenceRead, placeStyleGet } from './kind-util.js';
 import { hiddenWidgetGet } from './kind-block.js';
 import { compEditModeOwnList, compSourceIsOffered, compViewDefaultGet, compViewGet, COMP_EDIT_SOURCE, COMP_VIEW_PROP, compWideIs } from '../comp/comp-define.js';
+import { compToolListGet, compToolRun } from '../comp/comp-tool.js';
 
 const KIND_COMP = 'comp';
 const KIND_COMP_INLINE = 'compInline';
@@ -220,11 +221,13 @@ function compWidgetGet(thing, context, { isInline = false } = {}) {
   const editMode = isEditing ? edit.mode || compEditModeOwnList(comp)[0]?.name || '' : '';
   // files on their way into a component that holds things (file-take/file-take.js)
   const waitList = comp.hold ? fileWaitListGet(context.state, thing.from) : undefined;
+  // the switches the features of the editor offer in its bar (comp/comp-tool.js); none where nothing is changed
+  const toolList = isNew || context.modeDef.isReadOnly ? [] : compToolListGet(context.state, { from: thing.from, to: thing.to, type: compName, comp });
   return {
     type: isInline ? KIND_COMP_INLINE : KIND_COMP,
     // the caret beside it (core/unit.js)
     isUnitInline: isInline,
-    key: JSON.stringify([compName, form, props, raw, lang, children, mode, format, thing.place?.liDepth, editMode, waitList]),
+    key: JSON.stringify([compName, form, props, raw, lang, children, mode, format, thing.place?.liDepth, editMode, waitList, toolList]),
     className: `lv-comp${isInline ? ` lv-comp-inline${compWideIs(comp, props) ? ' lv-comp-wide' : ''}${besideWordClassGet(context, thing.from, thing.to)}` : ''}${isEditing ? ' is-editing' : ''}`,
     Comp: comp.CompByMode[mode] || comp.CompRender,
     // a component that edits itself has no bar of the editor's
@@ -238,7 +241,7 @@ function compWidgetGet(thing, context, { isInline = false } = {}) {
         editModeList: comp.editModeList, isNew,
         // how this instance is displayed: what its source says, among the views of the component
         view: compViewGet(comp, props, textPlaceGet(context.state)), viewList: [...comp.viewList, ...compFormListGet(comp, form, props, context)], propDefineList: comp.propDefineList,
-        place: thing.place, label: comp.label || compName, waitList,
+        place: thing.place, label: comp.label || compName, waitList, toolList,
       },
     },
     eventHandle: compEventHandle,
@@ -568,6 +571,8 @@ function compEventHandle(eventType, eventData, { view, el }) {
     return { code: 0 };
   }
   if (state.readOnly) return { code: -1, message: 'the document is read only' };
+  // a switch of its bar pressed: the feature that offers it does what it is (comp/comp-tool.js)
+  if (eventType === 'toolRun') return compToolRun(view, { from: found.from, to: found.to, type: data.compName, comp: data.comp }, String(eventData?.name ?? ''));
   // its view is a prop of its source; the default one is written by leaving the prop out
   if (eventType === 'viewSet') {
     const viewList = data.comp.viewList || [];

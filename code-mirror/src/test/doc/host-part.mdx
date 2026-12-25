@@ -1,0 +1,31 @@
+# What a host adds
+
+A host adds parts of its own to the editor through general places. This page tries them with parts that mean nothing: a component that holds a thing, and a feature that marks things.
+
+## A document that is one thing
+
+A code block held by a component, typed where it stands:
+
+<Held text={"```js\nconst one = 1;\n\nconst hello = \"world\";\n```"} />
+
+A table held the same way:
+
+<Held text={"| fruit | price |\n| --- | --- |\n| apple | 3 |"} />
+
+- in a list item:
+  <Held text={"```js\nconst item = 1;\n```"} />
+
+## A feature
+
+A code block: the label at its top right has the switch of the feature.
+
+```js
+const plain = 1;
+```
+
+A grid: the document in its first cell has the button of the feature among the buttons of the cell.
+
+<Grid columns={2} rows={1}><li><MdxBlock title="notes" text={"A document in a cell."} /></li><li>words</li></Grid>
+
+Try it here:
+

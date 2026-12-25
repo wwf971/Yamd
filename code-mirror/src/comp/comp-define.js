@@ -90,6 +90,15 @@
 // worked where it stands (a document typed in its panel); the others are drawn
 // as the text of the box is, read.
 //
+// editorExtension: what the component adds to the editor beside how it is drawn (CodeMirror
+// extensions: an entry of the right-click menu that is about it, a key), or a function
+// answering them (core/config.js editorExtensionOf). In the editor only where the component is
+// in its config.
+//
+// isBlockLike: a component written in a line that reads as a block of its own (a folder, a
+// grid, a document written in one line). What is about the blocks of a document (a feature of
+// a host: core/feature.js) takes it as one, alone on its line or alone in a box.
+//
 // formListGet(props, { format, compByName }): what an instance may be written
 // as instead, [{ name, label, description, text }]: the same thing as another
 // component or as Markdown (a file that is a picture, as the picture). Offered
@@ -194,6 +203,8 @@ export function compDefine(CompRender, options = {}) {
     viewList: viewListCheck(options.viewList),
     viewInBox: (options.viewList || []).some((view) => view?.name === options.viewInBox) ? options.viewInBox : '',
     isLiveInBox: options.isLiveInBox === true,
+    isBlockLike: options.isBlockLike === true,
+    editorExtension: options.editorExtension || undefined,
     formListGet: typeof options.formListGet === 'function' ? options.formListGet : undefined,
     propDefineList: propDefineListCheck(options.propDefineList),
     isNewEdited: options.isNewEdited === true,

@@ -49,6 +49,8 @@ export const folderOptions = Object.freeze({
   description: 'things gathered as a tree: links, files, notes, folders; dragged into it and out of it',
   layout: 'inline',
   wideViewList: [FOLDER_VIEW_TREE, FOLDER_VIEW_ICONS],
+  // written in a line, it reads as a block of its own
+  isBlockLike: true,
   viewList: [
     { name: FOLDER_VIEW_TREE, label: 'Tree', description: 'its things under it, folder by folder' },
     { name: FOLDER_VIEW_ICONS, label: 'Icons', description: 'its things as icons side by side; a folder in it is opened in its place' },

@@ -1,6 +1,6 @@
 import React from 'react';
 import { LiveBench } from './LiveBench.jsx';
-import { testConfig, testConfigFrontmatter, testConfigKind, testConfigMode, testConfigTrigger } from './test-config.js';
+import { testConfig, testConfigFrontmatter, testConfigKind, testConfigFeature, testConfigMode, testConfigTrigger } from './test-config.js';
 import DOC_PLAYGROUND from './doc/playground.mdx?raw';
 import DOC_MARKDOWN_INLINE from './doc/markdown-inline.md?raw';
 import DOC_MARKDOWN_BLOCK from './doc/markdown-block.md?raw';
@@ -13,6 +13,7 @@ import DOC_MDX_LABEL from './doc/mdx-label.mdx?raw';
 import DOC_MDX_HOLD from './doc/mdx-hold.mdx?raw';
 import DOC_MDX_GRID from './doc/mdx-grid.mdx?raw';
 import DOC_MDX_DOC from './doc/mdx-doc.mdx?raw';
+import DOC_HOST_PART from './doc/host-part.mdx?raw';
 import DOC_CONFIG_MODE from './doc/config-mode.mdx?raw';
 import DOC_SLASH_TRIGGER from './doc/slash-trigger.md?raw';
 import DOC_MARKDOWN_FRONTMATTER from './doc/markdown-frontmatter.md?raw';
@@ -271,6 +272,23 @@ const testList = [
       'Press the label "A draft": the document in a panel, its title typed at the top.',
       'After "Try it here:" type /mdx and Enter: a new one, the caret in it.',
       'Right-click "outer": Turn into an MDX panel: a panel titled "outer" holding what is under it. Right-click its title or its bullet: back into the list. Press the title: it is typed there.',
+    ],
+  },
+  {
+    key: 'cm-host-part',
+    parentKey: 'cm-group-mdx',
+    label: 'What a host adds',
+    description: 'Parts a host adds to the editor through general places: a component that holds a thing in an editor of its own, a feature with a switch in the bar of a block and a button on a thing in a cell.',
+    text: DOC_HOST_PART,
+    format: 'mdx',
+    liveConfig: testConfigFeature,
+    tryList: [
+      'Press in the held code block and type: it is typed in the block. Press End on its last line, Home on its first: the caret stays in its code.',
+      'Press beside the held block, at its right: the caret stands after it, in this document. Type: the words go on a line of this document, never into what is held.',
+      'In the held block press Down on its last line: the caret is after it, in this document. Up on its first line: before it.',
+      'Select all in the held block and press Delete: nothing goes. A held thing stays that thing.',
+      'Move the pointer over the label of the plain code block: it has a switch, Marked, off. Press it: a line at the top of the code says so, and the switch is on. Press it again: the line is gone.',
+      'In the grid: the pointer on the first cell, the check mark among its buttons at the top right: Mark it. The cell is dimmed a moment, then the title of its document is in capitals.',
     ],
   },
   {

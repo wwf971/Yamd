@@ -7,52 +7,13 @@
 //   ```                           without that word it is a code block
 
 import { VIEW_DEF, VIEW_ICON } from '../../comp/compact-view.js';
-import { fenceInfoWrite, fenceRead } from '../../kind/kind-util.js';
 import { slashActionDefine, slashEffect } from '../../slash/slash-grammar.js';
 import { jsxTagWrite } from '../../syntax/jsx-scan.js';
+import { MDX_BLOCK, MDX_DOC, MDX_DOC_EDIT_TEXT, MDX_DOC_VIEW_FULL, mdxDocForm, mdxDocPropDefineList } from './mdx-doc-form.js';
+import { mdxDocListExtension } from './mdx-doc-list.js';
 
-export const MDX_DOC = 'MdxDoc';
-// the same block written in one line, as a tag (below)
-export const MDX_BLOCK = 'MdxBlock';
-export const MDX_DOC_VIEW_FULL = 'full';
-// the edit that puts the caret into it: opened by the slash menu only
-export const MDX_DOC_EDIT_TEXT = 'text';
-
-// the word after the language that makes a fenced block a document
-const DOC_WORD = 'doc';
-const FORMAT_BY_LANG = { mdx: 'mdx', md: 'md', markdown: 'md' };
-
-export const mdxDocPropDefineList = Object.freeze([
-  { name: 'title', type: 'text', label: 'Title', default: '', description: 'what it is called: a line over it, its name as a label' },
-  { name: 'format', type: 'choice', label: 'Format', default: 'mdx', choiceList: [{ value: 'mdx', label: 'MDX' }, { value: 'md', label: 'Markdown' }], description: 'what its text is read as' },
-]);
-
-// a fence longer than any run of back ticks a line of the text starts with:
-// whatever is typed in it, its own code blocks too, it stays inside
-function fenceGet(raw) {
-  let length = 3;
-  for (const line of raw.split('\n')) length = Math.max(length, (/^\s*(`+)/.exec(line)?.[1].length || 0) + 1);
-  return '`'.repeat(length);
-}
-
-export const mdxDocForm = Object.freeze({
-  nodeList: ['FencedCode'],
-  read(node, context) {
-    const fence = fenceRead(node, context);
-    const format = fence ? FORMAT_BY_LANG[fence.lang.toLowerCase()] : undefined;
-    // one never closed would take the rest of the text: a code block shows that
-    if (!format || !fence.isClosed || fence.optionByName[DOC_WORD] !== true) return undefined;
-    const { [DOC_WORD]: word, ...props } = fence.optionByName;
-    return { raw: fence.raw, props: { ...props, ...(format === 'mdx' ? {} : { format }) } };
-  },
-  // a back tick in its title would end the info of the fence: an apostrophe
-  write({ raw, props }) {
-    const text = String(raw ?? '');
-    const { format, ...option } = props || {};
-    const fence = fenceGet(text);
-    return `${fence}${fenceInfoWrite({ lang: format === 'md' ? 'md' : 'mdx', optionByName: { [DOC_WORD]: true, ...option, title: option.title ? String(option.title).replace(/`/g, '\'') : undefined } })}\n${text}\n${fence}`;
-  },
-});
+// how it is written (mdx-doc-form.js), under the names this file has always given them
+export { MDX_BLOCK, MDX_DOC, MDX_DOC_EDIT_TEXT, MDX_DOC_VIEW_FULL, mdxDocForm, mdxDocPropDefineList };
 
 export const mdxDocOptions = Object.freeze({
   label: 'MDX block',
@@ -67,6 +28,9 @@ export const mdxDocOptions = Object.freeze({
   slashAliasList: ['doc', 'document', 'mdx-block', 'embed'],
   isNewEdited: true,
   sourceDefaultCreate: () => ({ text: mdxDocForm.write({ raw: '', props: {} }) }),
+  // its entry of the right-click menu of a list element: turned into a panel, and back (mdx-doc-list.js).
+  // In the editor where this component is in its config
+  editorExtension: mdxDocListExtension,
 });
 
 // ---- the block written in one line ----
@@ -98,6 +62,8 @@ export const mdxBlockOptions = Object.freeze({
   viewInBox: VIEW_ICON,
   // typed in its panel where it stands: what holds its box writes what it changes
   isLiveInBox: true,
+  // a document of its own: written in a line, it reads as a block of its own
+  isBlockLike: true,
   propDefineList: mdxDocPropDefineList,
   // no source to open: its text is typed in its panel, never as a string of JSON
   editModeList: [{ name: MDX_DOC_EDIT_TEXT, label: 'Text', isInBar: false }],

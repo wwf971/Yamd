@@ -18,6 +18,9 @@
 //                            editor asks itself (builtin/picture/picture.md)
 //     hostFile,              { isOf(src), NameComp, MenuComp }: the name and the menu of the files the
 //                            host keeps, where the editor draws one (comp/host-file.js)
+//     featureList,           the features of the host (core/feature.js featureDefine): parts of the
+//                            editor that are not of its core, each bringing its components, its
+//                            slash actions and what it adds to the editor; default: none
 //     frontmatterView,       how a block of properties (syntaxFrontmatter) is shown where
 //                            the document is only read: 'block' (default: its lines) or
 //                            'hidden' (a host showing properties in a place of its own)
@@ -34,6 +37,7 @@
 
 import { Autolink, Strikethrough, Table } from '@lezer/markdown';
 import { liveConfigNormalize, syntaxDefine } from './core/config.js';
+import { featureListNormalize } from './core/feature.js';
 import { DOC_FORMAT_MDX, modeListDefault } from './core/doc-prop.js';
 import { highlightSyntax, mathSyntax, taskListSyntax, underlineSyntax, wikiLinkSyntax } from './syntax/syntax-md.js';
 import { mdxSyntaxBuild } from './syntax/syntax-mdx.js';
@@ -90,19 +94,25 @@ export const slashActionListDefault = Object.freeze([codeSlashAction, pictureSla
 
 export function liveConfigBuild(options = {}) {
   const {
-    syntaxList = [], kindList = [], modeList, slashActionList = [], compByName = {},
+    syntaxList = [], kindList = [], modeList, slashActionList = [], compByName: compByNameGiven = {},
     isSyntaxDefaultIncluded = true, isKindDefaultIncluded = true, isSlashActionDefaultIncluded = true,
     ...rest
   } = options;
+  // what the features bring: their components and their slash actions. One the host gives under
+  // the same name replaces a feature's
+  const featureList = featureListNormalize(rest.featureList);
+  const slashNameSet = new Set(slashActionList.map((action) => action.name));
+  const compByName = { ...Object.assign({}, ...featureList.map((feature) => feature.compByName)), ...compByNameGiven };
   return liveConfigNormalize({
     isSlashEnabled: true,
     ...rest,
+    featureList,
     compByName,
     syntaxList: [...(isSyntaxDefaultIncluded ? syntaxListDefault : []), ...syntaxList],
     // the kinds of the components written in a Markdown form of their own come
     // last: they are asked first for their nodes ("$…$" drawn by a component)
     kindList: [...(isKindDefaultIncluded ? kindListDefault : []), ...kindList, ...compFormKindListBuild(compByName)],
-    slashActionList: [...(isSlashActionDefaultIncluded ? slashActionListDefault : []), ...slashActionList],
+    slashActionList: [...(isSlashActionDefaultIncluded ? slashActionListDefault : []), ...slashActionList, ...featureList.flatMap((feature) => feature.slashActionList).filter((action) => !slashNameSet.has(action.name))],
     modeList: modeList && modeList.length > 0 ? modeList : modeListDefault,
   });
 }

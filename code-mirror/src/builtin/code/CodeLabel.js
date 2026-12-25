@@ -12,10 +12,11 @@ import { ViewMenu } from '../../comp/ViewMenu.js';
 // written without JSX so that the kind of the code block loads in node.
 // Design: ./code.md
 //
-//   data     { lang, title, view, isNumbered }
+//   data     { lang, title, view, isNumbered, toolList }   toolList: the switches the features of the
+//            editor offer for it ([{ name, label, description, isOn, whyDisabled }]: comp/comp-tool.js)
 //   config   { isReadOnly, isEditing }     isEditing: the field is open
 //   onEvent  ('langEditOpen')  ('infoSet', { lang, title })  ('langEditEnd')
-//            ('viewSet', { view })  ('lineNumbersSet', { isOn })  ('remove')
+//            ('viewSet', { view })  ('lineNumbersSet', { isOn })  ('remove')  ('toolRun', { name })
 
 export const CODE_VIEW_CARD = 'card';
 export const CODE_VIEW_PLAIN = 'plain';
@@ -100,7 +101,17 @@ export function CodeLabel({ data, config, onEvent }) {
         'aria-pressed': Boolean(data.isNumbered),
         title: data.isNumbered ? 'Its lines are numbered: press to take the numbers away' : 'Number its lines',
         onMouseDown: press('lineNumbersSet', { isOn: !data.isNumbered }),
-      }, '#')),
+      }, '#'),
+      ...(data.toolList || []).map((tool) => h('span', {
+        key: tool.name,
+        className: `lv-code-label-button lv-code-label-tool-switch${tool.isOn ? ' is-selected' : ''}${tool.whyDisabled ? ' is-disabled' : ''}`,
+        role: 'button',
+        'data-tool': tool.name,
+        'aria-pressed': tool.isOn,
+        'aria-disabled': tool.whyDisabled ? true : undefined,
+        title: tool.whyDisabled || tool.description || tool.label,
+        onMouseDown: tool.whyDisabled ? (event) => { event.preventDefault(); event.stopPropagation(); } : press('toolRun', { name: tool.name }),
+      }, tool.label))),
     data.title ? h('span', { className: 'lv-code-label-title', title: data.title }, data.title) : null,
     h('span', {
       className: `lv-code-label-name${data.lang ? '' : ' is-none'}`,
