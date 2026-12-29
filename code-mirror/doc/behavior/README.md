@@ -54,6 +54,7 @@ Every rule names the checks that hold it, and every check names its rule:
 - [Key-value tables](key-value.md)
 - [Grids](grid.md)
 - [MDX blocks](mdx-doc.md)
+- [Single lines](single-line.md)
 - [A document that is one thing](one-unit.md)
 - [What a feature of a host offers](feature.md)
 - [Dragging](drag.md)

@@ -1,12 +1,14 @@
 import React from 'react';
 import { EditorSelection, Prec } from '@codemirror/state';
 import { keymap, placeholder } from '@codemirror/view';
+import { createPortal } from 'react-dom';
+import { useCompBarSlot } from '../../comp/CompFrame.jsx';
 import { compPropRead } from '../../comp/comp-define.js';
 import { VIEW_ICON, VIEW_LABEL, compactViewIs } from '../../comp/compact-view.js';
 import { CompactIcon, CompactLabel, CompactPanel } from '../../comp/CompactView.js';
 import { langTextOf } from '../../comp/LangText.js';
 import { NameInPlace } from '../../comp/TextInPlace.js';
-import { MDX_DOC_EDIT_TEXT, mdxBlockTextRead, mdxDocPropDefineList } from './mdx-doc-options.js';
+import { MDX_DOC_EDIT_TEXT, mdxBlockTextRead, mdxDocPropDefineList, mdxDocTitleShownIs, mdxDocTitleShownProps } from './mdx-doc-options.js';
 
 // A document of its own inside the document. Design: ./mdx-doc.md
 //
@@ -16,7 +18,10 @@ import { MDX_DOC_EDIT_TEXT, mdxBlockTextRead, mdxDocPropDefineList } from './mdx
 // it is typed. Escape, and Up and Down past its ends, go back to the text
 // around it.
 //
-//   data     { raw, props: { title, format, view } }
+// Its title stands on a line of its own over the document, or there is no such line: the switch
+// Title of its bar. The words of a title not shown are kept (they name it as a label).
+//
+//   data     { raw, props: { title, untitled, format, view } }
 //   config   { view, editMode, isReadOnly, ChildrenRender, ChildrenEdit }
 //   onEvent  ('rawChange', { raw }) ('editEnd', { side } | { isFocusKept })
 //            ('propsChange', { props })
@@ -27,10 +32,33 @@ const MARK = () => (
   </svg>
 );
 
+// whether its title stands over it: a state, on or off, in its bar
+function TitleTool({ isShown, onPress }) {
+  return (
+    <span
+      className={`lv-comp-bar-button lv-mdx-doc-title-button${isShown ? ' is-selected' : ''}`}
+      role="button"
+      aria-pressed={isShown}
+      title={isShown ? 'Its title stands over it: press for a panel without one (its words are kept)' : 'It has no title line: press to give it a title'}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onPress();
+      }}
+    >
+      Title
+    </span>
+  );
+}
+
 export function MdxDocComp({ data, config, onEvent }) {
   const { title, format } = compPropRead({ propDefineList: mdxDocPropDefineList }, data.props);
   const isEditable = !config.isReadOnly && Boolean(config.ChildrenEdit);
   const [isOpen, isOpenSet] = React.useState(false);
+  // its title line shown by the switch: typed at once (a number: of the press that asked for it)
+  const [titleAsked, titleAskedSet] = React.useState(0);
+  const slotEl = useCompBarSlot();
+  const isTitleShown = mdxDocTitleShownIs(data.props);
   const anchorRef = React.useRef(null);
   const viewRef = React.useRef(null);
   const onEventRef = React.useRef(onEvent);
@@ -110,7 +138,7 @@ export function MdxDocComp({ data, config, onEvent }) {
   // where no caret is drawn and nothing typed arrives
   const onHeadPress = isEditable ? (event) => {
     const view = viewRef.current;
-    if (event.button !== 0 || !view || event.target.closest('input, button')) return;
+    if (event.button !== 0 || !view || event.target.closest('.lv-label-input-box, button')) return;
     event.preventDefault();
     event.stopPropagation();
     view.focus();
@@ -134,11 +162,19 @@ export function MdxDocComp({ data, config, onEvent }) {
     );
   }
   return (
-    <div className="lv-mdx-doc">
-      {title ? (
+    <div className="lv-mdx-doc" data-untitled={isTitleShown ? undefined : ''}>
+      {isEditable && slotEl ? createPortal(<TitleTool
+        isShown={isTitleShown}
+        onPress={() => {
+          titleAskedSet((count) => (isTitleShown ? 0 : count + 1));
+          onEvent('propsChange', { props: mdxDocTitleShownProps(data.props, !isTitleShown) });
+        }}
+      />, slotEl) : null}
+      {/* (one with no words yet is a place to type them: nothing of it where the document is only read) */}
+      {isTitleShown && (title || titleSet) ? (
         <div className="lv-mdx-doc-head" onMouseDown={onHeadPress}>
           <div className="lv-mdx-doc-title">
-            {titleSet ? <NameInPlace name={title} label="Its title: press to change it" onNameSet={titleSet} /> : langTextOf(title, config.langNear)}
+            {titleSet ? <NameInPlace name={title} label="Its title: press to change it" placeholder="Title" isEmptyTaken isFocused={titleAsked > 0} onNameSet={titleSet} /> : langTextOf(title, config.langNear)}
           </div>
         </div>
       ) : null}

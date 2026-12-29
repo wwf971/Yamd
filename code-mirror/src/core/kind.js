@@ -95,8 +95,10 @@ export const part = Object.freeze({
   // isIndent: it is the indentation of a line of an item: Backspace right after
   // it joins the line to the one above, never takes the line out of the item
   // isEndStop: its end is a place of its own, though drawn at the same place:
-  // after a unit drawn as lines (a code block, its closing fence hidden). the
-  // arrow keys stop there; a press, Up, Down, Home and End do not
+  // after a unit drawn as lines (a code block, its closing fence hidden), after a
+  // thing in a line drawn with an edge (inline code: the caret is drawn past the
+  // edge, core/caret.js). the arrow keys stop there; a press, Up, Down, Home and
+  // End do not
   // stopList: other positions of its chain that are places of their own for
   // the arrow keys (before a code block: the start of its line)
   // isBlankLine: an empty line the text needs, no line on the page; isBeforeDash:

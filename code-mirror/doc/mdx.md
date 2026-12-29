@@ -75,7 +75,7 @@ compDefine(Callout, {
 | `isEditOwn` | it changes its data itself, where it stands ([below](#a-component-that-edits-itself)) |
 | `editModeList` | the ways it is edited, the first its default ([below](#edit-modes)) |
 | `viewList` | the ways it is displayed, the first its default ([below](#views)) |
-| `wideViewList` | of the layout `inline`: the names of its views that take the whole row ([below](#a-component-in-a-line-that-takes-the-row)); or `isWideGet(props)`, asked of one instance (a grid set to the full width) |
+| `wideViewList` | of the layout `inline`: the names of its views that take the whole row ([below](#a-component-in-a-line-that-takes-the-row)); or `isWideGet(props, state)`, asked of one instance (a grid set to the full width; a component whose thing is kept elsewhere, by what it shows now: it tells the editor to draw again when that changes, `liveDrawDependFacet`) |
 | `propDefineList` | its properties, declared: their names, types and defaults ([below](#properties)) |
 | `isNewEdited` | a new one, put by the slash menu, has its default edit open at once |
 | `hold` | it holds things: what becomes of its data when one is taken out, put in or moved ([Dragging things](drag.md#a-component-that-holds-things)) |
@@ -237,7 +237,7 @@ A component may change its data itself, where it stands (`isEditOwn`): a formula
 2. It shows what is typed as it is typed (its own draft), in a way that moves nothing: a field floating below it (`comp/SourceField.jsx`, below).
 3. It asks `editEnd`: with `raw`, the data is written in one change (an empty one takes the component away); without, nothing changes. The caret goes after it, the focus back to the text.
 
-Its source is never shown, and it has no bar of the editor's (no Source, no Remove): it is taken away by deleting it, or by leaving it empty.
+Its source is never shown, and it has no bar of the editor's (no Source, no Remove): it is taken away by deleting it, or by leaving it empty. Shown as a label or an icon ([the compact views](#compact-views)) it draws its name alone, so it has the bar of any label, above it: **Display**, the way back, and Remove; no edit, as it is worked in what it opens. (Alone in a cell of a grid the cell decides how it is shown, and there is no bar.)
 
 **A new one is not written before it has data.** The slash menu puts it at the caret with its edit open (`slashEffect.compEdit(compName)`): it is drawn where it will stand (`config.isNew`), nothing is in the text, and it is written when its edit ends with data, in the line for an inline one, on lines of its own for a block one (in a list item, at its text column). Ended with nothing, it leaves nothing behind.
 
@@ -345,12 +345,19 @@ A thing that stands alone in a box (a cell of a grid) is no block of the documen
 ```js
 featureDefine({ boxToolList: [{
   name,
-  get(liveConfig, thing) -> { label, icon, whyDisabled, pendingClassName, pendingWords, busyWords } | null,
-  run({ liveConfig, thing, text, textNowGet }) -> Promise of { code, message, data: { text } },
+  get(liveConfig, thing) -> { label, icon, whyDisabled, pendingClassName, pendingWords, busyWords, choiceList, choice } | null,
+  run({ liveConfig, thing, text, textNowGet, choice }) -> Promise of { code, message, data: { text } },
 }] })
 ```
 
-`thing` is what the box holds, one component and nothing else (`{ comp, compName, name }`). What holds the box asks the config for the buttons of its thing (`boxToolListGet(liveConfig, thing)`), draws them, and writes `data.text` into the box in the place of the thing: it knows nothing of what a feature does. A button may ask a host and take a while: the box has the class `pendingClassName` meanwhile, its button says `pendingWords` and those of the other boxes `busyWords`, and `textNowGet()` answers the text of the box as it is when the answer has come (`null`: the thing is no longer the one in the box, and nothing is written).
+`thing` is what the box holds: one component and nothing else (`{ comp, compName, name }`), or one link and nothing else (`{ compName: '', link: { href, words, title } }`). What holds the box asks the config for the buttons of its thing (`boxToolListGet(liveConfig, thing)`), draws them, and writes `data.text` into the box in the place of the thing: it knows nothing of what a feature does. A button may ask a host and take a while: the box has the class `pendingClassName` meanwhile, its button says `pendingWords` and those of the other boxes `busyWords`, and `textNowGet()` answers the text of the box as it is when the answer has come (`null`: the thing is no longer the one in the box, and nothing is written).
+
+**A button that is a choice among a few**: `get` answers `choiceList` (`[{ name, label, description, whyDisabled }]`) and `choice`, the one the thing is at now, read from its text. A press opens the list under the button, the one it is at marked; one with `whyDisabled` is greyed and says why. The one chosen is handed to `run` (`choice`), which answers what the box holds then.
+
+<a id="what-a-box-is-offered-to-hold"></a>
+### What a box is offered to hold
+
+A box that holds one thing (a cell of a grid) names what it holds and lists what it may hold ([The modes of a cell](../src/builtin/grid/grid.md#the-modes-of-a-cell)). A feature adds to that list the things only its host has (`featureDefine({ boxModeList })`): each a name, a label, a line on it, and how an empty box is made one: files chosen (`pick`), a text typed for the person in the box opened (`typeText`: a slash action of the feature, so its own list opens there), or what the box holds at once (`text`). `compName` says which component, alone in a box, is of the mode. What holds the box draws the list and starts the mode: it knows nothing of what the mode means.
 
 ### A component in a line that takes the row
 

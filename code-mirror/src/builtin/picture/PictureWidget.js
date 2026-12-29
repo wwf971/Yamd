@@ -6,11 +6,12 @@ import { FloatPanel } from '../../comp/FloatPanel.js';
 import { SourceField } from '../../comp/SourceField.js';
 import { ViewMenu } from '../../comp/ViewMenu.js';
 import { COMPACT_MARK, CompactButton, CompactIcon, CompactLabel, CompactPanel } from '../../comp/CompactView.js';
+import { FORM_FILE } from '../file/file-form.js';
 import { VIEW_ICON, compactViewIs, fileNameOf } from '../../comp/compact-view.js';
 import { PICTURE_ALIGN_CENTER, PICTURE_ALIGN_INLINE, PICTURE_ALIGN_LEFT, PICTURE_ALIGN_RIGHT, PICTURE_VIEW_FULL, pictureSourceRead, pictureViewList } from './picture-alt.js';
 import { filePick } from '../../file-take/file-pick.js';
 import { PictureSizePanel } from './PictureSizePanel.js';
-import { pictureHandoverDone, pictureHandoverGet } from './picture-upload.js';
+import { pictureHandoverDone, pictureHandoverGet } from './picture-pending.js';
 
 // A picture of a document, drawn as one unit. Design: picture.md
 //
@@ -26,7 +27,10 @@ import { pictureHandoverDone, pictureHandoverGet } from './picture-upload.js';
 //
 // With no image (src ''), or one that is not found, it is a place for one: a box as large as the
 // picture will be, saying how one is put there (data-picture-holder: what a file is dropped on).
-// data.wait: an image on its way into it, its preview shown under a spinning circle, or why not.
+// data.wait: an image on its way into it ({ id, previewUrl, name, type, message, isAsFile }), its preview shown
+// under a spinning circle, or why not. Everything is offered for it that is for one that is there: how it is
+// shown (File: it is written as one once it is there), its size, its name, its panel, taken away; what is open
+// (a menu, a field, its panel) stays open as it arrives.
 //
 // While the pointer is on it, a bar floats over it: Open (the picture large, in a
 // window over the page), and where the document is edited its view, its alignment,
@@ -42,7 +46,7 @@ import { pictureHandoverDone, pictureHandoverGet } from './picture-upload.js';
 // compact views every thing shares: comp/compact-view.js). A press on its label or
 // its icon opens the picture in a panel floating under it; the bar floats above it.
 //
-// A picture that ends an upload (picture-upload.js) is drawn from the preview its box showed, at
+// A picture that ends a pending one (picture-pending.js) is drawn from the preview its box showed, at
 // once and at the same size. Its own image is loaded in an element laid over the preview, unseen;
 // once that element has loaded and decoded it, it takes the preview's place in the line (the same
 // element, the same pixels). Nothing jumps, nothing goes blank; the dimmed preview and its spinning
@@ -150,9 +154,18 @@ function PictureHolder({ width, height, missing = '', isReadOnly, isFileTaken, o
   }, isNarrow ? 'Choose…' : 'Choose an image…') : null);
 }
 
-// one image, one drawing: another image put into the picture starts anew (its preview handed over)
+// one image, one drawing: another image put into the picture starts anew (its preview handed over). One that was
+// on its way and is there now is the same image: its drawing goes on, with what is open of it
 export function PictureWidget(props) {
-  return h(PictureDrawn, { key: props.data.src || 'empty', ...props });
+  const { src, wait } = props.data;
+  const drawnRef = useRef({ src, key: src || 'empty', waitId: '' });
+  const drawn = drawnRef.current;
+  if (drawn.src !== src) {
+    if (drawn.src !== '' || !drawn.waitId || pictureHandoverGet(src)?.id !== drawn.waitId) drawn.key = src || 'empty';
+    drawn.src = src;
+  }
+  if (wait) drawn.waitId = wait.id;
+  return h(PictureDrawn, { key: drawn.key, ...props });
 }
 
 function PictureDrawn({ data, config, onEvent }) {
@@ -173,23 +186,30 @@ function PictureDrawn({ data, config, onEvent }) {
   // no image: nothing to ask the host for
   const asset = useAssetUrl(src, src ? config : null);
   const wait = data.wait || null;
+  const isWaiting = Boolean(wait) && !wait.message && !src;
+  const isAsFile = isWaiting && wait.isAsFile === true;
   const isFileTaken = config?.isFileTaken === true;
   // the preview a box handed over, kept until the picture's own image is loaded and decoded in the
   // element that then shows it
-  const [handover] = useState(() => pictureHandoverGet(src));
-  const [isOwnDecoded, isOwnDecodedSet] = useState(false);
+  const handoverRef = useRef({ src: null, held: null });
+  if (handoverRef.current.src !== src) handoverRef.current = { src, held: src ? pictureHandoverGet(src) : null };
+  const handover = handoverRef.current.held;
+  // (of which address: the picture may be drawn from before it has one)
+  const [srcDecoded, srcDecodedSet] = useState(null);
+  const isOwnDecoded = srcDecoded === src;
   // the fade of the preview is let finish first: the picture never steps from half dim to clear
-  const [isFadeDone, isFadeDoneSet] = useState(!handover);
+  const [srcFaded, srcFadedSet] = useState(null);
+  const isFadeDone = !handover || srcFaded === src;
   useEffect(() => {
     if (isFadeDone) return undefined;
-    const timer = setTimeout(() => isFadeDoneSet(true), ARRIVE_MS);
+    const timer = setTimeout(() => srcFadedSet(src), ARRIVE_MS);
     return () => clearTimeout(timer);
-  }, [isFadeDone]);
+  }, [isFadeDone, src]);
   const isOwnShown = !handover || (isOwnDecoded && isFadeDone);
   useEffect(() => { if (handover && isOwnShown) pictureHandoverDone(src); }, [handover, isOwnShown, src]);
   const onOwnLoad = (event) => {
     if (isOwnDecoded) return;
-    const decoded = () => isOwnDecodedSet(true);
+    const decoded = () => srcDecodedSet(src);
     const image = event.currentTarget;
     (typeof image.decode === 'function' ? image.decode() : Promise.resolve()).then(decoded, decoded);
   };
@@ -299,22 +319,30 @@ function PictureDrawn({ data, config, onEvent }) {
     ...(sizeDrawn.width ? { width: sizeDrawn.width } : {}),
     ...(isBoxSet ? { height: sizeDrawn.height, style: { aspectRatio: `${sizeDrawn.width} / ${sizeDrawn.height}`, height: 'auto' } } : {}),
   };
-  const name = alt || fileNameOf(src) || (src ? 'Picture' : 'No image');
+  const name = alt || fileNameOf(src) || (src || isWaiting ? 'Picture' : 'No image');
+  // what there is of it to look at: its own image, or meanwhile the preview it came with
+  const urlShown = asset.url || (isWaiting ? wait.previewUrl : handover?.previewUrl) || '';
   const hostFile = hostFileOf(config?.liveConfig, src);
   const hostData = { src, name: alt, isReadOnly };
-  const isOpenShown = Boolean(asset.url) && isOpenOffered(hostFile, src);
+  const isOpenShown = Boolean(urlShown) && !isAsFile && (!src || isOpenOffered(hostFile, src));
   let body;
   let compactPanel = null;
   const holder = (option) => h(PictureHolder, { isReadOnly, isFileTaken, missing: src ? alt || src : '', onFile: (file) => onEvent('fileTake', { file }), ...option });
-  if (isCompact) {
+  if (isAsFile) {
+    // as the file it will be: its name, a spinning circle for its mark
+    body = h(CompactLabel, { mark: h('span', { className: 'lv-file-pending-spin' }), name, hint: `${name} is being added` });
+  } else if (isCompact) {
     const press = (event) => {
       if (event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
       isCompactOpenSet((value) => !value);
     };
-    const common = { ref: compactRef, mark: COMPACT_MARK.picture(), name, isNameEmpty: !src && !alt, isOpen: isCompactOpen, hint: isCompactOpen ? 'Close the picture' : 'Press to open the picture', onPress: press };
-    body = view === VIEW_ICON ? h(CompactIcon, { ...common, pictureUrl: asset.url, sub: asset.message ? 'not found' : src ? 'Picture' : 'No image' }) : h(CompactLabel, common);
+    const common = { ref: compactRef, mark: COMPACT_MARK.picture(), name, isNameEmpty: !src && !alt && !isWaiting, isOpen: isCompactOpen, hint: isCompactOpen ? 'Close the picture' : isWaiting ? `${name} is being added: press to open it` : 'Press to open the picture', onPress: press };
+    const says = wait?.message || (asset.message ? 'not found' : src || isWaiting ? 'Picture' : 'No image');
+    body = view === VIEW_ICON
+      ? [h(CompactIcon, { key: 'icon', ...common, pictureUrl: urlShown, sub: says }), isWaiting ? h('span', { key: 'spin', className: 'lv-picture-spinner' }) : null]
+      : h(CompactLabel, { ...common, ...(isWaiting ? { mark: h('span', { className: 'lv-file-pending-spin' }) } : {}), sub: wait?.message || '' });
     if (isCompactOpen) {
       compactPanel = h(CompactPanel, {
         anchorRef: compactRef, mark: COMPACT_MARK.picture(), name, onClose: () => isCompactOpenSet(false),
@@ -326,13 +354,14 @@ function PictureDrawn({ data, config, onEvent }) {
           hostFile?.MenuComp ? h(hostFile.MenuComp, { key: 'menu', ...hostData, place: 'panel', onClose: () => isCompactOpenSet(false) }) : null,
         ],
       },
-      asset.url ? h('img', { src: asset.url, alt, draggable: false })
+      urlShown ? h('img', { src: urlShown, alt, draggable: false })
         : !src || asset.message ? holder({}) : h('span', { className: 'lv-compact-fact' }, 'Looking for it…'));
     }
-  } else if (wait && !wait.message) {
+  } else if (wait?.previewUrl && !src) {
+    // on its way, or refused: why is said over it a moment
     body = [
-      h('img', { key: 'preview', src: wait.previewUrl, alt: '', draggable: false, className: 'is-on-way', ...sizeProps }),
-      h('span', { key: 'spin', className: 'lv-picture-spinner' }),
+      h('img', { key: 'preview', src: wait.previewUrl, alt, draggable: false, className: 'is-on-way', ...sizeProps }),
+      isWaiting ? h('span', { key: 'spin', className: 'lv-picture-spinner' }) : null,
     ];
   } else if (handover) {
     // always a list, keyed: the element of its own image stays the same when the preview goes
@@ -370,14 +399,14 @@ function PictureDrawn({ data, config, onEvent }) {
 
   // above a label, an icon or a picture narrower than it (it would cover it), else over the top
   // left corner of the picture
-  const bar = h('span', { ref: barRef, className: `lv-comp-bar lv-picture-bar${isCompact || isBarAbove ? ' is-inline' : ''}${isAsking || sizeOpen || isViewMenuOpen || isHostMenuOpen ? ' is-open' : ''}`, contentEditable: false, onMouseDown: pressOwn(() => {}) },
+  const bar = h('span', { ref: barRef, className: `lv-comp-bar lv-picture-bar${isCompact || isAsFile || isBarAbove ? ' is-inline' : ''}${isAsking || sizeOpen || isViewMenuOpen || isHostMenuOpen ? ' is-open' : ''}`, contentEditable: false, onMouseDown: pressOwn(() => {}) },
     isOpenShown ? h('span', { className: 'lv-comp-bar-button', role: 'button', title: 'Open it in a window over the page', onMouseDown: pressOwn(() => { sizePanelClose(); isPopupOpenSet(true); }) }, 'Open') : null,
     isReadOnly ? hostMenu : [
       // how it is shown: one button, its views in a list under it (comp/ViewMenu.js)
       h(ViewMenu, {
         key: 'view',
         // its views, and as a file (file/file-form.js)
-        data: { viewList: [...pictureViewList, ...(config?.formList ?? [])], view },
+        data: { viewList: [...pictureViewList, ...(config?.formList ?? [])], view: isAsFile ? FORM_FILE : view },
         config: { className: 'lv-comp-bar-button' },
         onEvent: (eventType, eventData) => {
           if (eventType === 'openChange') {
@@ -386,15 +415,15 @@ function PictureDrawn({ data, config, onEvent }) {
           } else if (eventType === 'viewChoose') barEvent('viewSet', { view: eventData.view });
         },
       }),
-      h(Segment, { key: 'align', label: 'How it stands', itemList: ALIGN_ITEM_LIST, valueSelected: align, onChoose: (item) => barEvent('alignSet', { align: item.name }) }),
-      isCompact ? null : h(Segment, { key: 'size', label: width ? `Its size: ${sizeSetText}` : 'Its size', itemList: PICTURE_SIZE_LIST, valueSelected: sizeSelected, onChoose: (item) => barEvent('sizeSet', { width: item.width }), tail: sizeMore }),
-      h('span', {
+      isAsFile ? null : h(Segment, { key: 'align', label: 'How it stands', itemList: ALIGN_ITEM_LIST, valueSelected: align, onChoose: (item) => barEvent('alignSet', { align: item.name }) }),
+      isCompact || isAsFile ? null : h(Segment, { key: 'size', label: width ? `Its size: ${sizeSetText}` : 'Its size', itemList: PICTURE_SIZE_LIST, valueSelected: sizeSelected, onChoose: (item) => barEvent('sizeSet', { width: item.width }), tail: sizeMore }),
+      isAsFile ? null : h('span', {
         key: 'source', className: `lv-comp-bar-button${sourceDraft !== null ? ' is-selected' : ''}`, role: 'button', 'aria-pressed': sourceDraft !== null,
         title: sourceDraft !== null ? 'Its Markdown is open under it: Enter or leaving the field writes it, Escape drops it' : 'Its Markdown, in a field under it; the picture stays',
         onMouseDown: pressOwn(() => { sizePanelClose(); if (sourceDraft !== null) sourceClose(true); else sourceOpen(); }),
       }, 'Source'),
       hostMenu,
-      src ? h('span', {
+      src || isWaiting ? h('span', {
         key: 'clear', className: 'lv-comp-bar-button', role: 'button', title: 'Take the image out; its place stays, for another one',
         onMouseDown: pressOwn(() => barEvent('srcClear')),
       }, 'Empty') : null,
@@ -404,11 +433,11 @@ function PictureDrawn({ data, config, onEvent }) {
       }, '×'),
     ]);
 
-  return h('span', { className: `lv-picture-frame${isAsking ? ' is-open' : ''}${isCompactOpen ? ' is-compact-open' : ''}`, 'data-unit-box': '', 'data-src': src || undefined, 'data-name': name, ref: frameRef, onMouseDown: onFramePress, onMouseEnter: onFrameEnter, onDoubleClick: () => { if (asset.url) isPopupOpenSet(true); } },
+  return h('span', { className: `lv-picture-frame${isAsking ? ' is-open' : ''}${isCompactOpen ? ' is-compact-open' : ''}${isWaiting ? ' is-waiting' : ''}`, 'data-unit-box': '', 'data-src': src || undefined, 'data-name': name, 'aria-busy': isWaiting || undefined, ref: frameRef, onMouseDown: onFramePress, onMouseEnter: onFrameEnter, onDoubleClick: () => { if (isOpenShown) isPopupOpenSet(true); } },
     body,
     // the spinning circle of the box it took over, fading with the dimness of the preview
-    handover && !isCompact ? h('span', { className: 'lv-picture-spinner is-leaving', 'aria-hidden': true }) : null,
-    wait?.message ? h('span', { className: 'lv-picture-upload-message' }, wait.message) : null,
+    handover && !isCompact && !isOwnShown ? h('span', { className: 'lv-picture-spinner is-leaving', 'aria-hidden': true }) : null,
+    wait?.message && !isCompact ? h('span', { className: 'lv-picture-pending-message' }, wait.message) : null,
     bar,
     compactPanel,
     isAsking ? h(FloatPanel, {
@@ -437,5 +466,5 @@ function PictureDrawn({ data, config, onEvent }) {
         else if (eventType === 'close') sizePanelClose();
       },
     }) : null,
-    isPopupOpen && asset.url ? h(PicturePopup, { url: asset.url, alt, onClose: () => isPopupOpenSet(false) }) : null);
+    isPopupOpen && urlShown ? h(PicturePopup, { url: urlShown, alt, onClose: () => isPopupOpenSet(false) }) : null);
 }

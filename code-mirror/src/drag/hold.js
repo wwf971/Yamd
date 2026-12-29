@@ -103,13 +103,19 @@ export function holdMoveGet(view, compEl, key, place) {
 //   filesPut(place, fileList, { isPasted })   files it was given itself (pasted into a thing
 //                              of it, chosen by a button): taken as files dropped there are.
 //                              -> whether the host takes files; filesTakenIs() asks that alone
+//   folderPut(place, folder)   a folder of the computer it was given whole (chosen by a button):
+//                              one thing at the place, as the host takes it (file-take.js: a folder
+//                              given whole). folder: { name, itemList: [{ file, path }] }
+//                              -> whether the host takes folders; folderTakenIs() asks that alone
 //   undo(), redo()             of the document, for a thing of it that has the focus but no text
-export function holdHostBuild(view, compEl, itemDragBegin, { filesPutInto, filesTakenIs, undo, redo } = {}) {
+export function holdHostBuild(view, compEl, itemDragBegin, { filesPutInto, filesTakenIs, folderPutInto, folderTakenIs, undo, redo } = {}) {
   return Object.freeze({
     itemPress: (event, key) => itemDragBegin(view, compEl, key, event.nativeEvent || event),
     zoneAdd: (el, placeGet) => dropZoneAdd({ el, view, compEl, placeGet }),
     filesPut: (place, fileList, option) => Boolean(filesPutInto?.(view, compEl, place, fileList, option)),
     filesTakenIs: () => Boolean(filesTakenIs?.(view)),
+    folderPut: (place, folder) => Boolean(folderPutInto?.(view, compEl, place, folder)),
+    folderTakenIs: () => Boolean(folderTakenIs?.(view)),
     undo: () => Boolean(undo?.(view)),
     redo: () => Boolean(redo?.(view)),
   });

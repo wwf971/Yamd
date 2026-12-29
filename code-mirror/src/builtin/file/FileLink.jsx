@@ -1,7 +1,7 @@
 import React from 'react';
 import { compPropRead } from '../../comp/comp-define.js';
 import { COMPACT_MARK, CompactButton, CompactIcon, CompactLabel, CompactPanel, FileMark } from '../../comp/CompactView.js';
-import { hostFileOf } from '../../comp/host-file.js';
+import { hostFileBoxOpen, hostFileOf, hostFileShowOf } from '../../comp/host-file.js';
 import { VIEW_ICON, fileFactTextOf, fileKindOf, fileNameOf, fileSizeText } from '../../comp/compact-view.js';
 import { fileLinkNameGet, fileLinkPropDefineList } from './file-options.js';
 
@@ -19,10 +19,14 @@ import { fileLinkNameGet, fileLinkPropDefineList } from './file-options.js';
 // (asset:… is the host's), and one that answers nothing gets a new tab for an address of the web.
 //
 // A file the host keeps (comp/host-file.js): the head of the panel says its name as the host
-// does, with the host's ⋯ after Open.
+// does, with the host's ⋯ after Open; where the host shows what a file of its kind holds
+// (hostFile.isShown), the panel shows it under the facts.
+//
+// Alone in a box (a cell of a grid), a file the host keeps is shown by the host where it says so
+// (hostFile.boxOpen): a press opens what the host opens, and no panel.
 //
 //   data     { props: { title, src, type, size, view } }
-//   config   { view, isReadOnly }
+//   config   { view, isReadOnly, isBoxAlone }
 //   onEvent  ('linkOpen', { href })
 
 export function FileLink({ data, config, onEvent }) {
@@ -40,6 +44,8 @@ export function FileLink({ data, config, onEvent }) {
     event.preventDefault();
     event.stopPropagation();
     if ((event.metaKey || event.ctrlKey) && address) open();
+    // alone in a box (a cell of a grid), a file the host keeps: the host shows it its own way, where it does
+    else if (config.isBoxAlone && hostFileBoxOpen(hostFileOf(config.liveConfig, address), address, { name })) isOpenSet(false);
     else isOpenSet((value) => !value);
   };
   const fact = fileFactTextOf({ name, type, size });
@@ -52,6 +58,7 @@ export function FileLink({ data, config, onEvent }) {
   const fileName = fileNameOf(address);
   const hostFile = hostFileOf(config.liveConfig, address);
   const hostData = { src: address, name: title ?? '', isReadOnly: config.isReadOnly };
+  const ShowComp = isOpen ? hostFileShowOf(hostFile, address, { name, type }) : null;
   return (
     <>
       {shown}
@@ -61,6 +68,7 @@ export function FileLink({ data, config, onEvent }) {
           mark={<FileMark name={name} type={type} />}
           name={nameShown}
           isNameEmpty={!name}
+          isShowing={Boolean(ShowComp)}
           onClose={() => isOpenSet(false)}
           // the name it has in this document (its title), not the name of the file
           onNameSet={config.isReadOnly ? undefined : (text) => onEvent('propsChange', { props: { title: text } })}
@@ -75,6 +83,7 @@ export function FileLink({ data, config, onEvent }) {
           <div className="lv-compact-fact">{fileKindOf({ name, type }).label}{size !== undefined && size !== null && size !== '' ? ` · ${fileSizeText(size)}` : ''}</div>
           {fileName && name && fileName !== name && !/^[0-9a-z]{6,32}$/.test(fileName) ? <div className="lv-compact-fact">{fileName}</div> : null}
           {/^https?:\/\//i.test(address) ? <div className="lv-compact-fact">{address}</div> : null}
+          {ShowComp ? <div className="lv-compact-show"><ShowComp src={address} name={name} type={type} size={size} /></div> : null}
         </CompactPanel>
       ) : null}
     </>

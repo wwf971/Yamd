@@ -12,7 +12,8 @@
 }
 
 .lv-label-input-size.is-empty,
-.lv-label-input-box:focus-within > .lv-label-input-size { visibility: hidden; }
+.lv-label-input-box:focus-within > .lv-label-input-size,
+.lv-label-input-box.is-open > .lv-label-input-size { visibility: hidden; }
 
 .lv-label-head-title .lv-label-input-size,
 .lv-compact-panel-name .lv-label-input-size {
@@ -38,12 +39,41 @@
   text-align: left;
 }
 
+/* words (a name, a title): at rest the text itself is seen, a placeholder in its place; pressed, an editor of plain
+   words stands over it (comp/words-view.js), its letters where they were: one face, one line height, broken at the
+   same places */
+.lv-label-input-box.is-words > .lv-label-input-size { white-space: pre-wrap; }
+.lv-label-input-box.is-words:not(.is-open, :focus-within) > .lv-label-input-size.is-empty { visibility: visible; color: hsl(0, 0%, 64%); font-weight: 400; }
+.lv-label-input-box.is-words > .lv-label-input { display: block; cursor: text; outline: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lv-label-input > .cm-editor { height: auto; background: none; color: inherit; }
+.lv-label-input > .cm-editor.cm-focused { outline: 0; }
+.lv-label-input > .cm-editor > .cm-scroller { overflow: visible; font: inherit; line-height: inherit; letter-spacing: inherit; }
+.lv-label-input > .cm-editor > .cm-scroller > .cm-content {
+  flex-shrink: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  white-space: inherit;
+  word-break: inherit;
+  caret-color: currentcolor;
+}
+.lv-label-input > .cm-editor > .cm-scroller > .cm-content > .cm-line { padding: 0; }
+.lv-label-input > .cm-editor .cm-placeholder { color: hsl(0, 0%, 64%); font-weight: 400; }
+/* in the head of a panel: one row, cut at rest; typed, it goes along with the caret */
+:is(.lv-label-head-title, .lv-compact-panel-name, .lv-url-panel, .lv-compact-name) .is-words > :is(.lv-label-input-size, .lv-label-input) { white-space: pre; }
+:is(.lv-label-head-title, .lv-compact-panel-name, .lv-url-panel, .lv-compact-name) .lv-label-input > .cm-editor > .cm-scroller { overflow-x: auto; scrollbar-width: none; }
+:is(.lv-label-head-title, .lv-compact-panel-name, .lv-url-panel, .lv-compact-name) .lv-label-input > .cm-editor > .cm-scroller > .cm-content { flex-shrink: 0; width: auto; min-width: 100%; }
+
 .lv-label-input::placeholder { color: hsl(0, 0%, 64%); font-weight: 400; }
 .lv-label-input:hover { background: hsla(0, 0%, 0%, 0.045); }
 /* at rest the text under it is seen, not its own */
-.lv-label-input:not(:focus) { color: transparent; }
+input.lv-label-input:not(:focus) { color: transparent; }
 /* not a field of the type password: the browser would offer to keep it */
 .lv-label-input.is-masked { -webkit-text-security: disc; }
-.lv-label-input:focus { background: #fff; box-shadow: inset 0 0 0 2px hsl(212, 70%, 42%); }
+.lv-label-input:focus,
+.lv-label-input.is-open { background: #fff; box-shadow: inset 0 0 0 2px hsl(212, 70%, 42%); }
 .lv-label-head-title:has(> .lv-label-input-box),
 .lv-compact-panel-name:has(> .lv-label-input-box) { overflow: visible; }

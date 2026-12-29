@@ -16,7 +16,7 @@
 //     pictureRemoveConfirm({ src, alt }) -> Promise<boolean>
 //                            asked before a picture is taken away by its bar; absent: the
 //                            editor asks itself (builtin/picture/picture.md)
-//     hostFile,              { isOf(src), NameComp, MenuComp }: the name and the menu of the files the
+//     hostFile,              { isOf(src), NameComp, MenuComp, boxOpen }: the name and the menu of the files the
 //                            host keeps, where the editor draws one (comp/host-file.js)
 //     featureList,           the features of the host (core/feature.js featureDefine): parts of the
 //                            editor that are not of its core, each bringing its components, its
@@ -30,6 +30,13 @@
 //     pictureManyMode,       where several pictures given at once (pasted, dropped, handed
 //                            over) go: 'grid' (default: into a grid made for them at the
 //                            caret) or 'line' (one after another); file-take/file-take.js
+//     fileManyTake,          fileManyTake(fileList, { isPasted }): several files given at once to
+//                            the text may be taken together by the host, asked first: it answers
+//                            { text } (what is written for all of them), { isDropped: true }, or
+//                            nothing (each is taken by itself); file-take/file-take.js
+//     folderTake,            folderTake({ name, itemList: [{ file, path }] }): a folder of the computer
+//                            given whole is taken by the host as one thing: it answers { text },
+//                            what is written for it; absent: no folder is offered; file-take/file-take.js
 //     codeLanguageList,      languages of code blocks (LanguageDescription of
 //                            @codemirror/language); default: none, the editor's
 //                            component adds the usual ones

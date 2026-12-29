@@ -34,6 +34,8 @@ What is the editor's: what a text is read as, how it is drawn, where the caret g
    | to show a thing in an editor of its own that stays that thing | **a document that is one thing** | [one-unit.md](one-unit.md), `core/one-unit.js` |
    | keys, state or a menu entry that come with a kind or a component | **`editorExtension`** of the kind or the component | [What a thing of the config adds](README.md#what-a-thing-of-the-config-adds-to-the-editor) |
    | the files it keeps named and offered its own way | **`hostFile`** of the config | [Files the host keeps](comp-package.md#files-the-host-keeps) |
+   | to make one thing of several files given at once, or to ask first | **`fileManyTake`** of the config | [Several files taken together](file-take.md#several-files-taken-together) |
+   | a part of a component that takes the files dropped on it itself | the mark **`data-file-own`** on its element | [A part that takes files itself](file-take.md#a-part-that-takes-files-itself) |
    | to be told, and to decide | **events** (`onEvent`) and functions of the config | [Using it](README.md#using-it) |
 
 2. **If no place fits, add one**: a new general place, in the editor, described and tested with a part that means nothing (the test page has a component that holds a thing, `Held`, and a feature that only marks things: `src/test/test-feature.js`). Then the host's part goes into the host.

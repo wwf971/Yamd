@@ -137,6 +137,9 @@
 .lv-root .cm-content {
   position: relative;
   z-index: 0;
+  /* as wide as the editor, never as wide as the widest thing in a line: one thing that does not
+     break (a label of a long name) would else widen every row, and the text would run out of the page */
+  min-width: 0;
   padding: 0 var(--lv-side-room);
   caret-color: var(--lv-fg);
 }
@@ -160,6 +163,8 @@
   background: var(--lv-fg);
   animation: lv-unit-caret-blink 1.2s steps(1) infinite;
 }
+/* among words (at the end of inline code, and right after it: core/caret.js), as thin as the browser's own */
+.lv-root .lv-unit-caret.is-in-text { width: 1px; margin-left: 0; }
 /* a unit the selection holds whole (core/unit.js) */
 .lv-root .lv-unit-selected-layer { pointer-events: none; }
 .lv-root .lv-unit-selected {
@@ -411,10 +416,11 @@
 /* the spaces after a picture that end its line: there to be typed after, as wide as nothing */
 .lv-root .lv-picture-tail { display: inline-block; width: 0; white-space: pre; }
 
-/* a picture on its way (picture-upload.js): the preview dimmed, a spinning circle over it */
-.lv-root .lv-picture-upload .lv-picture-frame img,
-.lv-root .lv-picture-frame img.is-on-way { opacity: 0.45; }
-/* the picture that ends an upload draws the preview it took over (PictureWidget.js): the preview's
+/* a picture on its way (picture-pending.js): the preview dimmed, a spinning circle over it */
+.lv-root .lv-picture-pending .lv-picture-frame img,
+.lv-root .lv-picture-frame img.is-on-way,
+.lv-root .lv-picture-frame.is-waiting .lv-compact-icon-face img { opacity: 0.45; }
+/* the picture that ends a pending one draws the preview it took over (PictureWidget.js): the preview's
    dimness and its spinning circle fade out, so the box turns into the picture without a jump */
 .lv-root .lv-picture-frame img.is-arriving { animation: lv-picture-arrive 0.35s ease-out; }
 /* its own image, loaded over the preview unseen until it takes the preview's place */
@@ -451,7 +457,7 @@
 @keyframes lv-picture-spin {
   to { transform: rotate(360deg); }
 }
-.lv-root .lv-picture-upload-message {
+.lv-root .lv-picture-pending-message {
   position: absolute;
   right: 6px;
   bottom: 6px;
@@ -955,6 +961,8 @@
 }
 
 .lv-view-menu-item:hover { background: hsl(0, 0%, 95%); }
+.lv-view-menu-item.is-disabled { color: hsl(0, 0%, 60%); cursor: default; }
+.lv-view-menu-item.is-disabled:hover { background: none; }
 
 .lv-view-menu-check {
   display: inline-flex;
@@ -1182,9 +1190,13 @@
 .lv-code-panel .lv-root .lv-code-label-holder { display: none; }
 .lv-code-panel > .lv-root.lv-code-panel-head {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 0.45em;
   margin: -2px -4px 4px 0;
 }
+/* its title, typed where it stands, as the name in the panel of a file */
+.lv-code-panel > .lv-code-panel-head > .lv-compact-panel-name { font-weight: 600; }
+.lv-code-panel > .lv-code-panel-head > .lv-code-label { flex: none; }
 .lv-code-panel > .lv-code-panel-head .lv-code-label-tool { display: inline-flex; }
 .lv-code-panel > .lv-code-panel-head .lv-code-label-remove { opacity: 1; }
 
@@ -1233,6 +1245,9 @@
 
 .lv-root .lv-comp-inline {
   display: inline-block;
+  /* never wider than the row it stands in: what it draws is then cut to it (a label ends its
+     name with "…": comp/compact-view.css) */
+  max-width: 100%;
   vertical-align: baseline;
 }
 
@@ -1244,7 +1259,8 @@
 /* a component in a line that shows an edge (core/widget-edge.js): the text after
    it, and the word right before it, a little apart from that edge, with room for
    the caret between (core/unit.js) */
-.lv-root .lv-comp-inline[data-edged] { margin-right: 5px; }
+/* (with that room, as wide as its row at most) */
+.lv-root .lv-comp-inline[data-edged] { max-width: calc(100% - 5px); margin-right: 5px; }
 .lv-root :is(.lv-comp-inline[data-edged], .lv-picture).is-after-word { margin-left: 5px; }
 .lv-root .lv-picture.is-before-word { margin-right: 5px; }
 
@@ -1254,6 +1270,7 @@
    the line: said to what it draws, it would widen a narrow page */
 .lv-root .lv-comp.lv-comp-inline.lv-comp-wide {
   width: 100%;
+  max-width: 100%;
   margin-right: 0;
   margin-left: 0;
 }
@@ -1347,6 +1364,41 @@
   box-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.12);
   color: var(--lv-fg);
   cursor: default;
+}
+
+/* an editor that holds one thing and stands in a panel (config.className 'lv-bar-row'): the bar of the
+   thing is a row of its own over it, always there. Floating, it would cover the head of the panel, and be
+   cut at its edge; its tools go to a second row where the panel is narrow */
+.lv-root.lv-bar-row > .lv-editor > .cm-editor > .cm-scroller > .cm-content > .lv-comp:has(> .lv-comp-bar),
+.lv-root.lv-bar-row > .lv-editor > .cm-editor > .cm-scroller > .cm-content > .cm-line > .lv-comp:has(> .lv-comp-bar) {
+  display: flex;
+  flex-direction: column;
+}
+/* (one written in a line stays in its line, as wide as it: a block in it would leave an empty row on both sides) */
+.lv-root.lv-bar-row > .lv-editor > .cm-editor > .cm-scroller > .cm-content > .cm-line > .lv-comp:has(> .lv-comp-bar) {
+  display: inline-flex;
+  width: 100%;
+  max-width: 100%;
+  margin-right: 0;
+  margin-left: 0;
+  vertical-align: top;
+}
+.lv-root.lv-bar-row > .lv-editor > .cm-editor > .cm-scroller > .cm-content > .lv-comp > .lv-comp-bar,
+.lv-root.lv-bar-row > .lv-editor > .cm-editor > .cm-scroller > .cm-content > .cm-line > .lv-comp > .lv-comp-bar {
+  position: static;
+  display: inline-flex;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  order: -1;
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  margin-bottom: 8px;
+  /* (as high with an edit open as without: nothing under it moves) */
+  padding-top: 1px;
+  padding-bottom: 1px;
+  box-shadow: none;
 }
 
 /* what a component puts in its bar stands among the bar's own items, and

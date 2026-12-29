@@ -43,6 +43,7 @@ export function slashActionListOfCompGet(compByName) {
       description: comp.description,
       icon: comp.icon,
       isInLine: comp.layout === 'inline',
+      isBlockLike: comp.isBlockLike === true,
       // offered where it has a source to start with (an element of JSX only in
       // an .mdx document); one that edits itself starts with no data, its edit open
       isOffered: (context) => (comp.isEditOwn && comp.form) || Boolean(compSourceTextGet(compName, comp, { docFormat: context.format })),

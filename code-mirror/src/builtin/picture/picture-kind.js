@@ -3,7 +3,7 @@
 //
 //   kindPicture          the kind (named "image": a host's kind of that name replaces it)
 //   pictureExtension     what the editor needs for pictures: the box of a picture on its
-//                        way (picture-upload.js), text typed beside a picture on a row of
+//                        way (picture-pending.js), text typed beside a picture on a row of
 //                        its own put on a line of its own
 //
 // A picture with no image, `![alt]()`, is drawn as a place for one; an image is put into it by a
@@ -20,13 +20,16 @@ import { besideWordClassGet, CLASS_SYNTAX } from '../../kind/kind-util.js';
 import { VIEW_ICON, VIEW_LABEL } from '../../comp/compact-view.js';
 import { pictureIsRow } from './picture-alt.js';
 import { pictureAlignSpecGet, pictureFind, pictureRead, pictureRemoveSpecGet, pictureRowTypedSpecGet, pictureSizeSpecGet, pictureSourceSpecGet, pictureSrcSpecGet, pictureViewSpecGet, pictureNameSpecGet } from './picture-edit.js';
-import { pictureLeadsLine, pictureUploadField } from './picture-upload.js';
-import { WAIT_PLACE_PICTURE, fileTakeGet, fileWaitListGet } from '../../file-take/file-wait.js';
+import { pictureLeadsLine, picturePendingField } from './picture-pending.js';
+import { WAIT_PLACE_PICTURE, fileTakeGet, fileWaitListGet, waitAsFile, waitDrop } from '../../file-take/file-wait.js';
 import { pictureFill } from '../../file-take/file-take.js';
-import { pictureFormListGet } from '../file/file-form.js';
+import { FORM_FILE, pictureFormListGet } from '../file/file-form.js';
 import { docPropGet } from '../../core/doc-prop.js';
 import { liveConfigGet } from '../../core/config.js';
 import { PictureWidget } from './PictureWidget.js';
+
+// an image on its way into the picture that stands at a position
+const pictureWaitGet = (state, pos) => fileWaitListGet(state, pos).filter((one) => one.place === WAIT_PLACE_PICTURE).at(-1);
 
 // what the picture's component asks of the document
 function pictureEventHandle(eventType, eventData, { view, el }) {
@@ -55,11 +58,22 @@ function pictureEventHandle(eventType, eventData, { view, el }) {
   if (eventType === 'alignSet') spec = pictureAlignSpecGet(view.state, picture, eventData?.align);
   else if (eventType === 'sizeSet') spec = pictureSizeSpecGet(view.state, picture, eventData?.width ?? null, eventData?.height ?? null);
   else if (eventType === 'viewSet') {
+    // on its way: File is kept in mind, and it is written as one once it is there
+    const wait = pictureWaitGet(view.state, picture.from);
+    if (wait && !picture.src) {
+      const isAsFile = eventData?.view === FORM_FILE;
+      if (isAsFile || wait.isAsFile) view.dispatch({ effects: waitAsFile.of({ id: wait.id, isAsFile }) });
+      if (isAsFile || picture.view === eventData?.view) return { code: 0 };
+    }
     // as a file: another thing in its place (file/file-form.js)
     const form = pictureFormListGet(picture, { format: docPropGet(view.state).format, compByName: liveConfigGet(view.state).compByName }).find((one) => one.name === eventData?.view);
     spec = form ? { changes: { from: picture.from, to: picture.to, insert: form.text } } : pictureViewSpecGet(view.state, picture, eventData?.view);
   }
-  else if (eventType === 'srcClear') spec = pictureSrcSpecGet(view.state, picture, '');
+  else if (eventType === 'srcClear') {
+    // on its way: it is not waited for any more
+    const wait = picture.src ? undefined : pictureWaitGet(view.state, picture.from);
+    spec = wait ? { effects: waitDrop.of(wait.id) } : pictureSrcSpecGet(view.state, picture, '');
+  }
   else if (eventType === 'remove') spec = pictureRemoveSpecGet(view.state, picture);
   else if (eventType === 'nameSet') {
     spec = pictureNameSpecGet(view.state, picture, eventData?.name);
@@ -99,10 +113,12 @@ export const kindPicture = kindDefine({
     // leading its line (alone, or right after a list marker): its top on the bullet's row
     const isLeading = pictureLeadsLine(context.doc, thing.from);
     const isReadOnly = context.modeDef.isReadOnly === true;
-    // an image on its way into it: { previewUrl, name, message }
-    const wait = fileWaitListGet(context.state, thing.from).filter((one) => one.place === WAIT_PLACE_PICTURE).at(-1);
+    // an image on its way into it: { id, previewUrl, name, type, message, isAsFile }. what may be done with a
+    // picture may be done with it already
+    const waiting = pictureWaitGet(context.state, thing.from);
+    const wait = waiting ? { id: waiting.id, previewUrl: waiting.previewUrl, name: waiting.name, type: waiting.type, message: waiting.message, isAsFile: waiting.isAsFile === true } : undefined;
     const isFileTaken = Boolean(fileTakeGet(context.state));
-    const formList = isReadOnly ? [] : pictureFormListGet({ src, alt }, { format: context.format, compByName: context.config.compByName });
+    const formList = isReadOnly ? [] : pictureFormListGet({ src: src || (wait && !wait.message ? 'waiting' : ''), alt }, { format: context.format, compByName: context.config.compByName });
     // the spaces that end its line (one is written after a picture pasted) take no
     // room: after a picture as wide as its line they would be an empty row under it
     const lineTo = context.doc.lineAt(thing.to).to;
@@ -141,4 +157,4 @@ const pictureRowInputFilter = EditorState.transactionFilter.of((transaction) => 
   return [{ ...spec, userEvent: transaction.annotation(Transaction.userEvent), scrollIntoView: true, filter: false }];
 });
 
-export const pictureExtension = [pictureUploadField, pictureRowInputFilter];
+export const pictureExtension = [picturePendingField, pictureRowInputFilter];

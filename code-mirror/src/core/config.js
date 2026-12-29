@@ -56,6 +56,7 @@ const COMPOSITE_NODE_LIST_BASE = ['Document', 'Blockquote', 'BulletList', 'Order
 //   syntaxListOf(format)
 //   featureList, featureByName   the features of the host (feature.js), each name once
 //   boxToolList   what the features offer on a thing alone in a box (comp/box-tool.js)
+//   boxModeList   what the features add to the things an empty box is offered to hold (builtin/grid/grid-cell-mode.js)
 export function liveConfigNormalize(options = {}) {
   // a syntax given again under a name replaces the earlier one
   const syntaxByName = new Map();
@@ -82,6 +83,7 @@ export function liveConfigNormalize(options = {}) {
     featureList,
     featureByName,
     boxToolList: featureList.flatMap((feature) => feature.boxToolList),
+    boxModeList: featureList.flatMap((feature) => feature.boxModeList || []),
     syntaxListOf: (format) => syntaxList.filter((syntax) => !syntax.formatList || syntax.formatList.includes(format)),
   });
 }

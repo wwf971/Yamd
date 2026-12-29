@@ -168,7 +168,7 @@ export const checkList = [
       const chooser = helper.page.waitForEvent('filechooser', { timeout: 4000 });
       await holder.locator('[role="button"]').click();
       await (await chooser).setFiles({ name: 'words.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
-      await helper.page.locator(`${PAPER} .lv-picture-upload-message`, { hasText: 'is no image' }).waitFor({ timeout: 3000 });
+      await helper.page.locator(`${PAPER} .lv-picture-pending-message`, { hasText: 'is no image' }).waitFor({ timeout: 3000 });
       expect((await helper.text()) === '- one\n- ![a field|center|300]()\n- last\n', 'nothing written');
       await filesGive(helper, [{ name: 'shot.png', width: 600, height: 300 }], { x: before.x + 20, y: before.y + 20 });
       await helper.page.waitForFunction(() => /- !\[a field\|center\|300\]\(asset:given-\d+\)\n- last/.test(window.cmtView.state.doc.toString()), null, { timeout: 6000 });

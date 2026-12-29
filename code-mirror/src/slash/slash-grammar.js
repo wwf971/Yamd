@@ -73,6 +73,9 @@ export const slashEffect = Object.freeze({
 //   isInLine                 what it puts stands in a line (a formula in the
 //                            line, an inline component): offered in a document
 //                            of one line too (core/one-line.js); default false
+//   isBlockLike              written in a line, what it puts is as large as a block
+//                            (a grid): not offered in a line that holds words alone
+//                            (core/one-line.js liveLineWordsExtension); default false
 //   run(context) -> effect   chosen with no parameter
 //   param: {                 chosen with a parameter typed after its name
 //     placeholder, emptyText,
@@ -85,11 +88,12 @@ export const slashEffect = Object.freeze({
 //     itemChoose(item, param, context) -> effect
 //   }
 // an action with both runs on Enter and takes its parameter after Tab.
-// context = { format, mode, place, config, isOneLine, signal }
+// context = { format, mode, place, config, isOneLine, isLineOfWords, signal }
 //                                     the document, where the caret is
 //                                     (place: undefined, or 'inListItem'), the
 //                                     config of the editor (its languages of code, …),
-//                                     whether the document is one line, and, for
+//                                     whether the document is one line, whether that line
+//                                     holds words alone, and, for
 //                                     itemListGet, an AbortSignal: aborted when its
 //                                     answer is no longer waited for
 export function slashActionDefine(options) {
@@ -109,6 +113,7 @@ export function slashActionDefine(options) {
     param,
     isOffered: typeof options.isOffered === 'function' ? options.isOffered : undefined,
     isInLine: options.isInLine === true,
+    isBlockLike: options.isBlockLike === true,
   });
 }
 

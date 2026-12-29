@@ -56,4 +56,6 @@ The browser's menu has things a page cannot give (save a picture, copy an addres
 
 The grip of a thing opens the menu of the thing. It is drawn by `ContextMenu.jsx`, a floating panel (`comp/FloatPanel.js`) with the entries of the menu of the views.
 
+**Where it stands while the page scrolls.** The menu of a line of text closes. The menu a component draws for one of its own things is given the element the point lies on (`data.el`): it goes along with that element, and stays on the side it opened on (`isPlaceHeld` of the panel).
+
 What must hold, rule by rule: [The right-click menu](behavior/context-menu.md).

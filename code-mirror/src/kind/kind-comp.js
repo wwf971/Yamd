@@ -34,14 +34,14 @@ import { kindDefine, part, KIND_LAYER_BLOCK, KIND_LAYER_INLINE, REVEAL_SOURCE } 
 import { liveSourceIs, liveSourceOpenAt } from '../core/source.js';
 import { compactViewIs } from '../comp/compact-view.js';
 import { compEditClose, compEditGet, compEditOpen } from '../comp/comp-edit.js';
-import { fileWaitListGet } from '../file-take/file-wait.js';
+import { fileWaitListGet, pictureWaitListWithin, waitAsFile } from '../file-take/file-wait.js';
 import { blockInsertGet } from '../list/list-command.js';
 import { liveBlockThingListGet, liveExtraPartFacet, liveInLineListGet, liveUnitListGet, placeAtGet } from '../core/draw.js';
 import { inLineOfWidgetGet, inLineRemoveChangeGet } from '../core/in-line-edit.js';
 import { unitInsertSpecGet } from '../core/unit.js';
 import { liveConfigGet, liveEventEmit } from '../core/config.js';
 import { docPropGet } from '../core/doc-prop.js';
-import { textPlaceGet } from '../core/text-place.js';
+import { boxAloneIs, TEXT_PLACE_BOX, textPlaceGet } from '../core/text-place.js';
 import { commentCompRead, commentCompWrite } from '../syntax/comment-comp.js';
 import { jsxPropsRead, jsxTagScan, jsxTagWrite, JSX_TAG_CLOSE, JSX_TAG_SELF } from '../syntax/jsx-scan.js';
 import { besideWordClassGet, blockPartBuild, changeShrink, inLinePartListBuild, fenceLinePartListGet, fenceRead, placeStyleGet } from './kind-util.js';
@@ -217,31 +217,38 @@ function compWidgetGet(thing, context, { isInline = false } = {}) {
   const { mode, format } = context;
   const edit = compEditGet(context.state);
   const isNew = thing.isNew === true;
+  const view = compViewGet(comp, props, textPlaceGet(context.state));
   const isEditing = Boolean(edit) && !context.modeDef.isReadOnly && edit.compName === compName && edit.from === thing.from && edit.isNew === isNew;
   const editMode = isEditing ? edit.mode || compEditModeOwnList(comp)[0]?.name || '' : '';
   // files on their way into a component that holds things (file-take/file-take.js)
   const waitList = comp.hold ? fileWaitListGet(context.state, thing.from) : undefined;
+  // pictures on their way that stand in it already, as its own text (file-take/picture-arrive.js)
+  const pictureWaitList = comp.hold ? pictureWaitListWithin(context.state, thing.from, thing.to) : undefined;
   // the switches the features of the editor offer in its bar (comp/comp-tool.js); none where nothing is changed
   const toolList = isNew || context.modeDef.isReadOnly ? [] : compToolListGet(context.state, { from: thing.from, to: thing.to, type: compName, comp });
   return {
     type: isInline ? KIND_COMP_INLINE : KIND_COMP,
     // the caret beside it (core/unit.js)
     isUnitInline: isInline,
-    key: JSON.stringify([compName, form, props, raw, lang, children, mode, format, thing.place?.liDepth, editMode, waitList, toolList]),
-    className: `lv-comp${isInline ? ` lv-comp-inline${compWideIs(comp, props) ? ' lv-comp-wide' : ''}${besideWordClassGet(context, thing.from, thing.to)}` : ''}${isEditing ? ' is-editing' : ''}`,
+    key: JSON.stringify([compName, form, props, raw, lang, children, mode, format, thing.place?.liDepth, editMode, waitList, pictureWaitList, toolList, boxAloneIs(context.state, thing.from, thing.to)]),
+    className: `lv-comp${isInline ? ` lv-comp-inline${compWideIs(comp, props, context.state) ? ' lv-comp-wide' : ''}${besideWordClassGet(context, thing.from, thing.to)}` : ''}${isEditing ? ' is-editing' : ''}`,
     Comp: comp.CompByMode[mode] || comp.CompRender,
-    // a component that edits itself has no bar of the editor's
-    isFramed: !comp.isEditOwn,
+    // a component that edits itself has no bar of the editor's: what it draws has its own. Shown as a
+    // label or an icon it draws its name alone, so the editor's bar stands above it as above any label
+    // (Display: the way back). In a box of its own (a cell of a grid) the box offers what is offered
+    isFramed: !comp.isEditOwn || (compactViewIs(view) && textPlaceGet(context.state) !== TEXT_PLACE_BOX),
     // Markdown reads the line under it as more of it: it owns the blank line ending it (core/unit.js)
     isLineAfterTaken: comp.form?.isLineAfterTaken === true,
     props: {
       data: { compName, form, props, raw, lang, children, parsed },
       config: {
-        mode, format, isReadOnly: context.modeDef.isReadOnly, isInline, isEditing, editMode,
+        mode, format, isReadOnly: context.modeDef.isReadOnly, isInline, isEditing, editMode, isEditOwn: comp.isEditOwn,
         editModeList: comp.editModeList, isNew,
         // how this instance is displayed: what its source says, among the views of the component
-        view: compViewGet(comp, props, textPlaceGet(context.state)), viewList: [...comp.viewList, ...compFormListGet(comp, form, props, context)], propDefineList: comp.propDefineList,
-        place: thing.place, label: comp.label || compName, waitList, toolList,
+        view, viewList: [...comp.viewList, ...compFormListGet(comp, form, props, context)], propDefineList: comp.propDefineList,
+        place: thing.place, label: comp.label || compName, waitList, pictureWaitList, toolList,
+        // it is alone in a box of its own (a cell of a grid: core/text-place.js)
+        isBoxAlone: boxAloneIs(context.state, thing.from, thing.to),
       },
     },
     eventHandle: compEventHandle,
@@ -257,7 +264,7 @@ function compInlinePartListGet(thing, context) {
   const partList = [part.widget(thing.from, thing.to, compWidgetGet(thing, context, { isInline: true }))];
   const { comp, props } = thing.data;
   const lineTo = context.doc.lineAt(thing.to).to;
-  if (lineTo > thing.to && compWideIs(comp, props) && context.doc.sliceString(thing.to, lineTo).trim() === '') partList.push(part.hide(thing.to, lineTo));
+  if (lineTo > thing.to && compWideIs(comp, props, context.state) && context.doc.sliceString(thing.to, lineTo).trim() === '') partList.push(part.hide(thing.to, lineTo));
   return partList;
 }
 
@@ -571,6 +578,11 @@ function compEventHandle(eventType, eventData, { view, el }) {
     return { code: 0 };
   }
   if (state.readOnly) return { code: -1, message: 'the document is read only' };
+  // a picture of it on its way is to be a file once it is there, or a picture again
+  if (eventType === 'waitAsFile') {
+    view.dispatch({ effects: waitAsFile.of({ id: String(eventData?.id ?? ''), isAsFile: eventData?.isAsFile === true }) });
+    return { code: 0 };
+  }
   // a switch of its bar pressed: the feature that offers it does what it is (comp/comp-tool.js)
   if (eventType === 'toolRun') return compToolRun(view, { from: found.from, to: found.to, type: data.compName, comp: data.comp }, String(eventData?.name ?? ''));
   // its view is a prop of its source; the default one is written by leaving the prop out
@@ -600,7 +612,10 @@ function compEventHandle(eventType, eventData, { view, el }) {
   // the request of a component writes its own frame anew: nothing of it is
   // held back. written as the smallest change, so that what stands around it
   // (an edit open on it, the caret) stays where it is
-  view.dispatch({ changes: changeShrink(state, change), userEvent: 'input.comp', filter: false });
+  // an edit open on it stays, also where what it starts with is written anew or goes (the comment
+  // over a table): it is the same component, and starts where it did
+  const isEditKept = Boolean(edit) && edit.from === found.from && edit.compName === data.compName && eventType !== 'remove';
+  view.dispatch({ changes: changeShrink(state, change), effects: isEditKept ? compEditOpen.of({ ...edit }) : [], userEvent: 'input.comp', filter: false });
   return { code: 0 };
 }
 

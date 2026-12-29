@@ -7,7 +7,7 @@
 //   isBuiltinCompIncluded   default true: the built-in components (the
 //                           formulas, the table, the text panel, the link, the file,
 //                           the key-value table, the folder, the text to copy, the
-//                           password, the grid, the MDX block)
+//                           password, the grid, the MDX block, the single line)
 //                           and their slash actions
 //                           (/math, /grid); a host's component of the same name
 //                           replaces one
@@ -28,6 +28,8 @@ import { gridCompByName } from './builtin/grid/grid-comp.js';
 import { gridSlashAction } from './builtin/grid/grid-options.js';
 import { mdxDocCompByName } from './builtin/mdx-doc/mdx-doc-comp.js';
 import { mdxBlockSlashAction } from './builtin/mdx-doc/mdx-doc-options.js';
+import { singleLineCompByName } from './builtin/single-line/single-line-comp.js';
+import { singleLineSlashAction } from './builtin/single-line/single-line-options.js';
 
 // the table is a component here: edited as a table, never as its text. The
 // text panel and the link: shown as a label in the line, or expanded. A file:
@@ -35,8 +37,9 @@ import { mdxBlockSlashAction } from './builtin/mdx-doc/mdx-doc-options.js';
 // key-value table and a folder, both written in one line (comp/line-element.js).
 // A text to copy and a password: labels with a button that copies them.
 // A grid: pictures and lines of text in cells near square.
-// An MDX block: a document of its own in the document.
-export const builtinCompByName = Object.freeze({ ...mathCompByName, ...tableCompByName, ...labelCompByName, ...fileCompByName, ...keyValueCompByName, ...folderCompByName, ...copyValueCompByName, ...gridCompByName, ...mdxDocCompByName });
+// An MDX block: a document of its own in the document. A single line: one line of
+// text as a thing of its own.
+export const builtinCompByName = Object.freeze({ ...mathCompByName, ...tableCompByName, ...labelCompByName, ...fileCompByName, ...keyValueCompByName, ...folderCompByName, ...copyValueCompByName, ...gridCompByName, ...mdxDocCompByName, ...singleLineCompByName });
 
 export function liveConfigBuild(options = {}) {
   const { isBuiltinCompIncluded = true, ...rest } = options;
@@ -45,7 +48,7 @@ export function liveConfigBuild(options = {}) {
     ...rest,
     compByName: { ...(isBuiltinCompIncluded ? builtinCompByName : {}), ...(rest.compByName || {}) },
     // in the menu: the built-in ones, those of the host's features (featureList), the host's own
-    slashActionList: [...(isBuiltinCompIncluded ? [mathSlashAction, gridSlashAction, mdxBlockSlashAction] : []), ...featureListNormalize(rest.featureList).flatMap((feature) => feature.slashActionList), ...(rest.slashActionList || [])],
+    slashActionList: [...(isBuiltinCompIncluded ? [mathSlashAction, gridSlashAction, mdxBlockSlashAction, singleLineSlashAction] : []), ...featureListNormalize(rest.featureList).flatMap((feature) => feature.slashActionList), ...(rest.slashActionList || [])],
     syntaxList: [syntaxMdxBuild({ jsParser: jsxLanguage.parser }), ...(rest.syntaxList || [])],
   });
 }

@@ -31,6 +31,7 @@ import { listContentEnter, listContentExtension, listLineBreak, markupContinueEn
 import { blockDragExtension } from '../list/block-drag.js';
 import { unitDragExtension } from '../drag/drag-session.js';
 import { fileTakeExtension } from '../file-take/file-take.js';
+import { fileArriveAnnotation } from '../file-take/picture-arrive.js';
 import { slashExtension } from '../slash/slash-state.js';
 import { styleExtension } from '../style/style-command.js';
 import { styleEnter } from '../style/style-enter.js';
@@ -168,7 +169,9 @@ export function liveExtensionBuild({ config, host = null, onEvent = null, docPro
     EditorView.lineWrapping,
     EditorView.domEventHandlers({ click: linkPressHandle }),
     EditorView.updateListener.of((update) => {
-      if (update.docChanged) liveEventEmit(update.state, 'textChange', { text: update.state.doc.toString() });
+      // isFileArrived: the editor wrote the address of a file that was on its way (file-take/picture-arrive.js),
+      // nobody typed: a host that shows the text to be read by then keeps it all the same
+      if (update.docChanged) liveEventEmit(update.state, 'textChange', { text: update.state.doc.toString(), isFileArrived: update.transactions.some((transaction) => transaction.docChanged && transaction.annotation(fileArriveAnnotation) === true) });
       if (update.selectionSet || update.docChanged) {
         const range = update.state.selection.main;
         liveEventEmit(update.state, 'selectionChange', { anchor: range.anchor, head: range.head });

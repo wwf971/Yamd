@@ -114,7 +114,7 @@ function textNodeIs(node, context) {
   const last = node.lastChild;
   if (node.name === 'JsxBlock') {
     const found = tagCompOf(first, context);
-    return first?.name === 'JsxSelfTag' && Boolean(found) && found.comp.layout === 'inline' && !compWideIs(found.comp, found.props)
+    return first?.name === 'JsxSelfTag' && Boolean(found) && found.comp.layout === 'inline' && !compWideIs(found.comp, found.props, context.state)
       && context.doc.lineAt(node.from).number === context.doc.lineAt(node.to).number;
   }
   if (first?.name === 'JsxOpenTag' && first.from === node.from && last?.name === 'JsxCloseTag' && last.to === node.to) {

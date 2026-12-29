@@ -170,7 +170,7 @@ export function elementPanelGet(state, element) {
 export function elementToPanelGet(state, element) {
   const { title, raw } = elementPanelGet(state, element);
   const format = docPropGet(state).format === DOC_FORMAT_MD ? { format: 'md' } : {};
-  const text = indentedGet(mdxDocForm.write({ raw, props: { title, ...format } }), element.indent);
+  const text = indentedGet(mdxDocForm.write({ raw, props: { title: title || undefined, ...format } }), element.indent);
   const from = element.isTask ? element.first.to : element.data.markTo;
   const before = element.isTask ? `\n${element.indent}` : ' ';
   const blockFrom = from + before.length;

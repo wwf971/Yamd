@@ -94,21 +94,21 @@ What the panel of its label or its icon calls it is its alt text: the name it ha
 
 ## A picture on its way
 
-A host gives the editor `fileTake(file)`, and the editor does the rest: what is pasted or dropped is shown at once, and written when the host has taken it ([Files given to a document](../../../doc/file-take.md)). Underneath are the functions below, for a host that does more than that itself. Nothing is written to the text meanwhile: a box stands at a position of the editor, mapped through every change, and the text of the picture is written there when the upload ends (`picture-upload.js`).
+A host gives the editor `fileTake(file)`, and the editor does the rest: a picture pasted or dropped stands in the text at once, with everything offered for it that is for any picture, and gets its address when the host has taken it ([In the text at once](../../../doc/file-take.md#in-the-text-at-once)). The functions below are for a host that does the whole of it itself, with a box that is no text. Nothing is written to the text meanwhile: a box stands at a position of the editor, mapped through every change, and the text of the picture is written there when the host answers (`picture-pending.js`).
 
 ```js
-import { pictureUploadBegin, pictureUploadEnd, pictureUploadFail } from '…/code-mirror/src/index.js';
+import { picturePendingBegin, picturePendingEnd, picturePendingFail } from '…/code-mirror/src/index.js';
 
 async function filePaste(view, file) {
   const previewUrl = URL.createObjectURL(file);
   // at the caret (a selection replaced, as typing would): a box as large as the picture will be,
   // a spinning circle over the preview
-  const id = pictureUploadBegin(view, { previewUrl, name: file.name });
+  const id = picturePendingBegin(view, { previewUrl, name: file.name });
   try {
-    const asset = await upload(file);                            // the host's own
-    pictureUploadEnd(view, id, `![${file.name}](asset:${asset.id})`);
+    const asset = await fileKeep(file);                            // the host's own
+    picturePendingEnd(view, id, `![${file.name}](asset:${asset.id})`);
   } catch (error) {
-    pictureUploadFail(view, id, `Not uploaded: ${error.message}`); // says so a few seconds, then goes
+    picturePendingFail(view, id, `Not taken: ${error.message}`); // says so a few seconds, then goes
   } finally {
     setTimeout(() => URL.revokeObjectURL(previewUrl), 10000);
   }
@@ -117,12 +117,12 @@ async function filePaste(view, file) {
 
 | function | does |
 | --- | --- |
-| `pictureUploadBegin(view, { previewUrl?, width?, height?, name? }) -> id` | the box at the caret. With `previewUrl` it shows the preview, dimmed, at the size the picture will have (its own size, no wider than its line), so nothing jumps when the picture comes; without it a box of `width` x `height` (240 x 160 when not given) |
-| `pictureUploadEnd(view, id, text)` | `text` written where the box stands, in one change (`input.paste`: undone as a paste), the box gone. The caret right after the box goes after the picture |
-| `pictureUploadFail(view, id, message)` | the box says `message` a few seconds, then goes |
+| `picturePendingBegin(view, { previewUrl?, width?, height?, name? }) -> id` | the box at the caret. With `previewUrl` it shows the preview, dimmed, at the size the picture will have (its own size, no wider than its line), so nothing jumps when the picture comes; without it a box of `width` x `height` (240 x 160 when not given) |
+| `picturePendingEnd(view, id, text)` | `text` written where the box stands, in one change (`input.paste`: undone as a paste), the box gone. The caret right after the box goes after the picture |
+| `picturePendingFail(view, id, message)` | the box says `message` a few seconds, then goes |
 
-- **The box hands its preview over to the picture written in its place**, so the box turns into the picture without a jump: the picture is drawn at once from the preview, at the same size, while the host is asked where its own image lies; its own image is loaded and decoded aside, then takes the preview's place (the same pixels). The dimness of the preview and its spinning circle fade out (0.35 s). A host keeps its preview address a minute after the upload ends (it may take it back then).
-- **A file of any kind** (a document, a spreadsheet, an archive) is on its way the same way: `fileUploadBegin(view, { name, type?, size?, display? })` draws its label (or its icon, `display: 'icon'`) as the file will be drawn, a spinning circle in place of its mark, and `fileUploadEnd(view, id, text)` writes its text there, usually a file (`fileLinkTextBuild`, [the file](../file/file.md)): nothing moves when it comes. `fileUploadFail` as for a picture.
+- **The box hands its preview over to the picture written in its place**, so the box turns into the picture without a jump: the picture is drawn at once from the preview, at the same size, while the host is asked where its own image lies; its own image is loaded and decoded aside, then takes the preview's place (the same pixels). The dimness of the preview and its spinning circle fade out (0.35 s). A host keeps its preview address a minute after it answered (it may take it back then).
+- **A file of any kind** (a document, a spreadsheet, an archive) is on its way the same way: `filePendingBegin(view, { name, type?, size?, display? })` draws its label (or its icon, `display: 'icon'`) as the file will be drawn, a spinning circle in place of its mark, and `filePendingEnd(view, id, text)` writes its text there, usually a file (`fileLinkTextBuild`, [the file](../file/file.md)): nothing moves when it comes. `filePendingFail` as for a picture.
 - **What is typed meanwhile** goes after the box: the box stands before its position, and the picture is written before what was typed.
 - **Several at once** are as many boxes, each ended on its own. (Several pictures the editor takes itself, pasted or dropped, go into a grid made for them instead: [Several pictures at once](../../../doc/file-take.md#several-pictures-at-once).)
 - A box is no text: saving the text while a picture is on its way saves no trace of it.

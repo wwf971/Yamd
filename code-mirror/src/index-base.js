@@ -32,9 +32,11 @@ export { TEXT_PLACE_BOX } from './core/text-place.js';
 // the things of a document as they are drawn; the component at a position; a block put in the
 // place of a range, on lines of its own at its place in a list; a tag written
 export { liveBlockThingListGet } from './core/draw.js';
+// what a feature's things are drawn by beyond the text: when it changes, the document is drawn again (core/draw.js)
+export { liveDrawDependFacet } from './core/draw.js';
 export { compThingFindAt } from './kind/kind-comp.js';
 export { blockInsertGet } from './list/list-command.js';
-export { jsxTagWrite } from './syntax/jsx-scan.js';
+export { jsxPropsRead, jsxTagScan, jsxTagWrite } from './syntax/jsx-scan.js';
 
 // a document that is one thing (doc/one-unit.md)
 export { liveOneUnitExtension, liveOneUnitFacet, oneUnitRangeGet, oneUnitTextRangeGet, oneUnitSideGet } from './core/one-unit.js';
@@ -44,7 +46,8 @@ export { slashActionDefine, slashEffect } from './slash/slash-grammar.js';
 
 // what the built-in things are written as, for a config of a test that names them
 export { tableForm } from './builtin/table/table-form.js';
-export { MDX_BLOCK, MDX_DOC, mdxBlockOptions, mdxDocOptions } from './builtin/mdx-doc/mdx-doc-options.js';
+export { MDX_BLOCK, MDX_DOC, mdxBlockOptions, mdxDocOptions, mdxDocTextRead, mdxDocTextTitleShown, mdxDocTitleShownIs } from './builtin/mdx-doc/mdx-doc-options.js';
+export { SINGLE_LINE, singleLineOptions, singleLineTextBuild, singleLineTextRead } from './builtin/single-line/single-line-options.js';
 
 // a state of the editor for a test: a text, its format and mode, a config (test-util.js)
 export { testStateBuild } from './test-util.js';

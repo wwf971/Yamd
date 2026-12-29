@@ -1,6 +1,6 @@
 // The rules of code blocks on the page (code-mirror/doc/behavior/code-block.md):
 // what is drawn where. What the text becomes: test/behavior/code-block.test.js
-import { expect, near } from './ui-helper.mjs';
+import { benchSet, expect, near, wordsField } from './ui-helper.mjs';
 
 const PAPER = '.cmt-paper:not(.cmt-paper-source)';
 const TEXT = 'para\n\n```js\nconst a = 1;\nb();\n```\n\nafter\n';
@@ -50,6 +50,13 @@ const bulletListGet = (helper) => helper.page.evaluate((paper) => [...document.q
 
 // where a text is in the document (with an offset)
 const posOf = (helper, needle, offset = 0) => helper.page.evaluate(([value, add]) => window.cmtView.state.doc.toString().indexOf(value) + add, [needle, offset]);
+
+// the lines of code the panel of a label shows, as text
+const panelLineListGet = (helper) => helper.page.evaluate(() => [...document.querySelectorAll('.lv-code-panel .cm-content > .cm-line')].map((el) => {
+  const copy = el.cloneNode(true);
+  for (const widget of copy.querySelectorAll('.lv-code-label-holder')) widget.remove();
+  return copy.textContent;
+}));
 
 const fenceShownIs = async (helper) => (await helper.rowList()).some((row) => row.text.includes('```') || row.text.includes('~~~'));
 
@@ -446,7 +453,7 @@ export const checkList = [
         await helper.type('y');
         expect((await helper.text()).includes('\n  y\n  ```'), `${view}: Enter and a letter, a line of code: ${JSON.stringify(await helper.text())}`);
         const shown = await helper.page.evaluate(() => [...document.querySelectorAll('.lv-code-panel .lv-code-label')].filter((el) => el.getBoundingClientRect().width > 0).map((el) => el.textContent));
-        expect(shown.length === 1 && shown[0].includes('Display') && shown[0].includes('code'), `${view}: one label over the code, the block's: ${JSON.stringify(shown)}`);
+        expect(shown.length === 1 && shown[0].includes('Display') && shown[0].includes('js'), `${view}: one label over the code, the block's: ${JSON.stringify(shown)}`);
       }
       // Display there changes the block of the document
       const choose = async (word) => {
@@ -496,6 +503,360 @@ export const checkList = [
       expect(caret.head === caret.anchor && caret.head === before.length + typed.length, `a selection of the hidden fence alone is a caret at the end of the code: ${JSON.stringify(caret)}`);
       await helper.type('y');
       expect((await helper.text()) === `${before}${typed}y${after}`, `what is typed then is code: ${JSON.stringify(await helper.text())}`);
+    },
+  },
+  {
+    id: 'code-block-26',
+    title: 'the panel of a code label: # over the code switches the numbers of its lines; a block of no language stays of no language; the list of Display closes at a press elsewhere in the panel',
+    async run(helper) {
+      const numberedCount = () => helper.page.locator('.lv-code-panel .lv-code-numbered').count();
+      const switchOf = () => helper.page.locator('.lv-code-panel-head .lv-code-label-numbers');
+      for (const [lang, view] of [['js', 'label'], ['', 'label'], ['', 'icon']]) {
+        const info = `${lang}${lang ? ' ' : ''}view=${view}`;
+        await helper.textSet(`see\n\n\`\`\`${info}\na = 1\nb = 2\n\`\`\`\n\nlast\n`);
+        const label = await helper.box('.lv-compact-label, .lv-compact-icon');
+        await helper.click(label.left + 24, label.top + 12);
+        await helper.wait(250);
+        expect((await switchOf().count()) === 1 && (await switchOf().getAttribute('aria-pressed')) === 'true' && (await numberedCount()) === 2, `${info}: the switch of the numbers over the code, on: its two lines numbered`);
+        await switchOf().click();
+        await helper.wait(300);
+        const text = await helper.text();
+        expect(text.includes(lang ? `\`\`\`js view=${view} lineNumbers=false\n` : `\`\`\`view=${view} lineNumbers=false\n`), `${info}: written as an option of the block: ${JSON.stringify(text)}`);
+        expect((await helper.page.locator('.lv-code-panel').count()) === 1 && (await numberedCount()) === 0 && (await switchOf().getAttribute('aria-pressed')) === 'false', `${info}: the panel open, no line numbered, the switch off: ${await numberedCount()}`);
+        const name = await helper.page.locator('.lv-code-panel-head .lv-code-label-name').textContent();
+        expect(name === (lang || 'code'), `${info}: its language as it was: ${name}`);
+        await switchOf().click();
+        await helper.wait(300);
+        expect((await numberedCount()) === 2 && !(await helper.text()).includes('lineNumbers'), `${info}: on again, nothing written: ${JSON.stringify(await helper.text())}`);
+        await helper.key('Escape');
+      }
+      // the numbers taken away in full with no language: the option never becomes its language
+      await helper.textSet('see\n\n```\na = 1\n```\n\nlast\n');
+      await helper.page.locator(`${PAPER} .lv-code-label`).first().hover();
+      await helper.page.locator(`${PAPER} .lv-code-label-numbers`).first().click();
+      await helper.wait(300);
+      expect((await helper.text()).includes('```lineNumbers=false\n') && (await helper.page.locator(`${PAPER} .lv-code-numbered`).count()) === 0, `not numbered, of no language: ${JSON.stringify(await helper.text())}`);
+      const nameFull = await helper.page.locator(`${PAPER} .lv-code-label-name`).first().textContent();
+      expect(nameFull === 'code', `its label says no language: ${nameFull}`);
+      // what was written so before (the option standing as the first word) reads the same
+      await helper.textSet('see\n\n```lineNumbers view=label\na = 1\nb = 2\n```\n\nlast\n');
+      const tile = await helper.box('.lv-compact-label');
+      const tileText = await helper.page.locator('.lv-compact-label').first().textContent();
+      expect(tileText.includes('code') && !tileText.includes('lineNumbers'), `a label of no language: ${tileText}`);
+      await helper.click(tile.left + 24, tile.top + 12);
+      await helper.wait(250);
+      expect((await numberedCount()) === 2 && (await switchOf().getAttribute('aria-pressed')) === 'true', 'its lines numbered in the panel');
+      // the list of Display: closed by a press elsewhere in the panel it was opened from
+      await helper.page.locator('.lv-code-panel-head .lv-view-menu-button').click();
+      await helper.wait(200);
+      expect((await helper.page.locator('.lv-view-menu-item').count()) === 4, 'the list of Display open');
+      const code = await helper.page.locator('.lv-code-panel .cm-line').last().boundingBox();
+      await helper.click(code.x + code.width / 2, code.y + code.height / 2);
+      await helper.wait(200);
+      expect((await helper.page.locator('.lv-view-menu-item').count()) === 0 && (await helper.page.locator('.lv-code-panel').count()) === 1, 'a press in the code closes the list, and leaves the panel open');
+      await helper.page.locator('.lv-code-panel-head .lv-view-menu-button').click();
+      await helper.wait(200);
+      const head = await helper.page.locator('.lv-code-panel-head').boundingBox();
+      await helper.click(head.x + 12, head.y + head.height / 2);
+      await helper.wait(200);
+      expect((await helper.page.locator('.lv-view-menu-item').count()) === 0 && (await helper.page.locator('.lv-code-panel').count()) === 1, 'a press on the empty part of the bar too');
+      // a press on an entry of the list is a press in the list
+      await helper.page.locator('.lv-code-panel-head .lv-view-menu-button').click();
+      await helper.wait(200);
+      await helper.page.locator('.lv-view-menu-item').filter({ hasText: 'Icon' }).first().click();
+      await helper.wait(300);
+      expect((await helper.text()).includes('view=icon'), `an entry chosen: ${JSON.stringify(await helper.text())}`);
+    },
+  },
+  {
+    id: 'code-block-27',
+    title: 'the title of a code block typed at the top of its panel: given by Enter, by a press in the code, by closing; Escape drops it, emptied it goes; the language apart',
+    async run(helper) {
+      const field = wordsField(helper.page, '.lv-code-panel-head .lv-label-input.is-name');
+      const panelCount = () => helper.page.locator('.lv-code-panel').count();
+      const labelPress = async () => {
+        const label = await helper.box('.lv-compact-label, .lv-compact-icon');
+        await helper.click(label.left + 24, label.top + 12);
+        await helper.wait(250);
+      };
+      for (const view of ['label', 'icon']) {
+        const start = `- see\n  \`\`\`view=${view}\n  a = 1\n  \`\`\`\n- last\n`;
+        await helper.textSet(start);
+        await labelPress();
+        expect((await field.count()) === 1 && (await field.value()) === '' && (await field.placeholder()) === 'Title', `${view}: no title: its place says so`);
+        await field.click();
+        await helper.type('Mail to Bob');
+        expect((await helper.text()) === start, `${view}: nothing written while it is typed`);
+        await helper.key('Enter');
+        await helper.wait(150);
+        expect((await helper.text()) === start.replace(`view=${view}`, `view=${view} title="Mail to Bob"`), `${view}: given by Enter: ${JSON.stringify(await helper.text())}`);
+        expect((await panelCount()) === 1 && (await helper.page.locator('.lv-compact-label, .lv-compact-icon').first().textContent()).includes('Mail to Bob'), `${view}: the panel stays, the label follows`);
+        await field.fill('dropped');
+        await field.press('Escape');
+        expect((await field.value()) === 'Mail to Bob' && (await panelCount()) === 1 && !(await helper.text()).includes('dropped'), `${view}: Escape drops it`);
+        // left by a press in the code: given, and the next letter is code
+        await field.fill('a `b`');
+        const code = await helper.page.locator('.lv-code-panel .cm-line:not(.lv-label-input .cm-line)').first().boundingBox();
+        await helper.click(code.x + code.width - 6, code.y + code.height / 2);
+        await helper.type('2');
+        const text = await helper.text();
+        expect(text.includes(`title="a 'b'"\n  a = 12\n`), `${view}: given by a press in the code, which is typed next: ${JSON.stringify(text)}`);
+        // the language: a field of its own, the title as it was
+        await helper.page.locator('.lv-code-panel-head .lv-code-label-name').click();
+        await helper.wait(150);
+        expect((await helper.page.locator('.lv-code-panel-head .lv-code-label-field input').count()) === 1, `${view}: the field of the language alone`);
+        await helper.type('js');
+        await helper.key('Enter');
+        await helper.wait(150);
+        expect((await helper.text()).includes(`\`\`\`js view=${view} title="a 'b'"\n`), `${view}: the language written, the title kept: ${JSON.stringify(await helper.text())}`);
+        if ((await panelCount()) === 0) await labelPress();
+        // closed with something typed: given
+        await field.fill('closed');
+        const row = (await helper.rowList())[0];
+        await helper.click((await helper.box('.cm-content')).right - 20, (row.top + row.bottom) / 2);
+        await helper.wait(200);
+        expect((await panelCount()) === 0 && (await helper.text()).includes('title=closed\n'), `${view}: given by closing the panel: ${JSON.stringify(await helper.text())}`);
+        await labelPress();
+        await field.fill('');
+        await field.press('Enter');
+        await helper.wait(150);
+        expect((await helper.text()).includes(`\`\`\`js view=${view}\n`), `${view}: emptied, it has none: ${JSON.stringify(await helper.text())}`);
+        await helper.key('Escape');
+      }
+    },
+  },
+  {
+    id: 'code-block-28',
+    title: 'the lines of a block are numbered where nothing says otherwise: in full, made by typing, in the panel of a label; # takes the numbers away and brings them back',
+    async run(helper) {
+      const numberList = () => helper.page.evaluate((paper) => [...document.querySelectorAll(`${paper} .lv-code-numbered`)].map((el) => el.getAttribute('data-ln')), PAPER);
+      const switchOf = () => helper.page.locator(`${PAPER} .lv-code-label-numbers`).first();
+      for (const view of ['', ' view=plain']) {
+        await helper.textSet(`para\n\n\`\`\`js${view}\nconst a = 1;\nb();\nc();\n\`\`\`\n\nafter\n`);
+        expect((await numberList()).join() === '1,2,3', `js${view}: its three lines numbered: ${await numberList()}`);
+        const code = await textBoxGet(helper, 'const');
+        const number = await helper.page.evaluate((paper) => {
+          const el = document.querySelector(`${paper} .lv-code-numbered`);
+          const style = getComputedStyle(el, '::after');
+          return { left: el.getBoundingClientRect().left + parseFloat(style.left), width: parseFloat(style.width) };
+        }, PAPER);
+        expect(number.left + number.width < code.left, `js${view}: the numbers left of the code: ${JSON.stringify(number)} ${code.left}`);
+        await helper.page.locator(`${PAPER} .lv-code-label`).first().hover();
+        expect((await switchOf().getAttribute('aria-pressed')) === 'true', `js${view}: # on its label, on`);
+        await switchOf().click();
+        await helper.wait(250);
+        expect((await helper.text()).includes(`\`\`\`js${view} lineNumbers=false\n`) && (await numberList()).length === 0, `js${view}: taken away, written so: ${JSON.stringify(await helper.text())}`);
+        await helper.page.locator(`${PAPER} .lv-code-label`).first().hover();
+        await switchOf().click();
+        await helper.wait(250);
+        expect((await helper.text()).includes(`\`\`\`js${view}\n`) && (await numberList()).join() === '1,2,3', `js${view}: brought back, by saying nothing: ${JSON.stringify(await helper.text())}`);
+      }
+      // a block made by typing
+      await helper.textSet('para\n\n\nafter\n');
+      await helper.caretAt('para\n\n', 6);
+      await helper.type('```');
+      await helper.type('js');
+      await helper.key('Enter');
+      await helper.type('a = 1');
+      await helper.key('Shift+Enter');
+      await helper.type('b = 2');
+      expect((await helper.text()).includes('```js\na = 1\nb = 2\n```') && (await numberList()).join() === '1,2', `typed: numbered as it is typed: ${JSON.stringify(await helper.text())} ${await numberList()}`);
+      // in the panel of a label
+      await helper.textSet('see\n\n```js view=label\na = 1\nb = 2\n```\n\nlast\n');
+      const label = await helper.box('.lv-compact-label');
+      await helper.click(label.left + 24, label.top + 12);
+      await helper.wait(250);
+      expect((await helper.page.locator('.lv-code-panel .lv-code-numbered').count()) === 2, 'a label: the lines of its panel numbered');
+    },
+  },
+  {
+    id: 'code-block-29',
+    title: 'a line of backquotes typed into the code, in full and in the panel of a label: the block stays whole, what is typed next is code',
+    async run(helper) {
+      const blockCount = (text) => (text.match(/^\s*`{3,}[^`\n]*$/gm) || []).length;
+      // in full: a new line of code after its first, and backquotes on it
+      await helper.textSet(TEXT);
+      await helper.caretAt('const a = 1;', 12);
+      await helper.key('Enter');
+      await helper.type('```');
+      let text = await helper.text();
+      expect(text === 'para\n\n````js\nconst a = 1;\n```\nb();\n````\n\nafter\n', `in full: the fences longer: ${JSON.stringify(text)}`);
+      let boxList = await codeBoxListGet(helper);
+      expect(boxList.length === 1 && boxList[0].lineCount === 3, `in full: one block of three lines: ${JSON.stringify(boxList)}`);
+      expect((await helper.rowList()).filter((row) => row.text.includes('`')).length === 1, 'in full: the only backquotes shown are the line typed');
+      await helper.type('js');
+      await helper.key('Enter');
+      await helper.type('x');
+      text = await helper.text();
+      expect(text === 'para\n\n````js\nconst a = 1;\n```js\nx\nb();\n````\n\nafter\n', `in full: typed on, code: ${JSON.stringify(text)}`);
+      // a fourth and a fifth backquote: longer again
+      await helper.textSet('```\n\n```\n');
+      await helper.caretAt('```\n', 4);
+      await helper.type('`````');
+      expect((await helper.text()) === '``````\n`````\n``````\n' && (await codeBoxListGet(helper)).length === 1, `five typed in an empty block: ${JSON.stringify(await helper.text())}`);
+      // in the panel of a label and of an icon
+      for (const view of ['label', 'icon']) {
+        await helper.textSet(`- see\n  \`\`\`js view=${view}\n  a = 1\n  \`\`\`\n- last\n`);
+        const label = await helper.box('.lv-compact-label, .lv-compact-icon');
+        await helper.click(label.left + 24, label.top + 12);
+        await helper.wait(250);
+        const code = await helper.page.locator('.lv-code-panel .cm-line').first().boundingBox();
+        await helper.click(code.x + code.width - 6, code.y + code.height / 2);
+        await helper.key('Enter');
+        await helper.type('```');
+        await helper.wait(150);
+        text = await helper.text();
+        expect(text === `- see\n  \`\`\`\`js view=${view}\n  a = 1\n  \`\`\`\n  \`\`\`\`\n- last\n`, `${view}: written into the block, its fences longer: ${JSON.stringify(text)}`);
+        await helper.key('Enter');
+        await helper.type('b = 2');
+        await helper.wait(150);
+        text = await helper.text();
+        expect(text === `- see\n  \`\`\`\`js view=${view}\n  a = 1\n  \`\`\`\n  b = 2\n  \`\`\`\`\n- last\n`, `${view}: typed on in the panel, code: ${JSON.stringify(text)}`);
+        const lineList = await panelLineListGet(helper);
+        expect(lineList.join('|') === 'a = 1|```|b = 2' && (await helper.page.locator('.lv-code-panel').count()) === 1, `${view}: the panel shows its three lines, no fence: ${JSON.stringify(lineList)}`);
+        expect((await helper.page.locator('.lv-compact-label, .lv-compact-icon').first().textContent()).includes('3 lines'), `${view}: the label counts three lines`);
+        await helper.key('Escape');
+      }
+    },
+  },
+  {
+    id: 'code-block-30',
+    title: 'a fenced block pasted into the code, in full and in the panel of a label: its code without its fences, its language into a block of none; text with blocks in it pasted whole',
+    async run(helper) {
+      const paste = (text) => helper.page.evaluate((value) => {
+        const data = new DataTransfer();
+        data.setData('text/plain', value);
+        document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      }, text);
+      const BLOCK = '```python\ndef area(w, h):\n    return w * h\n```';
+      // in full, into a block of no language made by typing
+      await helper.textSet('para\n\n\nafter\n');
+      await helper.caretAt('para\n\n', 6);
+      await helper.type('```');
+      await helper.key('Enter');
+      await paste(BLOCK);
+      await helper.wait(200);
+      let text = await helper.text();
+      expect(text.startsWith('para\n\n```python\ndef area(w, h):\n    return w * h\n```\n'), `in full: its code, its language: ${JSON.stringify(text)}`);
+      let boxList = await codeBoxListGet(helper);
+      expect(boxList.length === 1 && boxList[0].lineCount === 2 && !(await fenceShownIs(helper)), `in full: one block of two lines, no fence shown: ${JSON.stringify(boxList)}`);
+      await helper.type('!');
+      expect((await helper.text()).includes('return w * h!\n```'), 'the caret after what was pasted');
+      // into a block that has code and a language: its code alone
+      await helper.textSet(TEXT);
+      await helper.caretAt('b();', 4);
+      await helper.key('Shift+Enter');
+      await paste(BLOCK);
+      await helper.wait(200);
+      text = await helper.text();
+      expect(text === 'para\n\n```js\nconst a = 1;\nb();\ndef area(w, h):\n    return w * h\n```\n\nafter\n', `into code: ${JSON.stringify(text)}`);
+      // text with blocks in it: whole, as code
+      await helper.textSet(TEXT);
+      await helper.caretAt('b();', 4);
+      await helper.key('Shift+Enter');
+      await paste('see:\n```sh\nls\n```\nthen');
+      await helper.wait(200);
+      text = await helper.text();
+      expect(text === 'para\n\n````js\nconst a = 1;\nb();\nsee:\n```sh\nls\n```\nthen\n````\n\nafter\n', `text with a block in it: ${JSON.stringify(text)}`);
+      boxList = await codeBoxListGet(helper);
+      expect(boxList.length === 1 && boxList[0].lineCount === 7, `one block of seven lines: ${JSON.stringify(boxList)}`);
+      // in the panel of a label, in an item
+      for (const view of ['label', 'icon']) {
+        await helper.textSet(`- see\n  \`\`\`view=${view}\n  \n  \`\`\`\n- last\n`);
+        const label = await helper.box('.lv-compact-label, .lv-compact-icon');
+        await helper.click(label.left + 24, label.top + 12);
+        await helper.wait(250);
+        const code = await helper.page.locator('.lv-code-panel .cm-line').first().boundingBox();
+        await helper.click(code.x + code.width / 2, code.y + code.height / 2);
+        await paste(BLOCK);
+        await helper.wait(300);
+        text = await helper.text();
+        expect(text === `- see\n  \`\`\`python view=${view}\n  def area(w, h):\n      return w * h\n  \`\`\`\n- last\n`, `${view}: its code in the block, its language: ${JSON.stringify(text)}`);
+        const lineList = await panelLineListGet(helper);
+        expect(lineList.join('|') === 'def area(w, h):|    return w * h' && (await helper.page.locator('.lv-code-panel').count()) === 1, `${view}: the panel open on its two lines: ${JSON.stringify(lineList)}`);
+        await helper.type('  # m2');
+        await helper.wait(150);
+        expect((await helper.text()).includes('return w * h  # m2\n'), `${view}: typed on in the panel: ${JSON.stringify(await helper.text())}`);
+        await helper.key('Escape');
+      }
+    },
+  },
+  {
+    id: 'code-block-31',
+    title: 'Ctrl + A in the code: all of the code and nothing else, edited and only read, in full and in the panel of a label, long code whole; again: the document where it is edited in full',
+    async run(helper) {
+      const { page } = helper;
+      const key = async () => { await page.keyboard.press('ControlOrMeta+a'); await helper.wait(150); };
+      // what is selected on the page: whether all of it is in one block of code, and what a copy of it is
+      const selected = () => page.evaluate(() => {
+        const selection = document.getSelection();
+        const elementOf = (node) => (node?.nodeType === 1 ? node : node?.parentElement);
+        const contentOf = (node) => elementOf(node)?.closest('.cm-content') ?? null;
+        const [from, to] = [contentOf(selection.anchorNode), contentOf(selection.focusNode)];
+        const data = new DataTransfer();
+        elementOf(selection.focusNode)?.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
+        const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+        const isCodeAlone = Boolean(range && from && from === to) && [...from.querySelectorAll('.cm-line')].every((line) => line.classList.contains('lv-code-line') || !range.intersectsNode(line) || line.textContent === '');
+        return { isCodeAlone, isInPanel: Boolean(from?.closest('.lv-code-panel')), copied: data.getData('text/plain') };
+      });
+      const CODE = 'def a(b):\n    return b\n\nprint(a(1))';
+      const LONG = Array.from({ length: 400 }, (none, index) => `line_${index + 1} = ${index + 1}`).join('\n');
+      const inItem = (code, view) => `- see\n  \`\`\`py${view}\n${code.split('\n').map((line) => (line ? `  ${line}` : '')).join('\n')}\n  \`\`\`\n- last\n\nafter\n`;
+      const linePress = async (scope) => {
+        const box = await page.locator(`${scope} .lv-code-line`).nth(1).boundingBox();
+        await helper.click(box.x + 90, box.y + box.height / 2);
+      };
+      const panelOpen = async () => {
+        const label = await helper.box('.lv-compact-label, .lv-compact-icon');
+        await helper.click(label.left + 24, label.top + 12);
+        await helper.wait(250);
+      };
+      for (const mode of ['Edit', 'View']) {
+        await benchSet(helper, mode);
+        const full = `${mode}, in full`;
+        await helper.textSet(inItem(CODE, ''));
+        await linePress(PAPER);
+        await key();
+        let now = await selected();
+        expect(now.isCodeAlone && now.copied === CODE, `${full}: all of the code, nothing else: ${JSON.stringify(now)}`);
+        await key();
+        now = await selected();
+        expect(mode === 'Edit' ? /^(- )?see\n[^]*\nafter\n$/.test(now.copied) : now.isCodeAlone && now.copied === CODE, `${full}, again: ${JSON.stringify(now)}`);
+        await helper.textSet(inItem(LONG, ''));
+        await linePress(PAPER);
+        await key();
+        now = await selected();
+        expect(now.copied === LONG, `${full}, 400 lines: all copied: ${now.copied.length} of ${LONG.length}`);
+        for (const view of ['label', 'icon']) {
+          const what = `${mode}, the panel of a${view === 'icon' ? 'n' : ''} ${view}`;
+          await helper.textSet(inItem(CODE, ` view=${view}`));
+          await panelOpen();
+          if (mode === 'View') {
+            await key();
+            now = await selected();
+            expect(now.isCodeAlone && now.isInPanel && now.copied === CODE, `${what}, open and not pressed: its code: ${JSON.stringify(now)}`);
+          }
+          await linePress('.lv-code-panel');
+          for (const time of ['once', 'again']) {
+            await key();
+            now = await selected();
+            expect(now.isCodeAlone && now.isInPanel && now.copied === CODE, `${what}, ${time}: its code: ${JSON.stringify(now)}`);
+          }
+          await helper.key('Escape');
+        }
+        await helper.textSet(inItem(LONG, ' view=label'));
+        await panelOpen();
+        await linePress('.lv-code-panel');
+        await key();
+        now = await selected();
+        expect(now.isInPanel && now.copied === LONG, `${mode}, the panel, 400 lines: all copied: ${now.copied.length} of ${LONG.length}`);
+        await helper.key('Escape');
+        // in other text the key is as it was
+        await helper.textSet(inItem(CODE, ''));
+        await helper.click((await helper.box('.cm-content')).left + 60, (await helper.rowList()).find((row) => row.text === 'after').top + 8);
+        await key();
+        expect(!(await selected()).isCodeAlone, `${mode}, in other text: not the code alone`);
+      }
     },
   },
 ];

@@ -2,12 +2,12 @@ import React from 'react';
 import { LiveBench } from './LiveBench.jsx';
 import { testConfig } from './test-config.js';
 import { testAssetUrlGet } from './test-asset.js';
-import { pictureUploadBegin, pictureUploadEnd, pictureUploadFail } from '../builtin/picture/picture-upload.js';
+import { picturePendingBegin, picturePendingEnd, picturePendingFail } from '../builtin/picture/picture-pending.js';
 import DOC_PICTURE from './doc/picture.md?raw';
 
 // The test of pictures (builtin/picture/picture.md): the document of the bench,
 // and two buttons that do what a host does when a file is pasted: a box at the
-// caret at once, its upload taking a while, then the picture's text written
+// caret at once, its host taking a while, then the picture's text written
 // there (or the box saying why it was not).
 
 const TRY_LIST = [
@@ -19,7 +19,7 @@ const TRY_LIST = [
   'Bar: Open: the picture large over the page; Escape, a press outside it or × closes it. Double click a picture: the same.',
   'Bar: ×: it asks first; Remove takes the picture\'s text away (Ctrl+Z brings it back), Keep it (or Escape) leaves it.',
   'Bar: Source: its Markdown, in the room it took. Leave it with Escape.',
-  'Put the caret somewhere, then Paste a picture: a box with a spinning circle at once; two seconds later the picture, of the same size: nothing jumps. Type while it uploads: the text goes after the box.',
+  'Put the caret somewhere, then Paste a picture: a box with a spinning circle at once; two seconds later the picture, of the same size: nothing jumps. Type meanwhile: the text goes after the box.',
   'Paste one that fails: the box says why, then goes.',
   'Copy a picture from anywhere and paste it here, drop files on the text, or press Add a file…: each is taken by the bench (every test has it), kept in the memory of this page only.',
   'Mode View: the bar offers Open only; a click on a picture moves no caret.',
@@ -38,10 +38,10 @@ export function TestPicture() {
     const view = window.cmtView;
     if (!view) return;
     view.focus();
-    const id = pictureUploadBegin(view, { previewUrl, name: 'pasted.svg' });
+    const id = picturePendingBegin(view, { previewUrl, name: 'pasted.svg' });
     setTimeout(() => {
-      if (isFailed) pictureUploadFail(view, id, 'The upload was refused: the file is too large');
-      else pictureUploadEnd(view, id, '![pasted](asset:curl)');
+      if (isFailed) picturePendingFail(view, id, 'It was refused: the file is too large');
+      else picturePendingEnd(view, id, '![pasted](asset:curl)');
     }, isFailed ? 1500 : PREVIEW_DELAY_MS);
   };
   // a press on a button keeps the caret where it is in the text

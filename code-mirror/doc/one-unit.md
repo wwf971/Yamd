@@ -14,4 +14,6 @@ liveOneUnitExtension({ onLeave(side), … })
 
 The holder may say more of itself than `onLeave`, any key of its own: a feature that is about such a document reads it from the state (`liveOneUnitFacet`), as the switch it has in the bar of the thing does ([A switch of a feature](mdx.md#a-switch-of-a-feature)).
 
+**In a panel**, as what a label opens, it takes the class `lv-bar-row` too (`config.className`): the bar of its thing is then a row of its own over it, always there, as high with an edit open as without. Floating, as a bar in a document is, it would cover the head of the panel, and be cut at the panel's edge.
+
 Who uses it: a part of a host that shows a thing it keeps elsewhere, typed where it is shown. The rules it must hold: [A document that is one thing](behavior/one-unit.md), checked with a component of the test page that holds a thing in its tag (`Held`, `src/test/DemoComp.jsx`).

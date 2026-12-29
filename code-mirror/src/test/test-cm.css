@@ -277,3 +277,4 @@
 .cmt-held { display: block; position: relative; border-radius: 6px; outline: 1px dashed hsl(0, 0%, 82%); outline-offset: 2px; }
 /* a cell of a grid while the button of the test feature runs on it (test-feature.js) */
 .lv-root .cmt-mark-pending { opacity: 0.55; cursor: progress; }
+.cmt-tray { display: inline-block; padding: 6px 10px; border: 1px dashed hsl(210, 30%, 60%); border-radius: 6px; color: hsl(210, 30%, 35%); font-size: 13px; }

@@ -1,12 +1,14 @@
 # Tables
 
-A table is a GFM table: a header, the line of its alignments, its rows. It is drawn as a table and edited as a table, by its cells and its tools, never as its text, so it stays a table whatever is typed. How the editor does it: [The table](../../src/builtin/table/table.md), [Editing beside a unit](../kind.md#editing-beside-a-unit), [Edit modes](../mdx.md#edit-modes), [Nothing moves when an edit opens](../README.md#nothing-moves-when-an-edit-opens). The rules hold where the document is edited (the mode edit), with the table as a component (the config of a page, `live-config-full.js`).
+A table is a GFM table: a header (which it may do without: table-33), the line of its alignments, its rows. It is drawn as a table and edited as a table, by its cells and its tools, never as its text, so it stays a table whatever is typed. How the editor does it: [The table](../../src/builtin/table/table.md), [Editing beside a unit](../kind.md#editing-beside-a-unit), [Edit modes](../mdx.md#edit-modes), [Nothing moves when an edit opens](../README.md#nothing-moves-when-an-edit-opens). The rules hold where the document is edited (the mode edit), with the table as a component (the config of a page, `live-config-full.js`).
 
 ## Drawn
 
 | id | when | the author | then | checked by |
 | --- | --- | --- | --- | --- |
 | table-1 | a table is in the text | | it is drawn as a table on a row of its own, never as its pipes and dashes, also with the caret beside it | node, browser |
+| table-32 | a table no wider than the text it stands in, of any width, in an item too | edits it, reads it, moves the pointer over it | no scrollbar shows on it. Only columns that need more room than there is scroll, in the table | browser |
+| table-33 | a table | presses **Header** in its bar (marked while the first row is the header) | the table has no header: its first row is a row like the others, and nothing written is lost; a header nobody wrote in (empty, or *Column 1*, *Column 2* as a new table has it) goes. Pressed again: its first row is the header. An edit that is open stays open, on the same cell; one step of undo. Written as `header=none` in the comment over the table. `/table` offers a table without one too (`/table 3x4 no header`) | node, browser |
 
 ## The caret
 
@@ -40,9 +42,9 @@ A table is a GFM table: a header, the line of its alignments, its rows. It is dr
 
 | id | when | the author | then | checked by |
 | --- | --- | --- | --- | --- |
-| table-15 | | points at a table | its bar, above it, offers View, Cells, Grid, Remove and Width, and no Source: its text is never edited as text. Each answers a press: Cells and Grid open those edits, Remove takes the table away | browser |
+| table-15 | | points at a table | its bar, above it, offers View, Cells, Grid, Remove, Width and Header, and no Source: its text is never edited as text. Each answers a press: Cells and Grid open those edits, Remove takes the table away | browser |
 | table-16 | in the field of a cell | types a pipe, or a line break (typed or pasted) | the pipe stays in the cell (written `\|`), the line break is a space: the table keeps its rows and its columns | node, browser |
-| table-17 | in the grid | would take away its header, or its last column | the tool is greyed and says why; pressed, it does nothing | node, browser |
+| table-17 | in the grid | would take away its only row, or its last column | the tool is greyed and says why; pressed, it does nothing | node, browser |
 
 ## Edit modes
 
@@ -82,6 +84,8 @@ A table is a GFM table: a header, the line of its alignments, its rows. It is dr
 
 The author's words when the rules were made (2026-12-16 to 2026-12-18):
 
+- table-32: "for a table, i see horizontal scrollbar appear. it should not appear", with a picture of a table of two columns in an item (2026-12-29). What a column is sized with stood 1 px past the right edge of every table that was edited, and the table scrolled by it; a Mac hides such a scrollbar until it is used, so it was not seen.
+- table-33: "i want to support a table not having column header row. please make this congifurable" (2026-12-29). That a header nobody wrote in goes with it was not asked for: a choice made with it.
 - table-5: "the ui behavior around a table is also strange. if i type only 4, it get parsed as a table cell", then "under a table, i should be able to type out things normally, instead of having every letter i type out absorbed into the table. you might do something in source editor (such as adding one additional line break). but the live editor behavior must be natural."
 - table-2, table-3, table-7, table-10: "i should be able to put the caret at right of table, and at this location press delete it should delete the entire table before the caret. if the table is in a list item, and is at end, press enter should create a new empty list element with only bullet (or with only the number in case of ordered list)", then "i still cannot place my caret next to a table, with almost same height as it. as shown in image, the caret appear in next row's list element".
 - table-3, table-11: "when clicking left area of a block-level component, the caret can also appear to its left", and, of a callout to be made an item, "i should be able to do it by putting the caret to its left, and click backspace. similar for other block-level components."

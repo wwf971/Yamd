@@ -22,6 +22,8 @@ export function LiveBench({ data, config }) {
   const [liveConfig, liveConfigSet] = React.useState(liveConfigGiven);
   React.useEffect(() => {
     liveConfigSet(liveConfigGiven);
+    // a text given by the host, as when what is kept of a document arrives after the editor is shown
+    window.cmtTextGive = (given) => textSet(given);
     window.cmtConfigRenew = () => liveConfigSet((now) => Object.freeze({ ...now }));
   }, [liveConfigGiven]);
   const [text, textSet] = React.useState(data.text);
@@ -127,8 +129,11 @@ export function LiveBench({ data, config }) {
                     Promise.resolve(testAssetUrlGet(eventData.href)).then((url) => window.open(url, '_blank'), () => {});
                     return true;
                   }
-                  if (eventType === 'textChange') textSet(eventData.text);
-                  else if (eventType === 'selectionChange') caretSet(eventData.head);
+                  if (eventType === 'textChange') {
+                    // how often a change was told, for whoever drives the page from outside
+                    window.cmtTextTold = (window.cmtTextTold ?? 0) + 1;
+                    textSet(eventData.text);
+                  } else if (eventType === 'selectionChange') caretSet(eventData.head);
                   else if (eventType === 'viewReady') {
                     viewRef.current = eventData.view;
                     // the view of the document on the bench, for whoever drives the page from outside

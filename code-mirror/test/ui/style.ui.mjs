@@ -1,7 +1,7 @@
 // The rules of styles on the page (code-mirror/doc/behavior/style.md): what is
 // drawn where, what the keys and the bar do. What the text becomes:
 // test/behavior/style.test.js
-import { expect, near } from './ui-helper.mjs';
+import { caretSeen, expect, near } from './ui-helper.mjs';
 
 const ALL = 'a **bold** and *it* and <u>under</u> and ~~gone~~ and ==mark== and `code` and [site](https://x.org) end\n';
 const ALL_SHOWN = 'a bold and it and under and gone and mark and code and site end';
@@ -22,6 +22,13 @@ const caretCoords = (helper) => helper.page.evaluate(() => {
   const rect = view.coordsAtPos(view.state.selection.main.head);
   return rect && { left: rect.left, top: rect.top };
 });
+
+// where the reader sees the caret: the one the editor draws (at the end of code, and after it), or the browser's
+// (drawn in the frame after a key: read once it is)
+const caretLeft = async (helper) => {
+  await helper.page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  return (await helper.unitCaret())?.left ?? (await caretCoords(helper)).left;
+};
 
 // a press of the mouse on a position of the text
 async function clickAt(helper, needle, offset = 0) {
@@ -407,6 +414,12 @@ export const checkList = [
       await helper.caretAt('**bold**', 8);
       await helper.type('x');
       expect((await helper.text()).includes('**bold**x'), `where the marks hold, typed where it is: ${JSON.stringify(await helper.text())}`);
+      // code typed by hand whose words read as styled text until its last backquote
+      for (const code of ['`__init__`', '`**kwargs**`']) {
+        await helper.textSet('');
+        await helper.type(`- ${code} x`);
+        expect((await helper.text()) === `- ${code} x` && (await helper.box('.lv-code-inline'))?.text === code.slice(1, -1), `${code} typed: ${JSON.stringify(await helper.text())}`);
+      }
     },
   },
   {
@@ -427,19 +440,21 @@ export const checkList = [
     async run(helper) {
       await helper.textSet(`${ALL}`);
       await helper.caretAt('a **', 0);
-      let at = await caretCoords(helper);
-      for (let index = 0; index < ALL_SHOWN.length; index += 1) {
+      // (two presses more than letters: inside the code and beside it are two places, at both ends: style-27, style-28)
+      const pressCount = ALL_SHOWN.length + 2;
+      let at = await caretLeft(helper);
+      for (let index = 0; index < pressCount; index += 1) {
         await helper.page.keyboard.press('ArrowRight');
-        const now = await caretCoords(helper);
-        expect(now.left > at.left + 1, `Right at the press ${index + 1}: the caret did not move on the screen`);
+        const now = await caretLeft(helper);
+        expect(now > at + 1, `Right at the press ${index + 1}: the caret did not move on the screen (${at} to ${now})`);
         at = now;
       }
       const end = await helper.caret();
-      expect(end.after === '', `after ${ALL_SHOWN.length} presses, at the end of the line: ${JSON.stringify(end)}`);
-      for (let index = 0; index < ALL_SHOWN.length; index += 1) {
+      expect(end.after === '', `after ${pressCount} presses, at the end of the line: ${JSON.stringify(end)}`);
+      for (let index = 0; index < pressCount; index += 1) {
         await helper.page.keyboard.press('ArrowLeft');
-        const now = await caretCoords(helper);
-        expect(now.left < at.left - 1, `Left at the press ${index + 1}: the caret did not move on the screen`);
+        const now = await caretLeft(helper);
+        expect(now < at - 1, `Left at the press ${index + 1}: the caret did not move on the screen (${at} to ${now})`);
         at = now;
       }
       expect((await helper.caret()).before === '', 'back at the start of the line');
@@ -541,6 +556,109 @@ export const checkList = [
       const far = await pressAt(line.x + 420);
       expect(near.line === '- the last line of it' && near.before.length > 3 && near.after.length > 5, `over the press: ${JSON.stringify(near.before)} | ${JSON.stringify(near.after)}`);
       expect(far.after === '' && far.line === near.line, `past its end: ${JSON.stringify(far)}`);
+    },
+  },
+  {
+    id: 'style-27',
+    title: 'the caret at the end of code: Right puts it after the code, past its edge, at the end of a line too; what is typed there is plain; Left goes back into it',
+    async run(helper) {
+      const { page } = helper;
+      const codeRight = async () => (await helper.box('.lv-code-inline')).right;
+      const seenOnce = async (where) => expect((await caretSeen(page))?.shown === 1, `${where}: one caret is seen: ${JSON.stringify(await caretSeen(page))}`);
+      for (const text of ['- a\n  - `__repr__`\n- next\n', 'x `__repr__` y\n', '# T `__repr__`\n', '**b `__repr__`** z\n', 'x `__repr__`']) {
+        await helper.textSet(text);
+        await helper.caretAt('__repr__', 7);
+        await helper.key('ArrowRight');
+        const inside = await helper.caret();
+        const insideLeft = await caretLeft(helper);
+        expect(inside.before.endsWith('`__repr__') && insideLeft < await codeRight(), `${JSON.stringify(text)}: the end of the code, inside its edge: ${JSON.stringify(inside)}`);
+        await seenOnce('inside');
+        await helper.key('ArrowRight');
+        const outside = await helper.caret();
+        const outsideLeft = await caretLeft(helper);
+        expect(outside.before.endsWith('`__repr__`') && outside.line === inside.line && outsideLeft > await codeRight() && outsideLeft > insideLeft + 3, `${JSON.stringify(text)}: right after the code, past its edge: ${JSON.stringify(outside)} at ${outsideLeft}`);
+        await seenOnce('after it');
+        await helper.type('ab');
+        expect((await helper.text()) === text.replace('`__repr__`', '`__repr__`ab'), `${JSON.stringify(text)}: typed there, not code: ${JSON.stringify(await helper.text())}`);
+        for (const name of ['Backspace', 'Backspace']) await helper.key(name);
+        expect((await helper.text()) === text && (await helper.caret()).head === outside.head, 'taken away again, the caret still after the code');
+        await helper.key('ArrowLeft');
+        expect((await helper.caret()).head === inside.head, 'Left: at the end of the code again');
+      }
+      // no style in the bar once it is left (its button was pressed)
+      await helper.textSet('- `code`\n- next\n');
+      await helper.caretAt('code', 4);
+      expect((await page.locator('.lv-bar [aria-pressed="true"]').count()) === 1, 'in the code, Code is pressed');
+      await helper.key('ArrowRight');
+      expect((await page.locator('.lv-bar').count()) === 0, 'after it, no bar');
+      await helper.key('Enter');
+      await helper.type('new');
+      expect((await helper.text()) === '- `code`\n- new\n- next\n', `Enter there: ${JSON.stringify(await helper.text())}`);
+      // End stays in the code, as in any styled text; a selection grows by a letter each press, never standing still
+      await helper.textSet('`code` y\n');
+      await helper.caretAt('code', 3);
+      const headList = [];
+      for (let index = 0; index < 3; index += 1) {
+        await helper.key('Shift+ArrowRight');
+        headList.push((await helper.caret()).head);
+      }
+      expect(headList.join() === '5,7,8', `Shift + Right over the end of the code: ${headList.join()}`);
+      await helper.textSet('a `code`\n');
+      await helper.caretAt('a ', 0);
+      await helper.key('End');
+      expect((await helper.caret()).after === '`', `End: ${JSON.stringify(await helper.caret())}`);
+    },
+  },
+  {
+    id: 'style-28',
+    title: 'the start of code has a place inside it and one before it: by the arrow keys, by a press on either side of its edge, at its end the same; what is typed is code inside, plain beside',
+    async run(helper) {
+      const { page } = helper;
+      const codeBox = () => helper.box('.lv-code-inline');
+      const seenOnce = async (where) => expect((await caretSeen(page))?.shown === 1, `${where}: one caret is seen: ${JSON.stringify(await caretSeen(page))}`);
+      const LIST = ['- a\n  - `code`\n- next\n', 'x `code` y\n', 'x`code`y\n', '`code`\n', '# `code`\n', 'a **`code`** z\n'];
+      const typedIs = async (text, wanted, where) => { await helper.type('ab'); expect((await helper.text()) === text.replace('`code`', wanted), `${JSON.stringify(text)}, ${where}: ${JSON.stringify(await helper.text())}`); };
+      for (const text of LIST) {
+        // Left from its second letter: inside at the start, then before the code; Right the same way back
+        await helper.textSet(text);
+        await helper.caretAt('code', 1);
+        await helper.key('ArrowLeft');
+        const inside = await helper.caret();
+        const insideLeft = await caretLeft(helper);
+        expect(inside.after.startsWith('code`') && insideLeft > (await codeBox()).left, `${JSON.stringify(text)}: inside, before the first letter: ${JSON.stringify(inside)} at ${insideLeft}`);
+        await seenOnce('inside');
+        await helper.key('ArrowLeft');
+        const beside = await helper.caret();
+        const besideLeft = await caretLeft(helper);
+        // (among the marks of a style around it, before those too)
+        expect(/^(?:\*\*)?`code`/.test(beside.after) && beside.line === inside.line && besideLeft < insideLeft - 3, `${JSON.stringify(text)}: before the code: ${JSON.stringify(beside)} at ${besideLeft}`);
+        await seenOnce('before it');
+        await helper.key('ArrowRight');
+        expect((await helper.caret()).head === inside.head, `${JSON.stringify(text)}: Right: inside again`);
+        await typedIs(text, '`abcode`', 'typed inside');
+        // a press on either side of its edge, at both ends
+        for (const [where, end, dx, wanted] of [['inside its left edge', 'left', 2, '`abcode`'], ['on the first half of its first letter', 'left', 6, '`abcode`'], ['inside its right edge', 'right', -2, '`codeab`'], ['right of it', 'right', 3, '`code`ab']]) {
+          await helper.textSet(text);
+          await helper.caretAt('ode', 1);
+          const box = await codeBox();
+          await helper.click(box[end] + dx, (box.top + box.bottom) / 2);
+          await seenOnce(where);
+          // (a letter further where a word follows: a space is as narrow as that)
+          if (where === 'right of it' && /`code`(?:\*\*)? /.test(text)) { expect(!(await helper.caret()).after.includes('`'), 'a press right of it: out of the code'); continue; }
+          await typedIs(text, wanted, `a press ${where}`);
+        }
+      }
+      // left of it, where there is room
+      await helper.textSet('- `code`\n');
+      await helper.caretAt('ode', 1);
+      const box = await codeBox();
+      await helper.click(box.left - 2, (box.top + box.bottom) / 2);
+      await typedIs('- `code`\n', 'ab`code`', 'a press left of it');
+      // Home: before it
+      await helper.textSet('- `code`\n');
+      await helper.caretAt('ode', 1);
+      await helper.key('Home');
+      expect((await helper.caret()).after === '`code`', `Home: ${JSON.stringify(await helper.caret())}`);
     },
   },
 ];

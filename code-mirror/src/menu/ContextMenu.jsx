@@ -7,7 +7,9 @@ import './context-menu.css';
 // with a line under it saying what it does, or why it cannot be done here.
 // Design: code-mirror/doc/context-menu.md
 //
-//   data     { x, y, entryList }   context-menu.js; of an entry, description may be left out,
+//   data     { x, y, el, entryList }   el: the element the point lies on, or beside (a mark, a row): the menu goes
+//                                  along with it when the page scrolls. absent: it stays where it was opened
+//                                  (a menu that closes when the page scrolls). context-menu.js; of an entry, description may be left out,
 //                                  icon may be an element, isDanger: what it does takes something away;
 //                                  isChecked: one of a few states, marked where it is true;
 //                                  groupLabel, isDividerBefore: a word, a line over it
@@ -18,10 +20,30 @@ import './context-menu.css';
 // The focus stays where it was: its keys are taken from the page while it is
 // open (Up, Down, Home, End, Enter).
 export function ContextMenu({ data, config, onEvent }) {
-  const { x, y, entryList } = data;
+  const { x, y, el, entryList } = data;
   // the ways of a thing stand beside what each says: a little wider
   const { widthMin = entryList.some((entry) => entry.isChecked !== undefined) ? 380 : 310, isNoteShown = true } = config || {};
   const anchorRef = React.useRef(null);
+  // the point goes where its element goes: as far from its corner as it was when the menu opened (its element taken
+  // away meanwhile, drawn anew: it stays where it is)
+  const startRef = React.useRef(null);
+  React.useLayoutEffect(() => {
+    if (!el) return undefined;
+    const rect = el.getBoundingClientRect();
+    startRef.current = { left: x - rect.left, top: y - rect.top };
+    let frame = 0;
+    const follow = () => {
+      const anchor = anchorRef.current;
+      if (anchor && el.isConnected) {
+        const now = el.getBoundingClientRect();
+        anchor.style.left = `${now.left + startRef.current.left}px`;
+        anchor.style.top = `${now.top + startRef.current.top}px`;
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [el, x, y]);
   const [name, nameSet] = React.useState(null);
   const stateRef = React.useRef(null);
   stateRef.current = { name, entryList, onEvent };
@@ -61,7 +83,7 @@ export function ContextMenu({ data, config, onEvent }) {
   return (
     <>
       {createPortal(<span ref={anchorRef} className="lv-context-menu-anchor" style={{ left: x, top: y }} aria-hidden="true" />, document.body)}
-      <FloatPanel config={{ anchorRef, className: 'lv-view-menu lv-context-menu', widthMin, widthMax: Math.max(widthMin, 360), isWhole: true, label: 'What can be done with it' }} onEvent={() => onEvent('close', {})}>
+      <FloatPanel config={{ anchorRef, className: 'lv-view-menu lv-context-menu', widthMin, widthMax: Math.max(widthMin, 360), isWhole: true, isPlaceHeld: true, label: 'What can be done with it' }} onEvent={() => onEvent('close', {})}>
         <div role="menu" onContextMenu={pressOwn} onMouseDown={pressOwn}>
           {entryList.map((entry) => (
             <React.Fragment key={entry.name}>

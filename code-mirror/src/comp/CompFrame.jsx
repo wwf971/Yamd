@@ -28,7 +28,7 @@ import { compactViewIs } from './compact-view.js';
 //   state of the thing, on or off, pressed to change it
 //
 //   data     { compName, … } of the component
-//   config   { isReadOnly, isInline, label, editMode, editModeList, view, viewList, propDefineList, toolList }
+//   config   { isReadOnly, isInline, isEditOwn, label, editMode, editModeList, view, viewList, propDefineList, toolList }
 //   onEvent  the component's own: 'editOpen' { mode }, 'editEnd', 'viewSet' { view },
 //            'propsChange' { props }, 'remove', 'toolRun' { name }
 
@@ -54,7 +54,8 @@ export function CompFrame({ data, config, onEvent, children }) {
     if (eventType) onEvent(eventType, eventData);
   };
   const modeList = config?.editModeList || [];
-  const ownList = modeList.filter((mode) => mode.name !== 'source' && mode.isInBar !== false);
+  // (one that edits itself is worked in what it opens, never by its bar: a label of it has its bar for the rest)
+  const ownList = config?.isEditOwn ? [] : modeList.filter((mode) => mode.name !== 'source' && mode.isInBar !== false);
   const isSourceOffered = modeList.some((mode) => mode.name === 'source');
   const editMode = config?.editMode || '';
   const segList = ownList.length > 0 ? [{ name: '', label: 'View', description: 'drawn as it is read' }, ...ownList] : [];

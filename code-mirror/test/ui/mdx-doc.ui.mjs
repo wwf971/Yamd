@@ -1,5 +1,5 @@
 // The browser checks of MDX blocks (code-mirror/doc/behavior/mdx-doc.md).
-import { benchSet, caretSeen, expect, near } from './ui-helper.mjs';
+import { benchSet, caretSeen, expect, near, wordsField } from './ui-helper.mjs';
 
 const PAPER = '.cmt-paper:not(.cmt-paper-source)';
 const BLOCK = `${PAPER} .lv-mdx-doc`;
@@ -10,6 +10,8 @@ const innerPress = async (helper, word) => {
   expect(box, `"${word}" in the block`);
   await helper.click(box.x + box.width - 1, box.y + box.height / 2);
 };
+// where a box stands, without what it says
+const placeOf = ({ left, top, width, height }) => ({ left, top, width, height });
 const focusIn = (helper) => helper.page.evaluate((sel) => document.querySelector(sel)?.contains(document.activeElement) ?? false, BLOCK);
 
 export const checkList = [
@@ -120,8 +122,8 @@ export const checkList = [
       await helper.key('End');
       await helper.type('!');
       expect((await helper.text()).includes('view=label\nwords!\n```'), `typed in the panel: ${await helper.text()}`);
-      await helper.page.locator('.lv-compact-panel input.is-name').fill('Renamed');
-      await helper.page.locator('.lv-compact-panel input.is-name').press('Enter');
+      await wordsField(helper.page, '.lv-compact-panel .lv-label-input.is-name').fill('Renamed');
+      await wordsField(helper.page, '.lv-compact-panel .lv-label-input.is-name').press('Enter');
       await helper.wait(120);
       expect((await helper.text()).startsWith('```mdx doc title=Renamed view=label\n'), `its title: ${await helper.text()}`);
       await helper.textSet(TEXT);
@@ -155,8 +157,9 @@ export const checkList = [
     title: 'its title is typed where it stands: Enter or leaving it gives it, Escape drops it, nothing moves; only read: no field',
     async run(helper) {
       await helper.textSet(TEXT);
-      const field = helper.page.locator(`${BLOCK} .lv-mdx-doc-title input`);
-      const boxRead = async () => JSON.stringify([await helper.box('.lv-mdx-doc-title'), (await helper.rowList()).map((row) => Math.round(row.top))]);
+      const field = wordsField(helper.page, `${BLOCK} .lv-mdx-doc-title .lv-label-input`);
+      // (its editor stands over its text while it is typed: a row more in the page, at its place)
+      const boxRead = async () => JSON.stringify([placeOf(await helper.box('.lv-mdx-doc-title')), (await helper.rowList()).filter((row) => row.className !== 'cm-line').map((row) => Math.round(row.top))]);
       const start = await boxRead();
       await field.click();
       expect((await boxRead()) === start, 'nothing moves when it is pressed');
@@ -169,7 +172,7 @@ export const checkList = [
       const text = await helper.text();
       await field.fill('dropped');
       await helper.key('Escape');
-      expect((await helper.text()) === text && (await field.inputValue()).startsWith('Notes'), `Escape drops it: ${await helper.text()}`);
+      expect((await helper.text()) === text && (await field.value()).startsWith('Notes'), `Escape drops it: ${await helper.text()}`);
       await field.fill('Left');
       await innerPress(helper, 'one');
       expect((await helper.text()) === TEXT.replace('title="Notes"', 'title=Left'), `leaving it gives it: ${await helper.text()}`);
@@ -387,6 +390,100 @@ export const checkList = [
         await helper.wait(250);
         expect((await panel.count()) === 0, `closed: ${text.slice(0, 30)}`);
       }
+    },
+  },
+  {
+    id: 'mdx-doc-18',
+    title: 'the switch Title of its bar: on, a line for its title over it, typed at once; off, no such line, its words kept and there again when it is on; a new one has none; only read: an empty one shows nothing',
+    async run(helper) {
+      const { page } = helper;
+      const start = 'before\n\n```mdx doc\nwords\n```\n\nafter\n';
+      await helper.textSet(start);
+      const field = wordsField(page, `${BLOCK} .lv-mdx-doc-title .lv-label-input`);
+      const button = page.locator(`${PAPER} .lv-comp-bar .lv-mdx-doc-title-button`).first();
+      const press = async () => {
+        await page.locator(BLOCK).first().hover();
+        await helper.wait(150);
+        await button.click();
+        await helper.wait(250);
+      };
+      await page.locator(BLOCK).first().hover();
+      expect((await button.getAttribute('aria-pressed')) === 'false' && (await field.count()) === 0 && (await page.locator(`${BLOCK} .lv-mdx-doc-head`).count()) === 0, 'no title: no line, the switch off');
+      await press();
+      expect((await helper.text()).includes('```mdx doc title=""\nwords') && (await field.placeholder()) === 'Title' && (await button.getAttribute('aria-pressed')) === 'true', `on: a place for it: ${await helper.text()}`);
+      await helper.type('面談 12/19');
+      expect((await field.value()) === '面談 12/19', `typed at once: ${await field.value()}`);
+      await helper.key('Enter');
+      expect((await helper.text()).includes('```mdx doc title="面談 12/19"\nwords'), `given: ${await helper.text()}`);
+      await press();
+      expect((await helper.text()).includes('title="面談 12/19" untitled\nwords') && (await field.count()) === 0 && !(await helper.box('.lv-mdx-doc')).text.includes('面談'), `off: no line, its words kept: ${await helper.text()}`);
+      await press();
+      expect((await helper.text()).includes('```mdx doc title="面談 12/19"\nwords') && (await field.value()) === '面談 12/19', `on again: ${await helper.text()}`);
+      // emptied, the line stays until the switch takes it
+      await field.fill('');
+      await field.press('Enter');
+      expect((await helper.text()).includes('```mdx doc title=""\nwords') && (await field.placeholder()) === 'Title', `emptied: ${await helper.text()}`);
+      await benchSet(helper, 'View');
+      expect((await page.locator(`${BLOCK} .lv-mdx-doc-head`).count()) === 0, 'only read: an empty title shows nothing');
+      await benchSet(helper, 'Edit');
+      await press();
+      expect((await helper.text()) === start, `off: as it was: ${await helper.text()}`);
+    },
+  },
+  {
+    id: 'mdx-doc-19',
+    title: 'a title of digits, Japanese and Chinese, on one row or on several, pressed: not one letter moves, or changes its font or its width; the caret where it was pressed',
+    async run(helper) {
+      const { page } = helper;
+      const letters = () => page.evaluate((sel) => {
+        const box = document.querySelector(sel);
+        const root = box.querySelector('.cm-line') ?? box.querySelector('.lv-label-input-size');
+        const list = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const { fontFamily, fontSize, fontWeight } = getComputedStyle(node.parentElement);
+          for (let index = 0; index < node.data.length; index += 1) {
+            const range = document.createRange();
+            range.setStart(node, index);
+            range.setEnd(node, index + 1);
+            const rect = range.getBoundingClientRect();
+            list.push({ letter: node.data[index], left: rect.left, top: rect.top, width: rect.width, height: rect.height, face: `${fontFamily} ${fontSize} ${fontWeight}` });
+          }
+        }
+        return list;
+      }, `${BLOCK} .lv-mdx-doc-title`);
+      for (const title of ['202612 カジュアル面談', 'ガジェット 指代小型电子设备 abc', '長い題 '.repeat(40).trim()]) {
+        await helper.textSet(`- \`\`\`mdx doc title="${title}"\n  - prime案件\n  \`\`\`\n`);
+        const rest = await letters();
+        const box = JSON.stringify([placeOf(await helper.box('.lv-mdx-doc')), placeOf(await helper.box('.lv-mdx-doc-title'))]);
+        const at = rest[8];
+        await helper.click(at.left + 1, at.top + at.height / 2);
+        const open = await letters();
+        expect(open.length === rest.length && [...title].length === open.length, `${title.slice(0, 12)}: all of it: ${open.length} of ${rest.length}`);
+        const moved = rest.findIndex((one, index) => one.letter !== open[index].letter || one.face !== open[index].face || ['left', 'top', 'width', 'height'].some((name) => Math.abs(one[name] - open[index][name]) > 0.02));
+        expect(moved < 0, `${title.slice(0, 12)}: letter ${moved} was ${JSON.stringify(rest[moved])}, is ${JSON.stringify(open[moved])}`);
+        expect(JSON.stringify([placeOf(await helper.box('.lv-mdx-doc')), placeOf(await helper.box('.lv-mdx-doc-title'))]) === box, `${title.slice(0, 12)}: its box as it was`);
+        await helper.type('|');
+        const typed = await wordsField(page, `${BLOCK} .lv-mdx-doc-title .lv-label-input`).value();
+        expect(typed === `${title.slice(0, 8)}|${title.slice(8)}`, `the caret where it was pressed: ${typed.slice(0, 20)}`);
+        await helper.key('Escape');
+      }
+      // a word composed by an input method arrives whole, and Enter that ends it gives nothing yet
+      await helper.textSet('```mdx doc title=A\nwords\n```\n');
+      const field = wordsField(page, `${BLOCK} .lv-mdx-doc-title .lv-label-input`);
+      await field.click();
+      await helper.key('End');
+      const client = await page.context().newCDPSession(page);
+      for (const text of ['k', 'か', 'かい', '会議']) {
+        await client.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+        await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+      }
+      await client.send('Input.insertText', { text: '会議' });
+      await helper.wait(120);
+      await helper.type('!');
+      expect((await field.value()) === 'A会議!' && (await helper.text()).startsWith('```mdx doc title=A\n'), `composed: ${await field.value()}`);
+      await helper.key('Enter');
+      expect((await helper.text()).startsWith('```mdx doc title=A会議!\n'), `given: ${await helper.text()}`);
     },
   },
 ];

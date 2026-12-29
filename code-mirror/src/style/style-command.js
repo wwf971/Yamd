@@ -390,6 +390,10 @@ export function markEdgeSpecGet(state, pos, text) {
   const next = state.update({ changes: { from: pos, insert: text }, filter: false }).state;
   const lineNext = next.doc.lineAt(pos);
   const runNextList = inlineRunListGet(next, lineNext.from, lineNext.to);
+  // the backquote that closes code begun before them ("`__init__" then "`"): they are words of the code
+  // now, as written, and it stays where it was typed
+  const codeNext = runNextList.find((one) => one.style === CODE_STYLE_NAME && one.to === pos + text.length);
+  if (codeNext && closeList.length > 0 && closeList.every((run) => codeNext.from < run.from)) return null;
   const isKept = (run, shift) => runNextList.some((one) => one.style === run.style && one.contentFrom === run.contentFrom + shift && one.contentTo === run.contentTo + shift);
   if (closeList.length > 0 && !closeList.every((run) => isKept(run, 0))) {
     return { changes: { from: closeAt, insert: text }, selection: { anchor: closeAt + text.length } };

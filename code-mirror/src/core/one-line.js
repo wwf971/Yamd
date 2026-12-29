@@ -11,44 +11,15 @@
 //
 // A host puts it in the extensions of its editor (LiveEditor config.extensionList).
 
-import { EditorState, Facet, Prec, Transaction } from '@codemirror/state';
+import { Facet, Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { LINE_BREAK_TAG } from '../kind/kind-inline.js';
+import { oneLineFilterBuild } from './one-line-filter.js';
 
 export const liveOneLineFacet = Facet.define({ combine: (valueList) => valueList.some(Boolean) });
 
 export function liveOneLineIs(state) {
   return state.facet(liveOneLineFacet);
-}
-
-// a line break inserted is written as what stands for it: a space is as long,
-// so the selection stays where it was; a tag is longer, so a caret that
-// stood after what was inserted stands after what is written
-function oneLineFilterBuild(lineBreakText) {
-  return EditorState.transactionFilter.of((transaction) => {
-    if (!transaction.docChanged) return transaction;
-    let isBroken = false;
-    transaction.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
-      if (inserted.lines > 1) isBroken = true;
-    });
-    if (!isBroken) return transaction;
-    const changeList = [];
-    let caretTo;
-    transaction.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
-      changeList.push({ from: fromA, to: toA, insert: inserted.toString().replace(/\r?\n/g, lineBreakText) });
-      if (transaction.selection?.main.empty && transaction.selection.main.head === toB) caretTo = toA;
-    });
-    const spec = {
-      changes: changeList,
-      effects: transaction.effects,
-      userEvent: transaction.annotation(Transaction.userEvent),
-      scrollIntoView: transaction.scrollIntoView,
-      filter: false,
-    };
-    if (lineBreakText.length === 1) spec.selection = transaction.selection;
-    else if (caretTo !== undefined) spec.selection = { anchor: transaction.startState.changes(changeList).mapPos(caretTo, 1) };
-    return [spec];
-  });
 }
 
 const lineBreakInsert = (view) => {
@@ -58,6 +29,12 @@ const lineBreakInsert = (view) => {
 };
 
 export const liveOneLineExtension = [liveOneLineFacet.of(true), oneLineFilterBuild(' ')];
+
+// A LINE THAT HOLDS WORDS, AND WHAT IS AS SMALL AS A WORD: its slash menu offers no thing that is as large as a block
+// though it is written in a line (a grid, a folder, a document of its own, the place of an image:
+// slashActionDefine({ isBlockLike }), compDefine({ isBlockLike })). Given beside one of the two extensions of one line
+export const liveLineWordsFacet = Facet.define({ combine: (valueList) => valueList.some(Boolean) });
+export const liveLineWordsExtension = liveLineWordsFacet.of(true);
 
 // line breaks kept as <br />: typed by Enter (and Shift + Enter), pasted ones
 // written so. Its keys come after the editor's own (an open slash menu keeps

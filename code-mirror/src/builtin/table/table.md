@@ -24,7 +24,7 @@ GFM's table: a header, the line of alignments, the rows of the body. In a list i
 
 The form (`table-form.js`, `tableForm`) reads the node `Table` and writes `raw` back as it is: the component asks for the text of the whole table, written by the model.
 
-**The model** (`table-model.js`) is the only writer of a table: `tableModelRead(raw, { width, cols })` gives `{ alignList, rowList, widthList, width }` (the header first), the changes (`tableCellSet`, `tableRowInsert`, `tableRowRemove`, `tableRowMove`, `tableColInsert`, `tableColRemove`, `tableColMove`, `tableAlignSet`, `tableColWidthSet`, `tableWidthSet`) answer a new model, and `tableModelWrite(model)` writes it: a row per line between pipes, the line of alignments under the header, every row as wide as the header; `tableWidthPropsGet(model)` gives its widths as the props of its comment. A pipe typed in a cell is written `\|`, a line break as a space: a cell is one line. A table keeps its header and one column; the tools that would take them away are not offered (they say why).
+**The model** (`table-model.js`) is the only writer of a table: `tableModelRead(raw, { width, cols })` gives `{ alignList, rowList, widthList, width, isHeader }` (the header first, where there is one), the changes (`tableCellSet`, `tableRowInsert`, `tableRowRemove`, `tableRowMove`, `tableColInsert`, `tableColRemove`, `tableColMove`, `tableAlignSet`, `tableColWidthSet`, `tableWidthSet`, `tableHeaderSet`) answer a new model, and `tableModelWrite(model)` writes it: a row per line between pipes, the line of alignments under the header, every row as wide as the header; `tablePropsGet(model)` gives its widths, and that it has no header, as the props of its comment. A pipe typed in a cell is written `\|`, a line break as a space: a cell is one line. A table keeps one row (its header, where it has one) and one column; the tools that would take them away are not offered (they say why).
 
 **It owns the blank line under it** (`form.isLineAfterTaken`): Markdown reads the line right under a table as a row of it, so the blank line that ends it is drawn as part of the table, and what is typed after the table goes after that line ([Editing beside a unit](../../../doc/kind.md#editing-beside-a-unit)).
 
@@ -51,10 +51,26 @@ GFM has no place for a width, so the widths of a table stand in **a marker comme
 | **Fixed** | `640` | that many px, no wider than the text it stands in |
 
 - A column that stretches needs room to take: set in a table that fits, the table becomes full in the same change.
-- Columns that need more than there is scroll in the table; the page never does.
+- Columns that need more than there is scroll in the table; the page never does. What scrolls reaches a few px past the table on every side (`.lv-table-scroll`), so that nothing drawn on its edges, and no part of a px, makes a table scroll that has the room.
 - **It is drawn as a CSS grid** whose tracks are these widths one for one (`tableTemplateGet`), the cells of every row the cells of the grid. One line is drawn between two cells.
 - `cols` names the columns in their order. What is missing, or cannot be read, is Auto; a column moved, put or taken away takes its width along.
 - The comment and the table are one thing: selected, dragged, taken away together. It is read only right over its table.
+
+<a id="without-a-header"></a>
+## Without a header
+
+**Header** in the bar of the table says whether its first row is a header, marked while it is. GFM has no table without a header, so one without is written with **its first row where GFM has the header**, and the comment over it says so:
+
+```markdown
+<!--renderComp=Table,header=none-->
+| preorder | root, left, right |
+| --- | --- |
+| inorder | left, root, right |
+```
+
+- A renderer that knows nothing of the comment draws the first row as a header: every word is there.
+- Switched off, the header is a row like the others: nothing written is lost. A header nobody wrote in (empty, or *Column 1*, *Column 2* as `/table` writes it) goes, unless it is all the table has. Switched on, the first row is the header.
+- A row dragged first, or added above the first, is simply the first row then.
 
 ## Arranging it
 
@@ -63,7 +79,7 @@ By the pointer, in every mode of the document's editing (with a cell open, in th
 | on the table | pressed and moved | pressed |
 | --- | --- | --- |
 | **the handle of a column**: a small bar on its top edge, shown for the column under the pointer (or of the cell typed in) | the column goes where the line shows, its alignment and its width with it | its panel: the width, the alignment, Move, Add, Remove |
-| **the handle of a row**: on its left edge | the row goes where the line shows. The first row of a GFM table is its header: a row let go above it *becomes the header*, and that is said beside the pointer | its panel: Move, Add, Remove |
+| **the handle of a row**: on its left edge | the row goes where the line shows. Where the first row is the header, a row let go above it *becomes the header*, and that is said beside the pointer | its panel: Move, Add, Remove |
 | **the right edge of a column** | the column as wide as the pointer says, the width beside it. Auto, Fixed and Stretch become Fixed; Up to keeps its kind, its limit moved | twice: Auto again |
 | **the right edge of a table** that is Full or Fixed | the table as wide; let go at the edge of the text, Full | twice: Fit again |
 
@@ -91,7 +107,7 @@ The edit ends by **View**, by Escape in a field, and when the caret is put in th
 /table           Enter: a table of two columns (Column 1, Column 2) and two empty rows,
                  its first cell open to be typed (the cells mode)
 /table ␣3x4      Tab (or a space after the name): three columns and four rows; "3 4"
-                 and "3 × 4" are read the same
+                 and "3 × 4" are read the same. Each also without a header (3x4 no header)
 ```
 
 On lines of its own; in a list item at its text column, or beside the bullet of an empty item. `/table` is in every config (`slashActionListDefault`): where the table is no component, it writes the table and the caret goes after it.

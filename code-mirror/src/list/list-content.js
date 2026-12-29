@@ -359,6 +359,14 @@ export function listContentEnter(view) {
   return true;
 }
 
+// the code block a position stands in the lines of
+function codeHolding(state, pos) {
+  const { doc } = state;
+  const line = doc.lineAt(pos);
+  const code = ancestorGet(state, pos, 'FencedCode', 1) || ancestorGet(state, pos, 'FencedCode', -1);
+  return code && doc.lineAt(code.from).number < line.number && doc.lineAt(code.to).number > line.number ? code : undefined;
+}
+
 // text pasted or dropped into an item: its lines after the first at the
 // text column, their common indentation taken off first (a text copied from
 // an item brings the item's indentation with it)
@@ -369,8 +377,10 @@ export function listPasteTextGet(state, pos, text) {
   const data = listItemRead(item, contextOf(state));
   if (!data) return text;
   const [first, ...restList] = text.split('\n');
+  // in the lines of a code block: the code as it was copied, its own indentation kept (Python)
+  const isCode = Boolean(codeHolding(state, pos));
   const leadMin = Math.min(...restList.filter((lineText) => lineText.trim() !== '').map(leadColumnGet), Infinity);
-  const cut = Number.isFinite(leadMin) ? leadMin : 0;
+  const cut = !isCode && Number.isFinite(leadMin) ? leadMin : 0;
   const pad = ' '.repeat(data.textCol);
   return [first, ...restList.map((lineText) => (lineText.trim() === '' ? '' : pad + leadCut(lineText, cut)))].join('\n');
 }
@@ -409,8 +419,8 @@ export function listCodeTypedSpecGet(state, pos, insert) {
   const line = doc.lineAt(pos);
   const lead = leadGet(line.text);
   if (pos > line.from + lead) return null;
-  const code = ancestorGet(state, pos, 'FencedCode', 1) || ancestorGet(state, pos, 'FencedCode', -1);
-  if (!code || doc.lineAt(code.from).number >= line.number || doc.lineAt(code.to).number <= line.number) return null;
+  const code = codeHolding(state, pos);
+  if (!code) return null;
   const item = ancestorGet(state, code.from, 'ListItem', 1);
   if (!item || item.from >= code.from) return null;
   const data = listItemRead(item, contextOf(state));

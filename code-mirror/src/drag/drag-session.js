@@ -193,7 +193,7 @@ export function dragSessionStart(view, source, event) {
   };
   // every frame: the page scrolls under a pointer that stays, a folder opens under it
   const follow = () => {
-    // the text changed under the hand (another page saved, an upload ended): what is dragged is let go
+    // the text changed under the hand (another page saved, a file arrived): what is dragged is let go
     if (view.state.doc !== doc || !view.dom.isConnected) {
       end(false);
       return;

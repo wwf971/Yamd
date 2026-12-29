@@ -38,7 +38,7 @@ def area(width, height):
 | option | values | what it says |
 | --- | --- | --- |
 | `view` | `card`, `plain`, `label`, `icon` | how the block is displayed (below) |
-| `lineNumbers` | alone, a number, `false` | its lines are numbered; with a number, that is the number of its first line |
+| `lineNumbers` | alone, a number, `false` | its lines are numbered; with a number, that is the number of its first line; `lineNumbers=false`: they are not. In the label and icon views: the lines of the panel, switched by `#` on the label over the code. With no language before it, it is written `lineNumbers=true`: a word standing first would be read as the language (a first word `lineNumbers` is read as this option all the same) |
 | `title` | a text (in quotes when it has a space) | what the block is: shown on its label, and in the label and icon views |
 
 | view | drawn |
@@ -50,9 +50,9 @@ def area(width, height):
 
 `label` and `icon` are the compact views every thing shares, drawn as every label and icon is ([The compact views](../../../doc/mdx.md#compact-views)). A block written `view=icon` before there were two was drawn as a small tile in a row; it is the square tile now, and `view=label` is the small one.
 
-**What holds where the info says nothing** is the host's choice, in the config: `codeView` (`card` unless said otherwise) and `codeLineNumbers` (`false` unless said otherwise). A block switched to the view of the config is written by taking the option away, so documents stay as plain as they can.
+**What holds where the info says nothing** is the host's choice, in the config: `codeView` (`card` unless said otherwise) and `codeLineNumbers` (`true` unless said otherwise: **lines are numbered**, and a host that wants them plain says `false`). A block switched to what the config says is written by taking the option away, so documents stay as plain as they can: where lines are numbered, `#` writes `lineNumbers=false` to take the numbers away, and nothing to bring them back.
 
-**Lines are never numbered in the label and icon views**: they show no line. The code it opens is numbered when the block says so.
+**Lines are never numbered in the label and icon views**: they show no line. The code it opens is numbered as the block in full would be.
 
 **Its language is the first word of its info.** An option is never read as a language, so `title="main.js"` on a Python block does not color it as JavaScript.
 
@@ -113,13 +113,24 @@ Typed where it stands, as lines. Enter at the end of the block leaves it, as in 
 | Backspace | at the start of the first line | nothing; in an empty block, the block goes whole |
 | Delete | at the end of a line but the last | joins the next line to it |
 | Delete | at the end of the last line | nothing |
+| Ctrl + A | in the code | all of the code; again: all of the document |
 | Up, Down, Left, Right | at its edges | into the lines around it, over the fences; Right at the end of the last line stops after the block first |
+
+<a id="all-of-the-code"></a>
+**Ctrl + A (Cmd + A) in the code selects all of the code** of its block; pressed again, the code selected already, all of the document (`codeSelectAll`). Where the document is only read, no editor has the focus and the key would select the whole page: it is heard on the page (`code-select.js`), and is about the block pressed in last, or the code in the open panel of a label. The selection is the editor's own, so a copy is the whole code, also the lines too far down to be drawn.
+
+**What is copied is the code**: in a list item, the column of the item is left out of every line (`codeCopyFilter`); and lines pasted into code keep the indentation they have (`listPasteTextGet` of `list/list-content.js`), which elsewhere in an item is taken off as far as they share it.
+
+<a id="backquotes-in-the-code"></a>
+**A line of backquotes in the code is code.** Markdown ends a fenced block at the first line of its code that is a run of the marks of its fence, alone on the line, as long as the fence or longer: the block would end there, the code after it would be text, and its closing fence the start of another block. So the fences of a block (never shown) are kept longer than any such line of its code: when one is typed, pasted, or left by a deletion, both fences are written longer in the same step (`codeFenceGrowGet`; as a filter of the changes of the author, `codeFenceFilter`, and with the changes the block makes itself: its keys, the code typed in the panel of a label). The marks of its own fence only (backquotes in a block fenced with tildes change nothing), and a line that would not end the block (` ```js `) changes nothing. A fence is only made longer, never shorter: a document keeps the fences it was written with. In its source the text is typed as it is meant.
+
+**A fenced block pasted into the code is its code**, without the fences it came with (`codePasteGet`): a block copied whole from a chat or a document, pasted into a block, would else be a block written inside a block. The text pasted must be one block and nothing else (its fences on its first and its last line, empty lines around them aside); any other text, with blocks in it or not, is pasted as it is, and is code. Into a block of no language whose code it then is alone, its language comes with it.
 
 **The label** (`CodeLabel.js`, drawn by React, written without JSX so the kind loads in node) is where everything of a block that is not its code is set:
 
 | on the label | does |
 | --- | --- |
-| a press on its name | opens a field below it for the language and the title (Enter writes both, Escape leaves it, an empty language or title takes it away) |
+| a press on its name | opens a field below it for the language and the title (Enter writes both, Escape leaves it, an empty language or title takes it away); over the code in the panel of a label or a tile, for the language alone: the title is typed beside it there |
 | **Display**, shown while the pointer is on the label | the view, in a list under it: card, plain lines, label, icon, the one it is in marked (`comp/ViewMenu.js`) |
 | `#`, shown while the pointer is on the label | numbers its lines, or takes the numbers away |
 | the cross, shown while the pointer is on the label | takes the block away whole |
@@ -136,7 +147,8 @@ In the views `label` and `icon` the block is its **label**, or a **tile**, in pl
 - **Where the document is only read**, the tile still opens the code, which is then not typed in.
 - **It stands in the line of the text it is written against**, as a word does; an empty line between in the source keeps it on a row of its own ([A block in the line](../../../doc/kind.md#a-block-in-the-line)).
 - **The panel holds that block alone**: no grip shows beside it, there is nowhere to move it, and the caret stands only in its code (Enter at its end is a new line of code).
-- **Over the code stands the label of the block** of the document: Display (the view it is in, changed from there), its language and title, the cross. The block in the panel shows no label of its own; while the panel is open the bar of the tile is not shown, the panel may stand over it.
+- **Over the code, at the left, stands its title, typed where it stands** (`NameInPlace` of `comp/TextInPlace.js`, as the name in the panel of a file): one press and it is typed, no field opened first. Enter, leaving it or closing the panel writes it, Escape drops what was typed, an empty one takes the title away. A block with no title shows *Title* there, dimmed.
+- **At the right stands the label of the block** of the document: Display (the view it is in, changed from there), its language, the cross. The block in the panel shows no label of its own; while the panel is open the bar of the tile is not shown, the panel may stand over it.
 - **The label or the tile is one unit**, like a component: the caret stands before it or after it, Backspace right after it takes the block away whole, and the label of the block (Display, the cross) is shown above it, from its left, while the pointer is on it. It takes no room beside it: the caret after the block stands right at its right edge.
 
 ## Adding one

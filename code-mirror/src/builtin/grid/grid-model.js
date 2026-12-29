@@ -62,11 +62,33 @@ export function gridWrite({ colCount, rowCount, cellList }) {
 // a cell that is one picture and nothing else, drawn to fit it: { src, alt, … }, or null
 export function cellPictureGet(text) {
   const picture = text ? pictureSourceRead(text) : null;
-  return picture?.src ? picture : null;
+  return picture && !pictureNoneIs(picture) ? picture : null;
 }
 
-// nothing in it, or a picture with no image
-export const cellEmptyIs = (text) => String(text ?? '').trim() === '' || pictureSourceRead(text)?.src === '';
+// THE PICTURES ON THEIR WAY that stand in cells already (config.pictureWaitList: { …, text, nth }: the text of the
+// place, and which of the places of that text it is, from the start): Map of the cell each stands in, alone
+export function cellPictureWaitGet(cellList, waitList) {
+  const byIndex = new Map();
+  for (const wait of waitList || []) {
+    let count = 0;
+    for (const [index, text] of cellList.entries()) {
+      count += text.split(wait.text).length - 1;
+      if (count <= wait.nth) continue;
+      if (text.trim() === wait.text) byIndex.set(index, wait);
+      break;
+    }
+  }
+  return byIndex;
+}
+
+// a picture with no image and no name is a place for one, as an empty cell is. One with a name has its cell: it is
+// on its way (file-take/picture-arrive.js), or never came, and says which it was
+const pictureNoneIs = (picture) => picture.src === '' && picture.alt.trim() === '';
+export const cellEmptyIs = (text) => {
+  if (String(text ?? '').trim() === '') return true;
+  const picture = pictureSourceRead(text);
+  return Boolean(picture) && pictureNoneIs(picture);
+};
 
 // ---- changes ----
 

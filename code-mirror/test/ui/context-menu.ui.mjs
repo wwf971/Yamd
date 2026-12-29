@@ -1,5 +1,5 @@
 // The browser checks of the right-click menu (code-mirror/doc/behavior/context-menu.md).
-import { benchSet, expect, near } from './ui-helper.mjs';
+import { benchSet, expect, near, wordsField } from './ui-helper.mjs';
 
 const PAPER = '.cmt-paper:not(.cmt-paper-source)';
 const MENU = '.lv-context-menu';
@@ -83,7 +83,7 @@ export const checkList = [
       await choose(helper, 'Turn into an MDX panel');
       expect((await helper.text()) === PANEL, `the text: ${await helper.text()}`);
       const panel = `${PAPER} .lv-mdx-doc`;
-      expect((await helper.page.locator(`${panel} .lv-mdx-doc-title input`).inputValue()) === 'aaa', 'its title');
+      expect((await wordsField(helper.page, `${panel} .lv-mdx-doc-title .lv-label-input`).value()) === 'aaa', 'its title');
       expect((await helper.page.locator(`${panel} .lv-li-mark`).count()) === 2 && (await helper.box('.lv-mdx-doc')).text.includes('bbb'), 'the tree in it');
       const box = await helper.box('.lv-mdx-doc');
       const bullet = await helper.page.locator(`${PAPER} .lv-li-mark`).nth(1).boundingBox();
@@ -316,6 +316,58 @@ export const checkList = [
       await rightClick(helper, at);
       const box = await helper.page.locator(MENU).evaluate((el) => { const rect = el.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom, cut: el.scrollHeight - el.clientHeight, room: window.innerHeight }; });
       expect(box.cut <= 1 && box.top >= 0 && box.bottom <= box.room, `the pointer at ${Math.round(at.y)}: ${JSON.stringify(box)}`);
+    },
+  },
+  {
+    id: 'context-menu-15',
+    title: 'the page scrolls while a menu of a thing is open (of a row of a folder, by its button and by a right click; the slash menu; Display): it goes along with its thing, near the edge of the window too, and never changes its side',
+    async run(helper) {
+      const { page } = helper;
+      await page.setViewportSize({ width: 1500, height: 620 });
+      const gap = 'a line of words\n\n';
+      await helper.textSet(`${gap.repeat(12)}<Folder title="Papers"><li>one thing</li><li>two</li></Folder>\n\nslash here\n\n\`\`\`js\ncode\n\`\`\`\n\n${gap.repeat(24)}`);
+      const row = page.locator(`${PAPER} .lv-folder`).getByText('one thing').first();
+      const line = page.locator(`${PAPER} .cm-line`, { hasText: 'slash here' }).first();
+      const code = page.locator(`${PAPER} .lv-code-label`).first();
+      // what scrolls the live document, put so that a thing stands at a height of the window
+      const scrollBy = (el, by) => el.evaluate((node, add) => {
+        let box = node.parentElement;
+        while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight + 4)) box = box.parentElement;
+        const scroller = box ?? document.scrollingElement;
+        const before = scroller.scrollTop;
+        scroller.scrollTop += add;
+        return scroller.scrollTop - before;
+      }, by);
+      const topOf = async (el) => (await el.boundingBox()).y;
+      const goesAlong = async (what, el, open, menuSelector, at) => {
+        await scrollBy(el, Math.round(await topOf(el)) - at);
+        await helper.wait(150);
+        await open();
+        await helper.wait(300);
+        const menu = page.locator(menuSelector).first();
+        expect((await menu.count()) === 1, `${what}: open`);
+        const before = { el: await topOf(el), menu: await topOf(menu) };
+        // there and back, so far that the other side of the thing would have more room
+        for (const by of [60, 140, -260]) {
+          const scrolled = await scrollBy(el, by);
+          await helper.wait(120);
+          expect(Math.abs(scrolled) > 40, `${what}: the page scrolls: ${scrolled}`);
+          const gapNow = (await topOf(menu)) - (await topOf(el));
+          expect(near(gapNow, before.menu - before.el, 1.5), `${what}, at ${at}, scrolled by ${by}: ${Math.round(gapNow)} px from its thing, ${Math.round(before.menu - before.el)} before`);
+        }
+        await helper.key('Escape');
+        await helper.wait(100);
+        expect((await page.locator(menuSelector).count()) === 0, `${what}: closed`);
+      };
+      for (const at of [200, 430]) {
+        await goesAlong('a right click on a row', row, () => row.click({ button: 'right' }), MENU, at);
+        await goesAlong('the button of a row', row, async () => { await row.hover(); await page.locator(`${PAPER} .lv-folder-tools [aria-label^="What can be done"] >> visible=true`).first().click(); }, MENU, at);
+        await goesAlong('the slash menu', line, async () => { await helper.caretAt('slash here', 10); await page.keyboard.type(' /'); }, '.lv-slash', at);
+        await helper.caretAt(' /', 2);
+        await page.keyboard.press('Backspace');
+        await page.keyboard.press('Backspace');
+        await goesAlong('Display of a code block', code, async () => { await code.hover(); await helper.wait(150); await code.locator('.lv-view-menu-button').click(); }, '.lv-view-menu', at);
+      }
     },
   },
 ];

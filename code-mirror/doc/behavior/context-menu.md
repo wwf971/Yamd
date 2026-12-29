@@ -18,6 +18,7 @@ A right click on a thing of the text (a line, a paragraph, a list element) opens
 | context-menu-12 | any of these | chooses **Paste** | what the clipboard holds, text or a picture, is put where the menu was opened; where the browser does not allow it, the menu says so and names the keys | browser |
 | context-menu-13 | a link, read or edited | right-clicks it | first what is about the link: Go to this link, Copy its address; edited: Change its address…, Remove the link (its words stay); then, after a line, what is offered for the line it stands in | browser |
 | context-menu-14 | a menu longer than the room under the pointer | right-clicks near the foot of the window | it is moved up: every entry is in sight | browser |
+| context-menu-15 | a menu of a thing open: of a row of a folder (its button, a right click), of an element of a host, the slash menu, **Display** in a bar | the page scrolls | it goes along with its thing, as if it were a part of it, and never changes its side, near the edge of the window too. The menu of a line of text closes (context-menu-7) | browser |
 
 ## Where they came from
 
@@ -29,3 +30,4 @@ A right click on a thing of the text (a line, a paragraph, a list element) opens
 - context-menu-12: not asked for: pasting by the mouse was the browser's menu's, which text no longer opens by a plain right click.
 - context-menu-13: "i want that if right click on the link, there are also some menu items related to the link, such as go to that link(very useful in edit mode)" (2026-12-22). A link had the menu of the browser until then (context-menu-8).
 - context-menu-14: not asked for: found with context-menu-13, whose menu is long.
+- context-menu-15: "the menu of persistent component does not stay relative to the persistent component icon when scrolling. please fix it. and check if other menus have similar problems" (2026-12-31). Those of a folder and the slash menu had it too. Found with it: a menu that went along changed its side where the other had more room, and jumped.

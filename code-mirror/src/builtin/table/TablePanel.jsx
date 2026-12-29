@@ -85,8 +85,8 @@ export function TableRowPanel({ model, row, name, anchorRef, onModel, onClose })
   return (
     <Panel anchorRef={anchorRef} label={name} onClose={onClose}>
       <div className="lv-table-panel-foot is-alone">
-        <PropButton label="↑ Move" title={row === 1 ? 'Above the header: it is the header then' : 'One row up'} disabledWhy={row === 0 ? 'It is the first row.' : ''} onPress={() => onModel(tableRowMove(model, row, row - 1), row - 1)} />
-        <PropButton label="Move ↓" title={row === 0 ? 'Under the next row, which is the header then' : 'One row down'} disabledWhy={isLast ? 'It is the last row.' : ''} onPress={() => onModel(tableRowMove(model, row, row + 2), row + 1)} />
+        <PropButton label="↑ Move" title={row === 1 && model.isHeader ? 'Above the header: it is the header then' : 'One row up'} disabledWhy={row === 0 ? 'It is the first row.' : ''} onPress={() => onModel(tableRowMove(model, row, row - 1), row - 1)} />
+        <PropButton label="Move ↓" title={row === 0 && model.isHeader ? 'Under the next row, which is the header then' : 'One row down'} disabledWhy={isLast ? 'It is the last row.' : ''} onPress={() => onModel(tableRowMove(model, row, row + 2), row + 1)} />
         <PropButton label="Add above" title="A new row above this one" onPress={() => onModel(tableRowInsert(model, row), row + 1)} />
         <PropButton label="Add below" title="A new row below this one" onPress={() => onModel(tableRowInsert(model, row + 1), row)} />
         <PropButton label="Remove" title="Take this row away" isDanger disabledWhy={tableRowRemoveProblem(model)} onPress={() => { onClose(); onModel(tableRowRemove(model, row)); }} />

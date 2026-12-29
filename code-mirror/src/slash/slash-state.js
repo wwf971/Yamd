@@ -20,7 +20,7 @@ import { blockInsertGet, listItemNodeAt } from '../list/list-command.js';
 import { compEditOpen } from '../comp/comp-edit.js';
 import { compEditModeOwnList } from '../comp/comp-define.js';
 import { liveBlockThingListGet } from '../core/draw.js';
-import { liveOneLineIs } from '../core/one-line.js';
+import { liveLineWordsFacet, liveOneLineIs } from '../core/one-line.js';
 import { runCloseChainAt } from '../style/style-command.js';
 import { slashActionListOfCompGet } from './slash-comp.js';
 import {
@@ -95,6 +95,7 @@ function slashContextGet(state, pos) {
     place: listItemNodeAt(state, pos, syntaxTree(state)) ? 'inListItem' : undefined,
     config: liveConfigGet(state),
     isOneLine: liveOneLineIs(state),
+    isLineOfWords: state.facet(liveLineWordsFacet),
   };
 }
 
@@ -104,7 +105,7 @@ function slashOfferGet(state, context) {
   const config = liveConfigGet(state);
   // a document of one line offers only what stands in a line
   const actionList = slashActionListGet(config)
-    .filter((action) => (!context.isOneLine || action.isInLine) && (!action.isOffered || action.isOffered(context)));
+    .filter((action) => (!context.isOneLine || action.isInLine) && !(context.isLineOfWords && action.isBlockLike) && (!action.isOffered || action.isOffered(context)));
   const actionByName = slashActionByNameBuild(actionList);
   const actionGet = (name) => actionByName.get(name);
   return { actionList, actionGet, triggerList: slashTriggerListBuild(config.slashTriggerList, actionGet) };

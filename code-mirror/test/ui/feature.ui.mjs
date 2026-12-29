@@ -74,4 +74,35 @@ export const checkList = [
       expect((await helper.text()).includes('<MdxBlock title="NOTES" text={"A document in a cell."} />') && (await helper.page.locator(`${PAPER} .cmt-mark-pending`).count()) === 0, `after: ${JSON.stringify(await helper.text())}`);
     },
   },
+  {
+    id: 'feature-3',
+    title: 'a thing a cell may hold that a feature adds stands in the list of an empty cell, after the editor\'s own; chosen, the cell is opened and what the feature types for the person is typed there; a config without the feature has no such entry',
+    async run(helper) {
+      const text = '<Grid columns={2} rows={1}><li></li><li>words</li></Grid>\n\nafter\n';
+      const listOpen = async () => {
+        const cell = helper.page.locator(`${PAPER} .lv-grid-cell`).first();
+        await cell.hover();
+        await cell.locator('.lv-grid-mode').click();
+        await helper.page.waitForSelector('.lv-view-menu-item');
+        return helper.page.locator('.lv-view-menu-label').allInnerTexts();
+      };
+      // the Playground has no feature
+      await helper.textSet(text);
+      await helper.page.waitForSelector(`${PAPER} .lv-grid-cell`);
+      expect(!(await listOpen()).includes('Marked words'), 'no such entry where the config has no feature');
+      await helper.key('Escape');
+      await benchOpen(helper);
+      await helper.textSet(text);
+      await helper.page.waitForSelector(`${PAPER} .lv-grid-cell`);
+      const list = await listOpen();
+      expect(list.at(-2) === 'Marked words' && list.at(-1) === 'Empty' && list[0] === 'Text', `after the editor's own, before Empty: ${list.join()}`);
+      await helper.page.locator('.lv-view-menu-item', { hasText: /^Marked words/ }).click();
+      await helper.wait(500);
+      await helper.type('typed');
+      await helper.key('Tab');
+      await helper.key('Escape');
+      await helper.wait(300);
+      expect((await helper.text()).startsWith('<Grid columns={2} rows={1}><li>[marked] typed</li>'), `typed for the person, then by them: ${(await helper.text()).slice(0, 80)}`);
+    },
+  },
 ];

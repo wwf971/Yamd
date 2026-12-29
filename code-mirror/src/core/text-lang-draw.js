@@ -15,6 +15,9 @@ import { langOfCount, langOfReader, textCjkIs, textLangCountGet, textLangRunList
 // the language around a document that stands in another one (a cell, a thing
 // of a folder): what a run takes that nothing in its own document says
 export const langNearFacet = Facet.define({ combine: (valueList) => valueList.find(Boolean) || '' });
+// the document is a name typed where it stands (comp/words-view.js): its runs are read as a name drawn at rest is
+// (comp/LangText.js langTextOf), so that no letter changes its font when it is typed
+export const langAsNameFacet = Facet.define({ combine: (valueList) => valueList.some(Boolean) });
 
 // ---- what the document is mostly written in ----
 // counted once, then for the lines a change touches
@@ -107,7 +110,7 @@ function markSetBuild(view) {
       const line = doc.lineAt(pos);
       if (line.from > lineLast && textCjkIs(line.text)) {
         // asked only for a line that does not say it
-        const near = langOfCount(textLangCountGet(line.text)) || lineLangNearGet(view.state, line.number, langByNumber);
+        const near = view.state.facet(langAsNameFacet) ? view.state.facet(langNearFacet) : langOfCount(textLangCountGet(line.text)) || lineLangNearGet(view.state, line.number, langByNumber);
         for (const run of textLangRunListGet(line.text, near)) builder.add(line.from + run.from, line.from + run.to, markGet(run.lang));
       }
       lineLast = Math.max(lineLast, line.from);

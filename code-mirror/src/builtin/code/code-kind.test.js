@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { testStateBuild } from '../../test-util.js';
-import { codeBlockRemoveChangeGet, codeLeaveGet, codeLineNumbersGet, codeViewGet } from './code-kind.js';
+import { codeBlockRemoveChangeGet, codeFenceRead, codeLeaveGet, codeLineNumbersGet, codeViewGet } from './code-kind.js';
 import { codePanelTextGet, codePanelTextRead } from './CodeIcon.js';
 import { fenceInfoRead, fenceInfoWrite, fenceRead } from '../../kind/kind-util.js';
 import { liveInLineListGet, liveUnitListGet } from '../../core/draw.js';
@@ -100,6 +100,30 @@ test('the info of a fence: its language first, then options in their order', () 
   // written back as it was read; an option taken away is left out
   for (const info of ['py view=icon title="a b.py" lineNumbers=5', 'js lineNumbers', 'view=plain', 'python', '']) assert.equal(fenceInfoWrite(fenceInfoRead(info)), info);
   assert.equal(fenceInfoWrite({ lang: 'js', optionByName: { view: undefined, title: 'x y', lineNumbers: true, off: false } }), 'js title="x y" lineNumbers');
+  // without a language, a name alone never stands first: it would be read as the language
+  assert.equal(fenceInfoWrite({ lang: '', optionByName: { lineNumbers: true } }), 'lineNumbers=true');
+  assert.equal(fenceInfoWrite({ lang: '', optionByName: { lineNumbers: true, view: 'label' } }), 'lineNumbers=true view=label');
+  assert.equal(fenceInfoWrite({ lang: '', optionByName: { view: 'label', lineNumbers: true } }), 'view=label lineNumbers');
+  for (const optionByName of [{ lineNumbers: true }, { lineNumbers: true, view: 'label' }, { view: 'label', lineNumbers: true }]) {
+    const read = fenceInfoRead(fenceInfoWrite({ lang: '', optionByName }));
+    assert.equal(read.lang, '');
+    assert.deepEqual(codeLineNumbersGet({ optionByName: read.optionByName }, {}), { isOn: true, start: 1 });
+  }
+});
+
+test('a block with no language whose info begins with lineNumbers: numbered, and of no language', () => {
+  const read = (text) => {
+    const state = testStateBuild(text);
+    let fence;
+    ensureSyntaxTree(state, state.doc.length, 5000).iterate({ enter(node) { if (node.name === 'FencedCode' && !fence) fence = codeFenceRead(node.node, { doc: state.doc }); } });
+    return fence;
+  };
+  const fence = read('```lineNumbers view=label\nx = 1\n```\n');
+  assert.equal(fence.lang, '');
+  assert.deepEqual(fence.optionByName, { lineNumbers: true, view: 'label' });
+  assert.deepEqual(codeLineNumbersGet(fence, {}), { isOn: true, start: 1 });
+  // a language is a language
+  assert.equal(read('```python lineNumbers\nx = 1\n```\n').lang, 'python');
 });
 
 test('a fence read gives its language and its options apart', () => {
@@ -124,12 +148,15 @@ test('how a block is displayed: what its info says, else the config, else a card
 
 test('whether its lines are numbered, and from which number', () => {
   const fence = (info) => ({ optionByName: fenceInfoRead(info).optionByName });
-  assert.deepEqual(codeLineNumbersGet(fence('js'), {}), { isOn: false, start: 1 });
+  // numbered, unless the config says no
+  assert.deepEqual(codeLineNumbersGet(fence('js'), {}), { isOn: true, start: 1 });
   assert.deepEqual(codeLineNumbersGet(fence('js'), { codeLineNumbers: true }), { isOn: true, start: 1 });
+  assert.deepEqual(codeLineNumbersGet(fence('js'), { codeLineNumbers: false }), { isOn: false, start: 1 });
   assert.deepEqual(codeLineNumbersGet(fence('js lineNumbers'), {}), { isOn: true, start: 1 });
   assert.deepEqual(codeLineNumbersGet(fence('js lineNumbers=5'), {}), { isOn: true, start: 5 });
   assert.deepEqual(codeLineNumbersGet(fence('js lineNumbers=false'), { codeLineNumbers: true }), { isOn: false, start: 1 });
   assert.deepEqual(codeLineNumbersGet(fence('js lineNumbers=many'), {}), { isOn: false, start: 1 });
+  assert.deepEqual(codeLineNumbersGet(fence('js lineNumbers=false'), {}), { isOn: false, start: 1 });
 });
 
 test('the label and icon views are drawn in the line, one thing in place of its lines; the other views are its lines', () => {
@@ -154,6 +181,9 @@ test('the block a tile opens in its panel: one fenced block, read back as code',
   assert.ok(nested.startsWith('````md view=card\n'));
   assert.deepEqual(codePanelTextRead(nested), { lang: 'md', raw: '```js\nx\n```' });
   assert.deepEqual(codePanelTextRead(codePanelTextGet({ lang: '', raw: '' })), { lang: '', raw: '' });
+  // numbered, with no language: the option is no language of the block in the panel
+  assert.equal(codePanelTextGet({ lang: '', raw: 'x', lineNumbers: 'true' }), '``` view=card lineNumbers\nx\n```');
+  assert.deepEqual(fenceInfoRead(' view=card lineNumbers'), { lang: '', optionByName: { view: 'card', lineNumbers: true } });
   // what is no fenced block is not read
   assert.equal(codePanelTextRead('just text'), undefined);
   assert.equal(codePanelTextRead('```js\nno closing fence'), undefined);

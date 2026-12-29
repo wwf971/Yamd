@@ -8,23 +8,27 @@
 //
 //   featureDefine({ boxToolList: [{
 //     name,
-//     get(liveConfig, thing) -> { label, icon, whyDisabled, pendingClassName, pendingWords, busyWords } | null
+//     get(liveConfig, thing) -> { label, icon, whyDisabled, pendingClassName, pendingWords, busyWords, choiceList, choice } | null
 //                         asked while the box is drawn; null: not offered on this thing
 //                           label              what a press does, in words
+//                           choiceList         [{ name, label, description?, whyDisabled? }]: it is a choice among
+//                                              a few, opened as a list under the button; choice: the one it is at.
+//                                              run is then given the one chosen (choice)
 //                           icon               the path of its mark (a 24 × 24 outline)
 //                           whyDisabled        why it cannot be pressed now ('': it can)
 //                           pendingClassName   a class of the box while it runs
 //                           pendingWords       said on the button of the box it runs on
 //                           busyWords          said on the buttons of the other boxes meanwhile
-//     run({ liveConfig, thing, text, textNowGet }) -> Promise of { code, message, data: { text } }
+//     run({ liveConfig, thing, text, textNowGet, choice }) -> Promise of { code, message, data: { text } }
 //                         pressed. text: the text of the box. It may take a while (a host
 //                         asked): textNowGet() answers the text of the box as it is then, or
 //                         null when the thing is no longer the one in the box. data.text: what
 //                         is written into the box in the place of the thing
 //   }] })
-//   thing   { comp, compName, name?, … }   what the box holds: one component and nothing else
+//   thing   { comp, compName, name?, … }   what the box holds: one component and nothing else; or
+//           { compName: '', link: { href, words }, … }   one link and nothing else (the text of the box says the rest)
 
-// the buttons offered on a thing: [{ name, label, icon, whyDisabled, pendingClassName, pendingWords, busyWords, run }]
+// the buttons offered on a thing: [{ name, label, icon, whyDisabled, pendingClassName, pendingWords, busyWords, choiceList, choice, run }]
 export function boxToolListGet(liveConfig, thing) {
   const toolList = [];
   if (!thing) return toolList;
@@ -44,6 +48,8 @@ export function boxToolListGet(liveConfig, thing) {
       pendingClassName: String(tool.pendingClassName || ''),
       pendingWords: String(tool.pendingWords || ''),
       busyWords: String(tool.busyWords || ''),
+      choiceList: Array.isArray(tool.choiceList) && tool.choiceList.length > 0 ? tool.choiceList : null,
+      choice: tool.choice,
       run: (context) => boxToolRun(provider, { ...context, liveConfig, thing }),
     });
   }

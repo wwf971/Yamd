@@ -58,7 +58,9 @@ export function testEditorStateBuild(text, { anchor = 0 } = {}) {
 // it, in their order, the first that takes it; a letter is typed. Every change
 // goes the way of the editor's (LiveEditor.jsx, dispatchTransactions)
 //   key   a letter, or 'Enter', 'Shift-Enter', 'Backspace'
-export function testKeyPress(state, key) {
+export function testKeyPress(state, key) { return clockHeld(() => keyPress(state, key)); }
+
+function keyPress(state, key) {
   const { head } = state.selection.main;
   if (key.length === 1) {
     // at an edge of a unit, where the editor puts it (core/unit.js unitTypedWrite)
@@ -79,6 +81,20 @@ export function testKeyPress(state, key) {
   // the editor's own deletion, where no command takes the key
   if (key !== 'Backspace' || head === 0) return state;
   return blankKept(state.update({ changes: { from: head - 1, to: head }, selection: { anchor: head - 1 }, userEvent: 'delete.backward' })).state;
+}
+
+// WHAT IS PARSED DOES NOT DEPEND ON HOW BUSY THE MACHINE IS: the language parses a change for a few milliseconds of the
+// clock, and what it did not reach comes with a later change. On a page that is a moment nobody sees; here the state is
+// looked at right after a key. So the clock stands still while one is pressed: its time never runs out.
+function clockHeld(run) {
+  const { now } = Date;
+  const at = now();
+  Date.now = () => at;
+  try {
+    return run();
+  } finally {
+    Date.now = now;
+  }
 }
 
 // the syntax tree of a state as lines: "  NodeName from-to"

@@ -270,18 +270,33 @@ export function fenceInfoRead(info) {
 }
 
 // the info of a fence written: an option of the value undefined, null or
-// false is left out, one of the value true is its name alone
+// false is left out, one of the value true is its name alone. Without a language
+// the first word would be read as one: a name alone standing first is written
+// name=true
 export function fenceInfoWrite({ lang = '', optionByName = {} }) {
   const partList = lang ? [String(lang)] : [];
   for (const [name, value] of Object.entries(optionByName)) {
     if (value === undefined || value === null || value === false) continue;
-    if (value === true) partList.push(name);
+    if (value === true) partList.push(partList.length === 0 ? `${name}=true` : name);
     else if (/^[^\s"'=]+$/.test(String(value))) partList.push(`${name}=${value}`);
     // a value holding double quotes stands in single ones; one holding both loses the double ones
     else if (String(value).includes('"') && !String(value).includes("'")) partList.push(`${name}='${value}'`);
     else partList.push(`${name}="${String(value).replace(/"/g, "'")}"`);
   }
   return partList.join(' ');
+}
+
+// the longest line of a text that would end a fenced block it is the code of: a run of the marks
+// of the fence alone on its line (Markdown ends the block at the first such run as long as its
+// opening fence, or longer). 0: none. A fence longer than this holds the text whole
+export function fenceCloseRunGet(text, mark = '`') {
+  const pattern = mark === '~' ? /^[ \t]*(~+)[ \t]*$/ : /^[ \t]*(`+)[ \t]*$/;
+  let run = 0;
+  for (const line of String(text ?? '').split('\n')) {
+    const found = pattern.exec(line);
+    if (found && found[1].length > run) run = found[1].length;
+  }
+  return run;
 }
 
 // a change of a range made the smallest: what the old and the new text share

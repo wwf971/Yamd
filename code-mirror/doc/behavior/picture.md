@@ -20,7 +20,7 @@ Rules of a picture, `![alt](src)` drawn as one unit ([the picture](../../src/bui
 
 | id | when | the author | then | checked by |
 | --- | --- | --- | --- | --- |
-| picture-5 | a picture as wide as its line, pasted (a space is written after it) | | no empty row under it: its line is as tall as the picture, in a block too. What is typed next stands after it, apart from it by the space | browser |
+| picture-5 | a picture as wide as its line, a space typed after it | | no empty row under it: its line is as tall as the picture, in a block too. What is typed next stands after it, apart from it by the space | browser |
 
 ## With no image
 

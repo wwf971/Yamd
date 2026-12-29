@@ -16,23 +16,42 @@ It is written in **one line**, as the [folder](../folder/folder.md) and the [key
 | `cellWidth` | how wide a cell is, in px; 120 unless set. Greyed while the width of the grid decides it |
 | `ratio` | the height of a cell for a width of 1 (*Height to width*); 1.1 unless set: a little taller than wide. Greyed while the height of the grid decides it |
 
-`/grid` puts one of three by three, its first cell open; `/grid 5x6` (Tab or a space after the name) five columns and six rows.
+`/grid` puts one of three columns and two rows, its first cell open; `/grid 5x6` (Tab or a space after the name) five columns and six rows.
 
 ## What a cell holds
 
 | it holds | drawn | pressed |
 | --- | --- | --- |
 | one picture and nothing else | as large as fits the cell, whole (the size written in its alt text is not used here); a double press opens it large | chosen: a frame around it, the keys act on it |
-| one component shown as its icon: a file, unless its label was chosen | its tile fills the cell; in a small one its size gives way first, then its mark | opened: what it is, and Open |
+| one component shown as its icon: a file, unless its label was chosen | its tile fills the cell; in a small one its size gives way first, then its mark | opened: what it is, and Open. A file the host keeps is shown by the host instead where it says so ([Files the host keeps](../../../doc/comp-package.md#files-the-host-keeps): `boxOpen`) |
 | **one link and nothing else** (`[words](address)`) | its tile fills the cell: a mark, **the words of the link**, where it leads under them ([A link cell](#a-link-cell)) | followed: the host is told where it leads |
 | **one MDX block**, written in one line (`<MdxBlock … />`) | its tile fills the cell: its title, how many lines it holds ([A block cell](#a-block-cell)) | its document opens in a panel floating over the page, typed there |
 | **one component that is worked where it stands** (`isLiveInBox`), a host's own included | drawn by the component itself, in the cell: the grid knows nothing of what it is | what the component does |
 | anything else that stands in a line | as the document draws it, no wider than the cell (a label ends its name with "…"); more lines than fit make its row taller | typed in, a field over it ([a field of one line](../../../doc/mdx.md#a-field-of-one-line)) |
-| nothing, or a picture with no image | a dashed place | typed in; an image pasted goes into the cell |
+| nothing, or a picture with no image and no name | a dashed place | typed in; an image pasted goes into the cell |
+| a picture with a name and no image: on its way ([in the text at once](../../../doc/file-take.md#in-the-text-at-once)), or one that never came | its preview under a spinning circle; its name, "(no image)" | chosen; an image pasted takes its place |
 
-While the pointer is on a cell its buttons float at its top right: choose files (an empty one), open large, type in it (one whose thing takes every press), how its thing is shown, the buttons the features of the host offer on its thing ([A button of a feature in a box](../../../doc/mdx.md#a-button-of-a-feature-in-a-box)), the host's menu of a file it keeps ([Files the host keeps](../../../doc/comp-package.md#files-the-host-keeps)), empty the cell.
+While the pointer is on a cell its buttons float at its top right: first **what the cell is, in a word**, with the list of what a cell may hold ([The modes of a cell](#the-modes-of-a-cell)); then open large, type in it (one whose thing takes every press), how its thing is shown, the buttons the features of the host offer on its thing ([A button of a feature in a box](../../../doc/mdx.md#a-button-of-a-feature-in-a-box)), the host's menu of a file it keeps ([Files the host keeps](../../../doc/comp-package.md#files-the-host-keeps)), empty the cell.
 
 **A cell is one line of text and holds no blocks**: `- a` typed is a dash and a letter, as it is once the cell is left ([A field of one line](../../../doc/mdx.md#a-field-of-one-line)). What a cell is follows from what it holds, and from nothing else: there is no mode of a cell to set, so a cell is never one thing while it holds another.
+
+<a id="the-modes-of-a-cell"></a>
+## The modes of a cell
+
+**A cell says what it is**, in a word at its top right while the pointer is on it: *Empty*, *Text*, *Picture*, *File*, *Folder*, *Link*, *Document*, or the name of the component it holds. A press on the word opens **the list of what a cell may hold**, each by its name with a line on it (`grid-cell-mode.js`):
+
+| mode | an empty cell made one |
+| --- | --- |
+| **Text** | the cell is typed in |
+| **Picture**, **File** | files are chosen in the dialog of the browser (images, for a picture), where the host takes files |
+| **Folder** | a folder of the computer is chosen, where the host takes one whole ([Files](#files)) |
+| **Link** | the cell is typed in, with what opens the links of the config already typed (the trigger of its slash action `link`, `[[` for one); none: the marks of a link, `[words](https://)` |
+| **Document** | an [MDX block](#a-block-cell) is written, in an MDX document that has it |
+| what the features of a host add | `featureDefine({ boxModeList: [{ name, label, description, pick?, typeText?, text?, compName?, isOffered? }] })`: a thing only the host has. `typeText` is typed for the person in the cell opened, letter by letter, so a list of the host opens (a slash action of its own); `compName`: a cell that holds that component alone is of this mode. One of a name the list has takes its place, what the editor does for it kept |
+
+- **The mode is read from what the cell holds, never kept beside it**: a cell is never one thing while it holds another.
+- **An empty cell is made one of them by choosing it.** A filled cell has its own marked; the others are greyed and say why (*The cell holds a file: empty it first*); **Empty**, the last entry, takes out what it holds.
+- A press on an empty cell still types in it, and a picture is pasted into it or dropped on it: choosing a mode is one more way, the one that says what there is.
 
 <a id="a-link-cell"></a>
 ## A link cell
@@ -47,6 +66,7 @@ A cell that holds one link and nothing else is that link: a tile that fills it, 
 - **A press goes there**, in a document that is read and in one that is edited alike: the host is told (`linkOpen`), and an address of the web nobody takes is opened by the browser. Ctrl or Cmd + press: in a new tab.
 - **Typed in by its button** (*Type in the cell*, at its top right): the link is words in a line again, typed and given another address as anywhere. With other words beside it, it is a link in a line of text.
 - **Made** by typing a link in an empty cell, or by what the host offers there (a search, a slash action of its own).
+- **What a host lets a person choose of it** (what a press does, for one) stands among the buttons of the cell: a button of a feature that is a choice among a few ([A button of a feature in a box](../../../doc/mdx.md#a-button-of-a-feature-in-a-box)). The cell says what stands after the address of its link (`link.title`), for the kind that reads it.
 
 **Who draws it is the kind of the link**, not the grid: where a text is read, a link that is alone in a box of its own is drawn as a tile (`core/text-place.js` `boxAloneIs`; the editor's own link: `kind/LinkTile.js`). The grid only knows that the cell is one link (`grid-cell-view.js` `cellLinkGet`) and gives it the whole cell.
 
@@ -85,6 +105,8 @@ A cell that holds one [MDX block](../mdx-doc/mdx-doc.md) is a document of its ow
 
 An image pasted into a cell, dropped on it or chosen for it is taken as [files given to a document](../../../doc/file-take.md) are: there at once, then written when the host has taken it. Several fill the empty cells after it; where none is left, a row more. What goes where is one function (`grid-options.js` `gridHold.put`), for files and for things dragged.
 
+**A folder of the computer** is given to an empty cell by its mode *Folder*, or dropped on it, where the host takes a folder whole ([A folder given whole](../../../doc/file-take.md#a-folder-given-whole)): it is on its way in the cell at once, and what the host writes for it is the cell, one thing. The grid knows nothing of what a host makes of it.
+
 **A grid is made by itself** for several pictures given to the text at once ([Several pictures at once](../../../doc/file-take.md#several-pictures-at-once)): as many cells as pictures (`grid-model.js` `gridSizeOfCount`).
 
 | file | what it holds |
@@ -92,6 +114,7 @@ An image pasted into a cell, dropped on it or chosen for it is taken as [files g
 | `grid-model.js` | the cells read, changed, written (pure) |
 | `grid-options.js` | its definition without React, `/grid`, what becomes of it when things are dragged |
 | `grid-cell-view.js` | what the one thing of a cell is (a picture, a link, a component), and how it may be shown (pure) |
+| `grid-cell-mode.js` | the modes of a cell: what an empty one is offered, what a cell is now (pure) |
 | `GridComp.jsx`, `grid.css` | the component |
 
 What must hold, rule by rule: [Grids](../../../doc/behavior/grid.md).

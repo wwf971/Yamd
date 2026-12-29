@@ -99,7 +99,7 @@ function widgetOfferGet(view, target) {
 // (copy its address), a field; a name typed where it stands is a field once it
 // is pressed (comp/TextInPlace.js). Shift asks for that menu anywhere; a finger
 // held on the text selects a word
-const NAME_AT_REST = 'input.lv-label-input:not(:focus)';
+const NAME_AT_REST = '.lv-label-input:not(:focus, .is-open)';
 const NATIVE_SELECTOR = `img, video, audio, a[href], input:not(${NAME_AT_REST}), textarea, select`;
 
 function contextMenuNativeIs(view, event, selection, pos) {

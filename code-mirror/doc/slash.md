@@ -149,7 +149,7 @@ in a list item                              elsewhere
 | --- | --- | --- | --- |
 | a code block | `/code`, `/fence`, `/pre` | a fenced block at the caret, the caret on its first line; its language an optional parameter (Tab), chosen from the languages of the config or written as typed | [the code block](../src/builtin/code/code.md#adding-one) |
 | an image | `/image`, `/picture`, `/img`, `/photo` | a place for an image in the line, the caret after it: an image pasted next goes into it | [the picture](../src/builtin/picture/picture.md#a-picture-with-no-image) |
-| a grid | `/grid`, `/gallery` | a grid of three by three in the line, its first cell open; its size an optional parameter (Tab): `5x6`, five columns and six rows | [the grid](../src/builtin/grid/grid.md) |
+| a grid | `/grid`, `/gallery` | a grid of three columns and two rows in the line, its first cell open; its size an optional parameter (Tab): `5x6`, five columns and six rows | [the grid](../src/builtin/grid/grid.md) |
 | a table | `/table` | a table of two columns and two rows at the caret, its first cell open to be typed; its size an optional parameter (Tab): `3x4`, three columns and four rows | [the table](../src/builtin/table/table.md#adding-one) |
 | a formula | `/math`, `/latex`, `/tex`, `/formula` | a formula at the caret with its field open; where it stands an optional parameter: in the line (the default) or on a row | [the formula](../src/builtin/math/math.md#adding-one) |
 
@@ -164,6 +164,8 @@ A component is in the menu when it names itself for it: `slashName` (and `slashA
 | `{ text }` | as it is: an element of JSX |
 | `{ lang, raw, props }` | the marker form: the comment naming the component, then the fenced block |
 | `undefined` | nothing: the component is not offered in this document |
+
+**In a line that holds words alone** (a [single line](../src/builtin/single-line/single-line.md): `core/one-line.js` `liveLineWordsExtension`) what is as large as a block though it is written in a line is not offered: an action says so of itself (`slashActionDefine({ isBlockLike: true })`: the grid, the place of an image), a component by `compDefine({ isBlockLike })`. The context says `isLineOfWords`.
 
 A component of layout `inline` is put in the line, followed by a space (none after one that takes the row, [wideViewList](mdx.md#a-component-in-a-line-that-takes-the-row)); a `block` one on lines of its own. A component that edits itself and has a form is put at the caret with its edit open (`slashEffect.compEdit`) and needs no default source. One that says `isNewEdited` is written with its default source and opened for typing at once: a URL in its address, a key-value table in its first key, a folder in its name, an MDX block (`/mdx`) in its text.
 

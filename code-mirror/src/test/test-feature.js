@@ -5,7 +5,8 @@
 //
 //   the bar of a block       the switch Marked, on the label of a code block (comp/comp-tool.js)
 //   a thing alone in a box   the button Mark it, on a document in a cell (comp/box-tool.js); it
-//                            answers a moment later, as one that asks a host does
+//                            answers a moment later, as one that asks a host does. And a button that
+//                            is a choice among a few, on a link in a cell: how its words are written
 
 import { featureDefine } from '../core/feature.js';
 import { compToolFacet } from '../comp/comp-tool.js';
@@ -60,4 +61,29 @@ const markBoxTool = {
   },
 };
 
-export const testFeature = featureDefine({ name: TEST_FEATURE, editorExtension: compToolFacet.of(markTool), boxToolList: [markBoxTool] });
+// a button that is a choice among a few, on a link alone in a cell: how its words are written. The one it is at
+// is read from the text; one of them is never to be chosen, and says why
+const CASE_LIST = [
+  { name: 'typed', label: 'As typed', description: 'its words as they are' },
+  { name: 'capitals', label: 'In capitals', description: 'its words in capital letters' },
+  { name: 'mirror', label: 'Mirrored', description: 'its words from right to left', whyDisabled: 'Nobody reads that.' },
+];
+const linkWordsOf = (text) => /^\[((?:[^\[\]\\]|\\.)+)\]/.exec(String(text ?? '').trim())?.[1] ?? '';
+const caseBoxTool = {
+  name: 'case',
+  get: (liveConfig, thing) => (thing.link ? {
+    label: 'How its words are written',
+    icon: 'M4 18 9 6l5 12M6 14h6M16 18v-6a2.5 2.5 0 0 1 5 0v6M16 15h5',
+    choiceList: CASE_LIST,
+    choice: /[a-z]/.test(thing.link.words) ? 'typed' : 'capitals',
+  } : null),
+  async run({ text, choice }) {
+    const words = linkWordsOf(text);
+    return { code: 0, message: '', data: { text: String(text).replace(`[${words}]`, `[${choice === 'capitals' ? words.toUpperCase() : words.toLowerCase()}]`) } };
+  },
+};
+
+// a thing a box may hold that only this page has: a marked line, typed for the person in the box opened
+const markBoxMode = { name: 'marked', label: 'Marked words', description: 'words that begin with a mark of this page', typeText: '[marked] ' };
+
+export const testFeature = featureDefine({ name: TEST_FEATURE, editorExtension: compToolFacet.of(markTool), boxToolList: [markBoxTool, caseBoxTool], boxModeList: [markBoxMode] });

@@ -7,12 +7,27 @@ import { SLASH_MODE_ACTION } from './slash-grammar.js';
 // else: the keys are the editor's (slash-state.js). A list asked of
 // somewhere else says that it is searching, the list it had kept under it.
 //
-//   data     { slashView, rect }   what to list, and where the "/" is on the screen
+//   data     { slashView, rect, rectGet }   what to list, and where the "/" is on the screen; rectGet: where it is
+//                                  now (asked every frame: the menu goes along when the page scrolls)
 //   onEvent  ('itemChoose', { index })
 export function SlashMenu({ data, onEvent }) {
-  const { slashView, rect } = data;
+  const { slashView, rectGet } = data;
+  const [rect, rectSet] = React.useState(data.rect);
+  React.useLayoutEffect(() => {
+    rectSet(data.rect);
+    if (!rectGet) return undefined;
+    let frame = 0;
+    const follow = () => {
+      const now = rectGet();
+      if (now) rectSet((held) => (held.left === now.left && held.top === now.top && held.bottom === now.bottom ? held : { left: now.left, top: now.top, bottom: now.bottom }));
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  }, [data.rect, rectGet]);
   const { itemList, index, mode, action, isLoading, isFailed } = slashView;
   const listRef = React.useRef(null);
+  const sideRef = React.useRef(null);
 
   React.useEffect(() => {
     listRef.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' });
@@ -22,8 +37,13 @@ export function SlashMenu({ data, onEvent }) {
   // that starts with "/"
   if (mode === SLASH_MODE_ACTION && itemList.length === 0) return null;
 
-  const heightRoom = window.innerHeight - rect.bottom;
-  const isAbove = heightRoom < 260 && rect.top > heightRoom;
+  // over the line or under it, where the window has the room: settled as it opens (again in a window of another
+  // height), so that it does not jump to the other side while the page scrolls
+  if (sideRef.current?.height !== window.innerHeight) {
+    const heightRoom = window.innerHeight - rect.bottom;
+    sideRef.current = { height: window.innerHeight, isAbove: heightRoom < 260 && rect.top > heightRoom };
+  }
+  const { isAbove } = sideRef.current;
   const style = {
     left: Math.max(8, Math.min(rect.left, window.innerWidth - 348)),
     ...(isAbove ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),

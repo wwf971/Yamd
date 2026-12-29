@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  gapIndexGet, tableAlignSet, tableCellSet, tableColInsert, tableColMove, tableColRemove, tableColWidthReset, tableColWidthSet, tableModelRead, tableModelWrite, tableNew,
+  gapIndexGet, tableHeaderSet, tablePropsGet, tableAlignSet, tableCellSet, tableColInsert, tableColMove, tableColRemove, tableColWidthReset, tableColWidthSet, tableModelRead, tableModelWrite, tableNew,
   tableRowInsert, tableRowMove, tableRowRemove, tableTemplateGet, tableWidthPropsGet, tableWidthSet,
 } from './table-model.js';
 
 test('a table read and written: rows as wide as the header, its alignments kept', () => {
   const model = tableModelRead('| a | b |\n| :--- | ---: |\n| 1 | 2 | 3 |\n| x |');
-  assert.deepEqual(model, { alignList: ['left', 'right'], rowList: [['a', 'b'], ['1', '2'], ['x', '']], widthList: [{ mode: 'auto', value: null }, { mode: 'auto', value: null }], width: 'fit' });
+  assert.deepEqual(model, { alignList: ['left', 'right'], rowList: [['a', 'b'], ['1', '2'], ['x', '']], widthList: [{ mode: 'auto', value: null }, { mode: 'auto', value: null }], width: 'fit', isHeader: true });
   assert.equal(tableModelWrite(model), '| a | b |\n| :--- | ---: |\n| 1 | 2 |\n| x |  |');
   // written without pipes at its ends, or indented in an item
   assert.deepEqual(tableModelRead('a | b\n--|--\n   1 | 2').rowList, [['a', 'b'], ['1', '2']]);
@@ -74,4 +74,31 @@ test('widths: read, written only where they say something, kept by the changes o
   assert.deepEqual(tableWidthPropsGet(tableColWidthSet(widthsOf(), 1, { mode: 'fill' })), { width: 'full', cols: 'auto 1fr auto auto' });
   assert.equal(tableColWidthSet(widthsOf('', '500'), 1, { mode: 'fill' }).width, 500);
   assert.equal(tableWidthSet(model, 'fit').width, 'fit');
+});
+
+test('a table without a header: read and written with its first row where GFM has the header; switched, nothing written is lost', () => {
+  const raw = '| a | b |\n| --- | --- |\n| 1 | 2 |';
+  const none = tableModelRead(raw, { header: 'none' });
+  assert.equal(none.isHeader, false);
+  assert.deepEqual(none.rowList, [['a', 'b'], ['1', '2']]);
+  assert.equal(tableModelWrite(none), raw);
+  assert.deepEqual(tablePropsGet(none), { width: undefined, cols: undefined, header: 'none' });
+  // said only where there is none; anything else is a header
+  for (const props of [undefined, {}, { header: '' }, { header: 'row' }]) assert.equal(tablePropsGet(tableModelRead(raw, props)).header, undefined);
+  // off and on again: the table it was
+  const model = tableModelRead(raw);
+  const off = tableHeaderSet(model, false);
+  assert.deepEqual([off.isHeader, off.rowList], [false, model.rowList]);
+  assert.deepEqual(tableHeaderSet(off, true), model);
+  assert.equal(tableHeaderSet(model, true), model);
+  // a header nobody wrote in goes with it: as /table writes it, or empty; one word written, or the only row: it stays
+  const rowsWithout = (header, body = '\n| 1 | 2 |') => tableHeaderSet(tableModelRead(`${header}\n| --- | --- |${body}`), false).rowList;
+  for (const header of ['| Column 1 | Column 2 |', '|  |  |', '| Column 1 |  |']) assert.deepEqual(rowsWithout(header), [['1', '2']], header);
+  for (const header of ['| Column 1 | b |', '| Column 2 | Column 1 |']) assert.equal(rowsWithout(header).length, 2, header);
+  assert.deepEqual(rowsWithout('| Column 1 | Column 2 |', ''), [['Column 1', 'Column 2']]);
+  // its rows and columns change as any, and it stays without one
+  const changed = tableColInsert(tableRowMove(tableRowInsert(none, 0), 0, 3), 1);
+  assert.deepEqual([changed.isHeader, changed.rowList], [false, [['a', '', 'b'], ['1', '', '2'], ['', '', '']]]);
+  assert.deepEqual(tableRowRemove(none, 0).rowList, [['1', '2']]);
+  assert.deepEqual([tableNew(2, 0, { isHeader: false }).rowList, tableNew(1, 2, { isHeader: false }).rowList], [[['', '']], [[''], ['']]]);
 });

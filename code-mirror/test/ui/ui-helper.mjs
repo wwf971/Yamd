@@ -123,6 +123,34 @@ export function expect(isTrue, message) {
   if (!isTrue) throw new Error(message);
 }
 
+// a name or a title typed where it stands (src/comp/TextInPlace.js): at rest the text itself; pressed, an editor of
+// plain words over it (src/comp/words-view.js). Driven and read as a field is
+export function wordsField(page, selector) {
+  const el = () => page.locator(selector).first();
+  const isOpen = () => el().evaluate((one) => one.classList.contains('is-open'));
+  const field = {
+    count: () => page.locator(selector).count(),
+    box: () => el().boundingBox(),
+    click: async () => { await el().click(); await page.waitForTimeout(80); },
+    // what it holds: '' where it shows its placeholder
+    value: () => el().evaluate((one) => {
+      const line = one.querySelector('.cm-line');
+      if (line) return line.querySelector('.cm-placeholder') ? '' : line.textContent;
+      const size = one.parentElement.querySelector('.lv-label-input-size');
+      return size.classList.contains('is-empty') ? '' : size.textContent;
+    }),
+    placeholder: () => el().evaluate((one) => (one.querySelector('.cm-placeholder') ?? one.parentElement.querySelector('.lv-label-input-size.is-empty'))?.textContent ?? ''),
+    fill: async (text) => {
+      if (!(await isOpen())) await field.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      if (text) await page.keyboard.type(text);
+      else await page.keyboard.press('Backspace');
+      await page.waitForTimeout(80);
+    },
+    press: async (key) => { await page.keyboard.press(key); await page.waitForTimeout(80); },
+  };
+  return field;
+}
 export const near = (a, b, tolerance = 2) => Math.abs(a - b) <= tolerance;
 
 // the caret the reader sees, of the editor that has the focus (the document, or

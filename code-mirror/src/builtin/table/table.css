@@ -14,10 +14,11 @@
   overflow: visible;
 }
 
-/* what scrolls reaches a little past the table, for the handles on its edges */
+/* what scrolls reaches a little past the table on every side, for the handles on its edges: they
+   and a part of a px of its width never make it scroll. Only columns that need more than there is do */
 .lv-root .lv-table-scroll {
-  margin: -5px 0 -4px -7px;
-  padding: 5px 0 4px 7px;
+  margin: -5px -4px -4px -7px;
+  padding: 5px 4px 4px 7px;
   overflow-x: auto;
   overflow-y: hidden;
 }
@@ -152,6 +153,11 @@ body.lv-table-sizing, body.lv-table-sizing * { cursor: col-resize !important; }
   z-index: -1;
   inset: 100% 0 -6px;
 }
+
+/* Header, on: in the accent color, or the pointer on it, which tints any button, would hide
+   whether it is; off: dimmed */
+.lv-root .lv-comp-bar .lv-table-header-button { color: var(--lv-muted); }
+.lv-root .lv-comp-bar .lv-table-header-button[aria-pressed='true'] { color: var(--lv-accent); }
 
 /* the tools in the bar of the table; the bar stays while the panel of Width is open */
 .lv-root .lv-comp-bar:has(.lv-table-width-button.is-open) { display: inline-flex; }

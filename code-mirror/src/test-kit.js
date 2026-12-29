@@ -12,3 +12,5 @@ import '../../tester/test-kit.css';
 
 export { LiveBench } from './test/LiveBench.jsx';
 export { testOptions } from './test/test-config.js';
+// what takes the files given to the editor of the bench, a moment later
+export { testFileTake } from './test/test-asset.js';

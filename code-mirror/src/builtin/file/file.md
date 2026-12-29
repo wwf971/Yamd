@@ -20,7 +20,7 @@ The report: <FileLink title="Report 2026.pdf" src="asset:w7q3k2b6c5n" type="appl
 
 Its name, type and size are written in its tag, so it is drawn without asking anyone: a document read anywhere shows what each file is. Its props are set in **Properties** of the bar of the component, its view in the switch of the bar (Label, Icon); its edit mode is **Source**.
 
-A host that is given a file (pasted, dropped, picked) and keeps it writes its text with `fileLinkTextBuild({ title, src, type, size, view? })` (`file-options.js`), after its file was on its way ([A picture on its way](../picture/picture.md#a-picture-on-its-way): `fileUploadBegin`). The host keeps it as it keeps a picture: what `src` names is the host's.
+A host that is given a file (pasted, dropped, picked) and keeps it writes its text with `fileLinkTextBuild({ title, src, type, size, view? })` (`file-options.js`), after its file was on its way ([A picture on its way](../picture/picture.md#a-picture-on-its-way): `filePendingBegin`). The host keeps it as it keeps a picture: what `src` names is the host's.
 
 ## The views
 
@@ -45,7 +45,7 @@ Its name goes along (the alt text is the title). How a picture was displayed (it
 
 | on | a press | Ctrl or Cmd + press |
 | --- | --- | --- |
-| its label or its icon | opens a panel under it: its mark and its name (typed there where the document is edited: its `title`, the file itself keeps its name), **Open**, its kind and its size, the name of its file where it differs, its address where it is one of the web | opens it at once |
+| its label or its icon | opens a panel under it: its mark and its name (typed there where the document is edited: its `title`, the file itself keeps its name), **Open**, its kind and its size, the name of its file where it differs, its address where it is one of the web; under that what the file holds, where the host keeps it and shows its kind ([`isShown`](../../../doc/comp-package.md#files-the-host-keeps)) | opens it at once |
 | **Open** | opens it | |
 
 **Opening is asked of the document** (`onEvent('linkOpen', { href: src })`): the editor tells the host (`linkOpen` of the editor, `linkKind: 'url'`), which knows where its files lie (a name like `asset:…` is the host's: it opens the file, or downloads it). A host that answers nothing gets a new tab of the browser for an address of the web. A file with no address says *No file yet*, and **Open** says to set one in its properties.

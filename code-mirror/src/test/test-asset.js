@@ -71,7 +71,8 @@ export function testFileTake(file) {
       const name = `${KEPT_PREFIX}${keptCount}`;
       keptUrlByName.set(name, URL.createObjectURL(file));
       resolve({ src: `asset:${name}`, name: file.name, type: file.type, size: file.size });
-    }, KEEP_MS);
+      // (a check may say how long it takes: window.cmtFileKeepMs)
+    }, Number(globalThis.cmtFileKeepMs) || KEEP_MS);
   });
 }
 

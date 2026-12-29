@@ -110,8 +110,9 @@ export function gridTextBuild({ colCount, rowCount }) {
   return `${jsxTagWrite(GRID, props, { isSelf: false })}${children}</${GRID}>`;
 }
 
-const SIZE_NEW = Object.freeze({ colCount: 3, rowCount: 3 });
-const SIZE_LIST = [SIZE_NEW, { colCount: 4, rowCount: 3 }, { colCount: 5, rowCount: 6 }, { colCount: 2, rowCount: 1 }];
+// a new grid: three columns, two rows; then the sizes offered beside it
+const SIZE_NEW = Object.freeze({ colCount: 3, rowCount: 2 });
+const SIZE_LIST = [SIZE_NEW, { colCount: 3, rowCount: 3 }, { colCount: 4, rowCount: 3 }, { colCount: 5, rowCount: 6 }, { colCount: 2, rowCount: 1 }];
 const sizeItem = ({ colCount, rowCount }, detail = '') => ({
   id: `${colCount}x${rowCount}`,
   label: `${colCount} × ${rowCount}`,
@@ -119,13 +120,14 @@ const sizeItem = ({ colCount, rowCount }, detail = '') => ({
 });
 const gridEffect = (size) => slashEffect.replace(gridTextBuild(size), { compEdited: GRID });
 
-// /grid: three by three; /grid 5x6: five columns, six rows
+// /grid: three columns, two rows; /grid 5x6: five columns, six rows
 export const gridSlashAction = slashActionDefine({
   name: 'grid',
   aliasList: ['gallery'],
   label: 'Grid',
   description: 'cells for pictures and words; its size after the name: 5x6',
   isInLine: true,
+  isBlockLike: true,
   // an element of JSX: in an .mdx document, where the config has it
   isOffered: (context) => context.format === 'mdx' && Boolean(context.config?.compByName?.[GRID]),
   run: () => gridEffect(SIZE_NEW),

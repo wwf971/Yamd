@@ -20,7 +20,7 @@
 //     propDefineList,                  its properties, declared (below)
 //     wideViewList,                    of the layout 'inline': its views (viewList) that take the whole
 //                                      row, from edge to edge as a block (a tree of folders)
-//     isWideGet(props),                the same asked of one instance, instead of wideViewList (a grid
+//     isWideGet(props, state),         the same asked of one instance, instead of wideViewList (a grid
 //                                      set as wide as its row)
 //     isNewEdited: false,              a new one put by the slash menu has its default edit open
 //                                      at once (an address to type, the first key of a table)
@@ -296,7 +296,9 @@ export function compViewGet(comp, props, textPlace = '') {
 export const compViewDefaultGet = (comp, textPlace = '') => (textPlace === TEXT_PLACE_BOX && comp.viewInBox ? comp.viewInBox : comp.viewList[0]?.name ?? '');
 
 // whether an instance of the layout 'inline' takes the whole row
-export const compWideIs = (comp, props) => (comp.isWideGet ? comp.isWideGet(props || {}) === true : comp.wideViewList.includes(compViewGet(comp, props)));
+//   state   the editor's, for a component whose props do not say it alone: what it shows is kept elsewhere, and
+//           may take a row or be as small as a word (absent: asked of no document)
+export const compWideIs = (comp, props, state) => (comp.isWideGet ? comp.isWideGet(props || {}, state) === true : comp.wideViewList.includes(compViewGet(comp, props)));
 
 // one value as a declaration of a property reads it: what is not written, or
 // not of its type, is its default

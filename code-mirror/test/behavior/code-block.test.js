@@ -4,10 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { testStateBuild } from '../../src/test-util.js';
+import { testEditorStateBuild, testKeyPress, testStateBuild } from '../../src/test-util.js';
 import { liveBlockField, liveUnitListGet } from '../../src/core/draw.js';
 import { unitInsertSpecGet, unitRemoveChangeGet } from '../../src/core/unit.js';
-import { codeBlockRemoveChangeGet, codeLeaveGet, codeTypedChangeGet } from '../../src/builtin/code/code-kind.js';
+import { codeAllRangeGet, codeBlockRemoveChangeGet, codeLeaveGet, codeLineNumbersGet, codeTypedChangeGet } from '../../src/builtin/code/code-kind.js';
+import { liveConfigGet } from '../../src/core/config.js';
+import { EditorView } from '@codemirror/view';
+import { selectAllKeyIs } from '../../src/builtin/code/code-select.js';
 import { codeSlashAction } from '../../src/builtin/code/code-slash.js';
 import { fenceRead } from '../../src/kind/kind-util.js';
 import { listCodeTypedSpecGet, listContentEnterGet, listUnitJoinGet } from '../../src/list/list-content.js';
@@ -286,4 +289,124 @@ test('code-block-21: the code of a block in an item stays at its text column, an
   // a line of code at its column, and code of no item: as typed
   assert.equal(listCodeTypedSpecGet(testStateBuild('- aaa\n  ```\n  y\n  ```\n'), 14, 'a'), null);
   assert.equal(listCodeTypedSpecGet(testStateBuild('```\n\n```\n'), 4, 'a'), null);
+});
+
+// ---- with all the editor has: what is typed, pasted and deleted in the code ----
+
+// a text with the caret where "§" is, in the whole editor
+const editorAt = (textWithCaret) => testEditorStateBuild(textWithCaret.replace('§', ''), { anchor: textWithCaret.indexOf('§') });
+const editorTyped = (textWithCaret, keys) => caretMarked([...keys].reduce((state, key) => testKeyPress(state, key), editorAt(textWithCaret)));
+const editorPasted = (textWithCaret, text, to) => {
+  const state = editorAt(textWithCaret);
+  const { head } = state.selection.main;
+  return caretMarked(state.update({ changes: { from: head, to: to === undefined ? head : head + to, insert: text }, selection: { anchor: head + text.length }, userEvent: 'input.paste' }).state);
+};
+// the code blocks of a text: [language, code]
+const codeListOf = (textWithCaret) => {
+  const state = testStateBuild(textWithCaret.replace('§', ''));
+  const list = [];
+  ensureSyntaxTree(state, state.doc.length, 5000).iterate({ enter(node) { if (node.name === 'FencedCode') { const fence = fenceRead(node.node, { doc: state.doc }); list.push([fence.lang, fence.raw]); } } });
+  return list;
+};
+
+test('code-block-28: the lines of a block are numbered where neither the block nor the config says otherwise', () => {
+  const state = testEditorStateBuild('```js\nx\n```\n');
+  assert.deepEqual(codeLineNumbersGet({ optionByName: {} }, liveConfigGet(state)), { isOn: true, start: 1 });
+  assert.deepEqual(codeLineNumbersGet({ optionByName: { lineNumbers: 'false' } }, liveConfigGet(state)), { isOn: false, start: 1 });
+  assert.deepEqual(codeLineNumbersGet({ optionByName: {} }, { codeLineNumbers: false }), { isOn: false, start: 1 });
+});
+
+test('code-block-29: a line of backquotes typed, pasted or left by a deletion in the code is code: the block stays whole, its fences written longer', () => {
+  // the third backquote of a line: the block would end there
+  const third = editorTyped('a\n\n```js\nx\n``§\ny\n```\n\nb\n', '`');
+  assert.equal(third, 'a\n\n````js\nx\n```§\ny\n````\n\nb\n');
+  assert.deepEqual(codeListOf(third), [['js', 'x\n```\ny']]);
+  // typed on: the fences stay longer than the line
+  assert.equal(editorTyped('```js\n§\n```\n', '`````'), '``````js\n`````§\n``````\n');
+  // a line that would not end it changes nothing: backquotes after text, or before it
+  assert.equal(editorTyped('```js\n``§js\n```\n', '`'), '```js\n```§js\n```\n');
+  assert.equal(editorTyped('```js\nx ``§\n```\n', '`'), '```js\nx ```§\n```\n');
+  // the marks of its own fence only
+  assert.equal(editorTyped('~~~js\n``§\n~~~\n', '`'), '~~~js\n```§\n~~~\n');
+  assert.equal(editorTyped('~~~js\n~~§\n~~~\n', '~'), '~~~~js\n~~~§\n~~~~\n');
+  // in an item
+  const item = editorTyped('- a\n  ```js\n  x\n  ``§\n  ```\n- b\n', '`');
+  assert.equal(item, '- a\n  ````js\n  x\n  ```§\n  ````\n- b\n');
+  assert.deepEqual(codeListOf(item), [['js', 'x\n```']]);
+  // pasted: a text with blocks in it, with text around them
+  const pasted = editorPasted('```md\n§\n```\n\nend\n', 'see\n```js\na\n```\nand\n````\nb\n````\nlast');
+  assert.equal(pasted, '`````md\nsee\n```js\na\n```\nand\n````\nb\n````\nlast§\n`````\n\nend\n');
+  assert.deepEqual(codeListOf(pasted), [['md', 'see\n```js\na\n```\nand\n````\nb\n````\nlast']]);
+  // left by a deletion: the word after the backquotes taken away, two lines joined
+  const state = editorAt('```md\n```js§\nx\n```\n');
+  const { head } = state.selection.main;
+  assert.equal(state.update({ changes: { from: head - 2, to: head }, userEvent: 'delete.backward' }).state.doc.toString(), '````md\n```\nx\n````\n');
+  assert.equal(testKeyPress(editorAt('```md\n``\n§`\n```\n'), 'Backspace').doc.toString(), '````md\n```\n````\n');
+  // a line of code cut in two by Shift + Enter
+  assert.equal(testKeyPress(editorAt('```md\n```§js\n```\n'), 'Shift-Enter').doc.toString(), '````md\n```\njs\n````\n');
+  // fences written longer than they need be stay as they are
+  assert.equal(editorTyped('`````js\n``§\n`````\n', '`'), '`````js\n```§\n`````\n');
+  // in its source the text is typed as it is meant
+  const source = testStateBuild('```js\n``\nx\n```\n', { mode: 'source' });
+  assert.equal(source.update({ changes: { from: 8, insert: '`' }, userEvent: 'input.type' }).state.doc.toString(), '```js\n```\nx\n```\n');
+});
+
+test('code-block-30: a fenced block pasted into the code of a block is its code, without the fences it came with', () => {
+  assert.equal(editorPasted('```js\na\n§\n```\n', '```js\nconst b = 1;\nb();\n```'), '```js\na\nconst b = 1;\nb();§\n```\n');
+  // with empty lines around it, as a copy brings them; with tildes
+  assert.equal(editorPasted('```js\n§\n```\n', '\n```\nb\n```\n\n'), '```js\nb§\n```\n');
+  assert.equal(editorPasted('```js\n§\n```\n', '~~~py\nb\n~~~'), '```js\nb§\n```\n');
+  // into a block of no language whose code it then is alone: its language with it
+  assert.equal(editorPasted('```\n§\n```\n', '```python\nprint(1)\n```'), '```python\nprint(1)§\n```\n');
+  assert.equal(editorPasted('```view=label title=t\n§old\n```\n', '```python\nprint(1)\n```', 3), '```python view=label title=t\nprint(1)§\n```\n');
+  assert.equal(editorPasted('```\nkept\n§\n```\n', '```python\nprint(1)\n```'), '```\nkept\nprint(1)§\n```\n');
+  // what it holds may hold blocks: the fences longer
+  const nested = editorPasted('```\n§\n```\n', '````md\n```js\nx\n```\n````');
+  assert.equal(nested, '````md\n```js\nx\n```§\n````\n');
+  assert.deepEqual(codeListOf(nested), [['md', '```js\nx\n```']]);
+  // in an item: its lines at the item's text column
+  assert.equal(editorPasted('- a\n  ```js\n  §\n  ```\n- b\n', '```js\nif (a) {\n  b();\n}\n```'), '- a\n  ```js\n  if (a) {\n    b();\n  }§\n  ```\n- b\n');
+  // more than one block, or text beside it: pasted as it is (code-block-29)
+  assert.equal(editorPasted('```\n§\n```\n', '```\na\n```\n```\nb\n```'), '````\n```\na\n```\n```\nb\n```§\n````\n');
+});
+
+// the text a selection of a state is copied as
+const copiedOf = (state) => state.facet(EditorView.clipboardOutputFilter).reduce((text, filter) => filter(text, state), state.sliceDoc(state.selection.main.from, state.selection.main.to));
+
+test('code-block-31: Ctrl + A in the code: all of the code; again: all of the document', () => {
+  const selected = (state) => state.sliceDoc(state.selection.main.from, state.selection.main.to);
+  for (const text of ['para\n\n```js\nconst a = 1;\n§\nb();\n```\n\nafter\n', '- a\n  ```js\n  const a = 1;\n  §\n  b();\n  ```\n- b\n']) {
+    let state = testKeyPress(editorAt(text), 'Mod-a');
+    assert.equal(copiedOf(state), 'const a = 1;\n\nb();');
+    assert.ok(selected(state).startsWith('const') && selected(state).endsWith('b();'), selected(state));
+    state = testKeyPress(state, 'Mod-a');
+    assert.equal(selected(state), text.replace('§', ''));
+  }
+  // some of it selected: all of it. the caret beside the block, or in other text: the document
+  const some = editorAt('```js\nab§cd\n```\n\nx\n');
+  assert.equal(selected(testKeyPress(some.update({ selection: { anchor: 7, head: 9 } }).state, 'Mod-a')), 'abcd');
+  for (const text of ['```js\nx\n```§\n\nafter\n', '```js\nx\n```\n\naf§ter\n']) assert.equal(selected(testKeyPress(editorAt(text), 'Mod-a')), text.replace('§', ''));
+  assert.equal(codeAllRangeGet(testStateBuild('para\n'), 1), null);
+  // the key itself: Ctrl, or Cmd on a Mac, alone
+  const key = (event, isMac) => selectAllKeyIs({ key: 'a', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...event }, isMac);
+  assert.deepEqual([key({ ctrlKey: true }, false), key({ metaKey: true }, true), key({ ctrlKey: true, key: 'A' }, false)], [true, true, true]);
+  assert.deepEqual([key({ ctrlKey: true }, true), key({ metaKey: true }, false), key({ ctrlKey: true, shiftKey: true }, false), key({ ctrlKey: true, altKey: true }, false), key({}, false)], [false, false, false, false, false]);
+});
+
+test('code-block-32: code copied from an item is the code; code pasted into an item keeps its own indentation', () => {
+  const text = '- a\n  ```py\n  if a:\n      b()\n\n      c()\n  ```\n';
+  const from = text.indexOf('if a');
+  const part = (anchor, head) => copiedOf(testEditorStateBuild(text).update({ selection: { anchor, head } }).state);
+  assert.equal(part(from, text.indexOf('c()') + 3), 'if a:\n    b()\n\n    c()');
+  assert.equal(part(from + 3, text.indexOf('b()') + 3), 'a:\n    b()', 'from the middle of a line');
+  assert.equal(part(from - 2, text.indexOf('b()') + 3), 'if a:\n    b()', 'from the start of its line');
+  assert.equal(part(text.indexOf('b()'), text.indexOf('b()') + 3), 'b()');
+  // more than the code: the text as it is
+  assert.equal(part(0, text.length), text);
+  for (const code of ['if a:\n    b()\n    c()', '```py\nif a:\n    b()\n    c()\n```']) {
+    assert.equal(editorPasted('- a\n  ```py\n  §\n  ```\n', code), '- a\n  ```py\n  if a:\n      b()\n      c()§\n  ```\n');
+    assert.equal(editorPasted('```py\n§\n```\n', code), '```py\nif a:\n    b()\n    c()§\n```\n');
+  }
+  // in the text of an item, not in code: as before, what its lines share is taken off
+  assert.equal(editorPasted('- §\n', 'a\n    b'), '- a\n  b§\n');
 });

@@ -43,16 +43,17 @@ test('file-take-10: several pictures at once go into a grid where the config say
   assert.equal(pictureGridIs(stateOf({}, { compByName: {} }), two), false);
 });
 
-test('file-take-10: the grid is written at the caret, a space after it, the caret after that', () => {
+test('file-take-10: the grid is written at the caret, the caret right after it, and nothing after it but a space where a word follows', () => {
   const state = testStateBuild('before after\n', { format: 'mdx', config: liveConfigBuild({ compByName }), anchor: 7 });
   const spec = pictureGridSpecGet(state, 5);
   assert.equal(spec.text, '<Grid columns={3} rows={2}></Grid>');
   const next = state.update(spec).state;
   assert.equal(next.doc.toString(), 'before <Grid columns={3} rows={2}></Grid> after\n');
-  assert.equal(next.selection.main.head, 'before <Grid columns={3} rows={2}></Grid> '.length);
-  // a space stands there already
-  const spaced = testStateBuild('before  after\n', { format: 'mdx', config: liveConfigBuild({ compByName }), anchor: 7 });
-  assert.equal(spaced.update(pictureGridSpecGet(spaced, 2)).state.doc.toString(), 'before <Grid columns={2} rows={1}></Grid> after\n');
+  assert.equal(next.selection.main.head, 'before <Grid columns={3} rows={2}></Grid>'.length);
+  for (const rest of ['', ' after', ', after', '\nafter']) {
+    const alone = testStateBuild(`a ${rest}\n`, { format: 'mdx', config: liveConfigBuild({ compByName }), anchor: 2 });
+    assert.equal(alone.update(pictureGridSpecGet(alone, 2)).state.doc.toString(), `a <Grid columns={2} rows={1}></Grid>${rest}\n`, JSON.stringify(rest));
+  }
 });
 
 test('file-take-10: a field of one line (a cell of a table, a thing of a folder) takes them one after another', () => {

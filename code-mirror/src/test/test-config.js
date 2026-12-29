@@ -20,6 +20,17 @@ const testHostFile = {
   isOf: (src) => String(src).startsWith('asset:hosted-'),
   // its menu opens the file: the editor offers no Open beside it
   isOpenInMenu: () => true,
+  // a file it shows its own way where it stands alone in a box (a cell of a grid): those named asset:hosted-box…;
+  // here it only says which was pressed
+  boxOpen(src) {
+    if (!String(src).startsWith('asset:hosted-box')) return false;
+    document.body.dataset.hostBoxOpen = String(src);
+    return true;
+  },
+  // a file it shows what is in, in the panel of its label: those named asset:hosted-shown…
+  isShown: (src) => String(src).startsWith('asset:hosted-shown'),
+  ShowComp: ({ src, name, type }) => h('div', { className: 'cmt-host-show', style: { flex: '1 1 auto', minHeight: 0, overflow: 'auto', background: '#eef' } },
+    h('div', { style: { height: 1200 } }, `what is in ${name} (${type}, ${String(src).slice('asset:hosted-'.length)})`)),
   NameComp: ({ src, name }) => h('span', { className: 'cmt-host-name' }, `${name} (the file: ${String(src).slice('asset:hosted-'.length)})`),
   MenuComp({ place, onOpenChange, onClose }) {
     const [isOpen, isOpenSet] = useState(false);
@@ -38,7 +49,29 @@ export const testOptions = { compByName: demoCompByName, assetUrlGet: (src) => t
 export const testConfig = liveConfigBuild(testOptions);
 // the same with a feature of the test page (test-feature.js: the test What a host adds): what a feature
 // offers is there, and in no other test
-export const testConfigFeature = liveConfigBuild({ ...testOptions, featureList: [testFeature] });
+// and a host that takes several files together: files all named "together…" are one thing it writes itself,
+// files all named "giveup…" are given up; any others are taken one by one (file-take/file-take.js fileManyTake)
+function testFileManyTake(fileList) {
+  const nameList = fileList.map((file) => String(file.name || ''));
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      if (nameList.every((name) => /^together/i.test(name))) resolve({ text: `**${nameList.length} files together: ${nameList.join(', ')}**` });
+      else if (nameList.every((name) => /^giveup/i.test(name))) resolve({ isDropped: true });
+      else resolve(undefined);
+    }, 200);
+  });
+}
+// and a host that takes a folder of the computer whole: one thing it writes itself, naming every file by its way
+// below the folder; a folder named "refuse…" is refused (file-take/file-take.js folderTake)
+function testFolderTake({ name, itemList }) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (/^refuse/i.test(name)) reject(new Error(`This page takes no folder named ${name}`));
+      else resolve({ text: `**the folder ${name}: ${itemList.map((item) => item.path).sort().join(', ')}**` });
+    }, 200);
+  });
+}
+export const testConfigFeature = liveConfigBuild({ ...testOptions, featureList: [testFeature], fileManyTake: testFileManyTake, folderTake: testFolderTake });
 
 // ---- the test Modes: a mode of the host, and a kind drawn by mode ----
 

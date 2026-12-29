@@ -5,7 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { testStateBuild } from '../../test-util.js';
 import { pictureAltRead, pictureAltWrite, pictureIsRow } from './picture-alt.js';
 import { lineLeadGet, pictureAlignSpecGet, pictureFind, pictureListGet, pictureRemoveSpecGet, pictureRowTypedSpecGet, pictureSizeSpecGet } from './picture-edit.js';
-import { fileUploadBeginSpecGet, pictureLeadsLine, pictureUploadBeginSpecGet, pictureUploadEffect, pictureUploadEndSpecGet, pictureUploadField, pictureUploadListGet } from './picture-upload.js';
+import { filePendingBeginSpecGet, pictureLeadsLine, picturePendingBeginSpecGet, picturePendingEffect, picturePendingEndSpecGet, picturePendingField, picturePendingListGet } from './picture-pending.js';
 
 const stateOf = (text, option = {}) => {
   const state = testStateBuild(text, option);
@@ -121,50 +121,50 @@ test('a picture leading its line: alone on it, or right after a list marker', ()
 });
 
 test('a picture on its way: a box at the caret, mapped through the changes, then its text written there', () => {
-  let state = EditorState.create({ doc: 'one two', selection: { anchor: 4 }, extensions: [pictureUploadField] });
-  state = state.update(pictureUploadBeginSpecGet(state, 'u1', { previewUrl: 'blob:x', name: 'p.png' })).state;
-  assert.deepEqual(pictureUploadListGet(state).map(({ id, pos, name }) => ({ id, pos, name })), [{ id: 'u1', pos: 4, name: 'p.png' }]);
+  let state = EditorState.create({ doc: 'one two', selection: { anchor: 4 }, extensions: [picturePendingField] });
+  state = state.update(picturePendingBeginSpecGet(state, 'u1', { previewUrl: 'blob:x', name: 'p.png' })).state;
+  assert.deepEqual(picturePendingListGet(state).map(({ id, pos, name }) => ({ id, pos, name })), [{ id: 'u1', pos: 4, name: 'p.png' }]);
   assert.equal(state.doc.toString(), 'one two', 'nothing written yet');
   // typed at the caret right after the box: the box stays before it
   state = state.update({ changes: { from: 4, insert: 'big ' }, selection: { anchor: 8 } }).state;
-  assert.equal(pictureUploadListGet(state)[0].pos, 4);
+  assert.equal(picturePendingListGet(state)[0].pos, 4);
   // something written before it moves it along
   state = state.update({ changes: { from: 0, insert: '> ' } }).state;
-  assert.equal(pictureUploadListGet(state)[0].pos, 6);
-  const end = pictureUploadEndSpecGet(state, 'u1', '![p](asset:1)');
+  assert.equal(picturePendingListGet(state)[0].pos, 6);
+  const end = picturePendingEndSpecGet(state, 'u1', '![p](asset:1)');
   state = state.update(end).state;
   assert.equal(state.doc.toString(), '> one ![p](asset:1)big two');
-  assert.deepEqual(pictureUploadListGet(state), []);
-  assert.equal(pictureUploadEndSpecGet(state, 'u1', 'x'), null, 'ended once');
+  assert.deepEqual(picturePendingListGet(state), []);
+  assert.equal(picturePendingEndSpecGet(state, 'u1', 'x'), null, 'ended once');
   // a selection is replaced by the box, as typing would; two at once; one that fails
-  let other = EditorState.create({ doc: 'abcdef', selection: { anchor: 1, head: 3 }, extensions: [pictureUploadField] });
-  other = other.update(pictureUploadBeginSpecGet(other, 'a')).state;
+  let other = EditorState.create({ doc: 'abcdef', selection: { anchor: 1, head: 3 }, extensions: [picturePendingField] });
+  other = other.update(picturePendingBeginSpecGet(other, 'a')).state;
   assert.equal(other.doc.toString(), 'adef');
   other = other.update({ selection: { anchor: 4 } }).state;
-  other = other.update(pictureUploadBeginSpecGet(other, 'b')).state;
-  assert.deepEqual(pictureUploadListGet(other).map((one) => one.pos), [1, 4]);
-  other = other.update({ effects: pictureUploadEffect.failSet.of({ id: 'a', message: 'too large' }) }).state;
-  assert.equal(pictureUploadListGet(other)[0].message, 'too large');
+  other = other.update(picturePendingBeginSpecGet(other, 'b')).state;
+  assert.deepEqual(picturePendingListGet(other).map((one) => one.pos), [1, 4]);
+  other = other.update({ effects: picturePendingEffect.failSet.of({ id: 'a', message: 'too large' }) }).state;
+  assert.equal(picturePendingListGet(other)[0].message, 'too large');
   // the caret right after the box goes after the picture written
   other = other.update({ selection: { anchor: 4 } }).state;
-  other = other.update(pictureUploadEndSpecGet(other, 'b', '![b](2)')).state;
+  other = other.update(picturePendingEndSpecGet(other, 'b', '![b](2)')).state;
   assert.equal(other.doc.toString(), 'adef![b](2)');
   assert.equal(other.selection.main.head, 'adef![b](2)'.length);
 });
 
 test('a file of any kind on its way: its label (or its icon) where it will stand, ended by its text', () => {
-  const state = EditorState.create({ doc: 'See ', selection: { anchor: 4 }, extensions: [pictureUploadField] });
-  const spec = fileUploadBeginSpecGet(state, 'upload-f', { name: 'Report.pdf', type: 'application/pdf', size: 52310 });
+  const state = EditorState.create({ doc: 'See ', selection: { anchor: 4 }, extensions: [picturePendingField] });
+  const spec = filePendingBeginSpecGet(state, 'pending-f', { name: 'Report.pdf', type: 'application/pdf', size: 52310 });
   const begun = state.update(spec).state;
-  const [upload] = pictureUploadListGet(begun);
-  assert.equal(upload.kind, 'file');
-  assert.equal(upload.display, 'label');
-  assert.equal(upload.pos, 4);
-  assert.equal(upload.size, 52310);
-  assert.equal(fileUploadBeginSpecGet(state, 'upload-g', { name: 'a.zip', display: 'icon' }).effects.value.display, 'icon');
-  const ended = begun.update(pictureUploadEndSpecGet(begun, 'upload-f', '<FileLink title="Report.pdf" src="asset:w7q3k2b6c5n" />')).state;
+  const [pending] = picturePendingListGet(begun);
+  assert.equal(pending.kind, 'file');
+  assert.equal(pending.display, 'label');
+  assert.equal(pending.pos, 4);
+  assert.equal(pending.size, 52310);
+  assert.equal(filePendingBeginSpecGet(state, 'pending-g', { name: 'a.zip', display: 'icon' }).effects.value.display, 'icon');
+  const ended = begun.update(picturePendingEndSpecGet(begun, 'pending-f', '<FileLink title="Report.pdf" src="asset:w7q3k2b6c5n" />')).state;
   assert.equal(ended.doc.toString(), 'See <FileLink title="Report.pdf" src="asset:w7q3k2b6c5n" />');
-  assert.deepEqual(pictureUploadListGet(ended), []);
+  assert.deepEqual(picturePendingListGet(ended), []);
 });
 
 test('the size of a picture in detail: a draft kept, its proportions followed, written once', async () => {

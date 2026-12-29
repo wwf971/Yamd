@@ -236,6 +236,14 @@
   border-radius: 6px;
 }
 
+/* it shows what the thing holds (isShowing): that takes the height there is, up to its own; the
+   head and the facts stay */
+.lv-float-panel.lv-compact-panel.is-showing { display: flex; flex-direction: column; overflow: hidden; }
+.is-showing > .lv-compact-panel-head { flex: none; }
+.is-showing > .lv-compact-panel-body { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+.is-showing > .lv-compact-panel-body > * { flex: none; }
+.lv-compact-panel-body > .lv-compact-show { display: flex; flex: 0 1 460px; flex-direction: column; min-height: 100px; margin-top: 8px; }
+
 .lv-compact-fact { color: hsl(0, 0%, 46%); font-size: 13px; }
 
 .lv-compact-button {
@@ -269,17 +277,17 @@
   vertical-align: baseline;
 }
 
-/* a file on its way (builtin/picture/picture-upload.js: fileUploadBegin): drawn as its label or its
+/* a file on its way (builtin/picture/picture-pending.js: filePendingBegin): drawn as its label or its
    icon will be, a spinning circle in place of its mark, so nothing moves when it comes */
-.lv-root .lv-file-upload {
+.lv-root .lv-file-pending {
   display: inline-block;
   vertical-align: baseline;
 }
 
-.lv-root .lv-file-upload .lv-compact-label,
-.lv-root .lv-file-upload .lv-compact-icon { cursor: default; }
+.lv-root .lv-file-pending .lv-compact-label,
+.lv-root .lv-file-pending .lv-compact-icon { cursor: default; }
 
-.lv-file-upload-spin {
+.lv-file-pending-spin {
   display: inline-block;
   box-sizing: border-box;
   width: 1em;
@@ -290,17 +298,17 @@
   animation: lv-picture-spin 0.8s linear infinite;
 }
 
-.lv-compact-icon-face .lv-file-upload-spin {
+.lv-compact-icon-face .lv-file-pending-spin {
   width: 26px;
   height: 26px;
   border-width: 2.5px;
 }
 
-.lv-root .lv-file-upload.is-failed .lv-compact-label,
-.lv-root .lv-file-upload.is-failed .lv-compact-icon { border-color: hsl(3, 70%, 62%); }
+.lv-root .lv-file-pending.is-failed .lv-compact-label,
+.lv-root .lv-file-pending.is-failed .lv-compact-icon { border-color: hsl(3, 70%, 62%); }
 
-.lv-root .lv-file-upload.is-failed .lv-compact-sub,
-.lv-root .lv-file-upload.is-failed .lv-compact-icon-sub { color: hsl(3, 70%, 44%); }
+.lv-root .lv-file-pending.is-failed .lv-compact-sub,
+.lv-root .lv-file-pending.is-failed .lv-compact-icon-sub { color: hsl(3, 70%, 44%); }
 
 /* its label or icon opened: the picture in a panel, its bar out of the way */
 .lv-root .lv-picture-frame.is-compact-open > .lv-picture-bar { display: none; }

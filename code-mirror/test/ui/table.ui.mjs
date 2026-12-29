@@ -285,14 +285,14 @@ export const checkList = [
   },
   {
     id: 'table-15',
-    title: 'the bar of a table: View, Cells, Grid, Remove and Width, no Source; each answers a press',
+    title: 'the bar of a table: View, Cells, Grid, Remove, Width and Header, no Source; each answers a press',
     async run(helper) {
       await helper.textSet(TEXT);
       const table = await helper.box('.lv-table');
       await helper.page.mouse.move(table.left + 4, table.top + 4);
       await helper.wait(200);
       const labelList = await helper.page.evaluate((paper) => [...document.querySelector(`${paper} .lv-comp-bar`).querySelectorAll('.lv-comp-bar-seg-item, .lv-comp-bar-button')].map((el) => el.textContent), PAPER);
-      expect(JSON.stringify(labelList) === JSON.stringify(['View', 'Cells', 'Grid', 'Remove', 'Width']), `the bar: ${labelList.join(', ')}`);
+      expect(JSON.stringify(labelList) === JSON.stringify(['View', 'Cells', 'Grid', 'Remove', 'Width', 'Header']), `the bar: ${labelList.join(', ')}`);
       // each is pressed as the author presses it, the table read (its bar beside it)
       await barPress(helper, 'Grid');
       expect((await tableClass(helper.page)).includes('is-grid'), `Grid pressed: the mode Grid (the class: ${JSON.stringify(await tableClass(helper.page))}, the caret: ${(await helper.caret()).head})`);
@@ -685,6 +685,74 @@ export const checkList = [
       await page.mouse.move(cell.x, cell.y);
       await helper.wait(120);
       expect(!(await helper.box('.lv-table-handle')) && !(await helper.box('.lv-table-edge')), 'only read: nothing to arrange it with');
+    },
+  },
+  {
+    id: 'table-32',
+    title: 'a table scrolls only where its columns need more than there is: edited, read, in an item, of any width, with the pointer on it, no scrollbar',
+    async run(helper) {
+      const { page } = helper;
+      // how much wider what is in the table's own scroller is than that
+      const over = () => page.evaluate((paper) => { const el = document.querySelector(`${paper} .lv-table-scroll`); return el.scrollWidth - el.clientWidth; }, PAPER);
+      const CJK = '| Column 1 | Column 2 |\n| --- | --- |\n| 先序遍历 preorder | root + 左树 + 右树 |\n| 中序遍历 inorder | 左树 + root + 右树 |';
+      const inItem = (table) => `- a\n  - ${table.split('\n').join('\n    ')}\n- b\n`;
+      const caseList = [CJK, inItem(CJK), '| a | b |\n| - | - |\n| 1 | 2 |', `<!--renderComp=Table,width=full-->\n${CJK}`, `<!--renderComp=Table,width=301-->\n${CJK}`, `<!--renderComp=Table,cols=101 77.5-->\n${CJK}`, `<!--renderComp=Table,header=none-->\n${CJK}`];
+      for (const mode of ['Edit', 'View']) {
+        await benchSet(helper, mode);
+        for (const text of caseList) {
+          await helper.textSet(`${text}\n\nafter\n`);
+          expect((await over()) === 0, `${mode}: ${JSON.stringify(text.slice(0, 50))}: ${await over()} px too wide`);
+          for (const [row, col] of [[0, 0], [1, 1]]) {
+            const at = center(await cellBox(helper, row, col));
+            await page.mouse.move(at.x, at.y);
+            await helper.wait(80);
+            expect((await over()) === 0, `${mode}, the pointer on ${row}/${col}: ${JSON.stringify(text.slice(0, 50))}: ${await over()} px too wide`);
+          }
+        }
+        await helper.textSet(`<!--renderComp=Table,cols=900 900-->\n${CJK}\n\nafter\n`);
+        expect((await over()) > 900, `${mode}: columns that need more scroll in the table: ${await over()}`);
+      }
+    },
+  },
+  {
+    id: 'table-33',
+    title: 'Header in the bar: the first row a header or a row like the others, marked while it is; a header nobody wrote in goes; an edit open stays open; one undo',
+    async run(helper) {
+      const { page } = helper;
+      const HEAD = '<!--renderComp=Table,header=none-->\n';
+      const headerCells = () => page.evaluate((paper) => document.querySelectorAll(`${paper} .lv-table th`).length, PAPER);
+      const button = () => page.locator(`${PAPER} .lv-table-header-button`).first();
+      const text = `text\n\n${ABC}\n\nafter\n`;
+      await helper.textSet(text);
+      const height = (await helper.box('.lv-table')).height;
+      await cellPress(helper, 1, 0);
+      expect((await button().getAttribute('aria-pressed')) === 'true' && (await headerCells()) === 3, 'a table has a header: the button marked');
+      await barPress(helper, 'Header');
+      expect((await textOf(helper)) === HEAD + ABC, `without one, all its rows there: ${await textOf(helper)}`);
+      expect((await headerCells()) === 0 && (await cellCount(page)) === 9 && (await button().getAttribute('aria-pressed')) === 'false', 'its first row a row like the others, the button not marked');
+      expect((await fieldCell(page)) === '1/0' && near((await helper.box('.lv-table')).height, height, 1), 'the cell typed in still open, nothing moved');
+      await helper.type('x');
+      expect((await textOf(helper)).includes('| x | 2 | 3 |') && (await textOf(helper)).startsWith(HEAD), `typed on, and it stays without one: ${await textOf(helper)}`);
+      await barPress(helper, 'Header');
+      expect((await textOf(helper)) === ABC.replace('| 1 |', '| x |') && (await headerCells()) === 3 && (await fieldCell(page)) === '1/0', `its first row the header again, the cell still open: ${await textOf(helper)}`);
+      // the handles name no header where there is none, and a row goes first as any other
+      await helper.textSet(`text\n\n${HEAD}${ABC}\n\nafter\n`);
+      const from = await handleGet(helper, 'row', 2, 1);
+      const seen = await dragSee(helper, from, { x: from.x + 4, y: (await cellBox(helper, 0, 0)).top - 2 });
+      expect(seen.name === 'Row 3: 4' && seen.note === '' && (await textOf(helper)).startsWith(`${HEAD}| 4 | 5 | 6 |`), `a row put first: ${JSON.stringify(seen)} ${await textOf(helper)}`);
+      // the header a new table has, nobody wrote in it: it goes. One step of undo
+      const fresh = 'text\n\n| Column 1 | Column 2 |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n\nafter\n';
+      await helper.textSet(fresh);
+      await cellPress(helper, 2, 1);
+      await barPress(helper, 'Header');
+      expect((await textOf(helper)) === `${HEAD}| 1 | 2 |\n| --- | --- |\n| 3 | 4 |` && (await fieldCell(page)) === '1/1', `the header gone, the same cell typed in: ${await textOf(helper)} ${await fieldCell(page)}`);
+      await helper.key('Escape');
+      await helper.key('ControlOrMeta+z');
+      expect((await helper.text()) === fresh, `one step of undo: ${await helper.text()}`);
+      // only read: drawn so, and no button
+      await helper.textSet(`text\n\n${HEAD}${ABC}\n\nafter\n`);
+      await benchSet(helper, 'View');
+      expect((await headerCells()) === 0 && (await button().count()) === 0, 'only read: without a header, nothing to press');
     },
   },
 ];

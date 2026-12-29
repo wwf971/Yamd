@@ -5,7 +5,7 @@
 //     { compName ('': a picture or a link), src, name, view, viewList, link?, comp?, props?, textOf? }
 //        viewList   [{ name, label, description, text }]: the ways it may be shown, each with
 //                   what the cell holds then. view: the one it is in
-//        link       { href, words }: it is one link and nothing else (drawn by the kind of the link as its
+//        link       { href, words, title }: it is one link and nothing else (drawn by the kind of the link as its
 //                   tile: core/text-place.js boxAloneIs)
 //        comp, props, textOf(props)   a component: its definition, what its tag says, and what the cell
 //                   holds when its tag says something else (one the grid draws itself: isLiveInBox)
@@ -52,11 +52,12 @@ export function cellThingGet(text, { compByName, format = 'mdx' } = {}) {
 
 // a cell that is one link and nothing else: { href, words }, or null. [words](address), with or without a title
 // after its address; the words in plain letters (a link in a cell takes no style). A picture is none
-const LINK_ALONE = /^\[((?:[^\[\]\\]|\\.)+)\]\(\s*(<[^<>\n]*>|[^\s()<>]+)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)$/;
+const LINK_ALONE = /^\[((?:[^\[\]\\]|\\.)+)\]\(\s*(<[^<>\n]*>|[^\s()<>]+)(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$/;
 
+// title: what stands after its address, between quotes ('': nothing). What it says is its kind's
 export function cellLinkGet(text) {
   const match = LINK_ALONE.exec(String(text ?? '').trim());
   if (!match) return null;
   const href = match[2].replace(/^<|>$/g, '');
-  return href ? { href, words: lineTextWordsGet(match[1]) } : null;
+  return href ? { href, words: lineTextWordsGet(match[1]), title: match[3] ?? match[4] ?? '' } : null;
 }

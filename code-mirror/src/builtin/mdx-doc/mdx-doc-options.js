@@ -9,11 +9,14 @@
 import { VIEW_DEF, VIEW_ICON } from '../../comp/compact-view.js';
 import { slashActionDefine, slashEffect } from '../../slash/slash-grammar.js';
 import { jsxTagWrite } from '../../syntax/jsx-scan.js';
-import { MDX_BLOCK, MDX_DOC, MDX_DOC_EDIT_TEXT, MDX_DOC_VIEW_FULL, mdxDocForm, mdxDocPropDefineList } from './mdx-doc-form.js';
+import {
+  MDX_BLOCK, MDX_DOC, MDX_DOC_EDIT_TEXT, MDX_DOC_VIEW_FULL, mdxBlockPropDefineList, mdxDocForm, mdxDocPropDefineList, mdxDocTextRead, mdxDocTextTitleShown, mdxDocTitleShownIs,
+  mdxDocTitleShownProps,
+} from './mdx-doc-form.js';
 import { mdxDocListExtension } from './mdx-doc-list.js';
 
 // how it is written (mdx-doc-form.js), under the names this file has always given them
-export { MDX_BLOCK, MDX_DOC, MDX_DOC_EDIT_TEXT, MDX_DOC_VIEW_FULL, mdxDocForm, mdxDocPropDefineList };
+export { MDX_BLOCK, MDX_DOC, MDX_DOC_EDIT_TEXT, MDX_DOC_VIEW_FULL, mdxDocForm, mdxDocPropDefineList, mdxDocTextRead, mdxDocTextTitleShown, mdxDocTitleShownIs, mdxDocTitleShownProps };
 
 export const mdxDocOptions = Object.freeze({
   label: 'MDX block',
@@ -64,7 +67,7 @@ export const mdxBlockOptions = Object.freeze({
   isLiveInBox: true,
   // a document of its own: written in a line, it reads as a block of its own
   isBlockLike: true,
-  propDefineList: mdxDocPropDefineList,
+  propDefineList: mdxBlockPropDefineList,
   // no source to open: its text is typed in its panel, never as a string of JSON
   editModeList: [{ name: MDX_DOC_EDIT_TEXT, label: 'Text', isInBar: false }],
   isNewEdited: true,
@@ -81,6 +84,7 @@ export const mdxBlockSlashAction = slashActionDefine({
   description: mdxDocOptions.description,
   // offered in a field of one line too: there it puts what stands in a line
   isInLine: true,
+  isBlockLike: true,
   isOffered: (context) => (context.isOneLine === true
     ? context.format === 'mdx' && Boolean(context.config?.compByName?.[MDX_BLOCK])
     : Boolean(context.config?.compByName?.[MDX_DOC])),

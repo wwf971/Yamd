@@ -2,7 +2,7 @@
 // where, what is followed. What one is called, what is followed, a new one:
 // test/behavior/url-link.test.js
 import { copiedList, copyWatch } from './copy-value.ui.mjs';
-import { benchSet, expect } from './ui-helper.mjs';
+import { benchSet, expect, wordsField } from './ui-helper.mjs';
 
 const PAPER = '.cmt-paper:not(.cmt-paper-source)';
 const TEXT = 'A <UrlLink title="React docs" url="https://react.dev" /> link, <UrlLink url="https://www.wikipedia.org/" /> and <UrlLink /> and <UrlLink title="bad" url="javascript:alert(1)" />.\n\n<UrlLink title="Ref" url="https://codemirror.net/" view="expanded" />\n\nafter\n';
@@ -42,7 +42,7 @@ async function elementPress(helper, selector, { modifier } = {}) {
 // the panel of a label: its two fields and its words, or null
 const panelRead = (helper) => helper.page.evaluate(() => {
   const el = document.querySelector('.lv-label-panel');
-  return el ? { text: el.textContent, title: el.querySelector('input.is-title')?.value, url: el.querySelector('input.is-url')?.value } : null;
+  return el ? { text: el.textContent, title: el.querySelector('.lv-label-input.is-title') ? (el.querySelector('.is-words > .lv-label-input-size:not(.is-empty)')?.textContent ?? '') : undefined, url: el.querySelector('input.is-url')?.value } : null;
 });
 
 export const checkList = [
@@ -116,7 +116,7 @@ export const checkList = [
       await elementPress(helper, address, { modifier: 'Meta' });
       expect((await followedList(helper)).length === 1, 'Ctrl or Cmd + press: followed');
       await elementPress(helper, address);
-      expect((await followedList(helper)).length === 1 && (await helper.page.locator(`${PAPER} .lv-label-box input`).count()) === 2, 'a press while edited: not followed, typed instead');
+      expect((await followedList(helper)).length === 1 && (await helper.page.locator(`${PAPER} .lv-label-box .lv-label-input`).count()) === 2, 'a press while edited: not followed, typed instead');
       await helper.key('Escape');
       await benchSet(helper, 'View');
       await elementPress(helper, address);
@@ -198,10 +198,10 @@ export const checkList = [
       await helper.textSet(TEXT);
       await followWatch(helper);
       await chipPress(helper, 'React docs');
-      await helper.page.locator('.lv-label-panel input.is-title').click();
-      await helper.page.locator('.lv-label-panel input.is-title').fill('React');
+      await wordsField(helper.page, '.lv-label-panel .lv-label-input.is-title').click();
+      await wordsField(helper.page, '.lv-label-panel .lv-label-input.is-title').fill('React');
       expect((await helper.text()) === TEXT, 'nothing written while it is typed');
-      await helper.page.locator('.lv-label-panel input.is-title').press('Enter');
+      await wordsField(helper.page, '.lv-label-panel .lv-label-input.is-title').press('Enter');
       await helper.wait(200);
       expect((await helper.text()) === TEXT.replace('title="React docs"', 'title="React"') && (await panelRead(helper)) === null, `written, the panel closed: ${await helper.text()}`);
       await helper.key('Meta+z');
@@ -231,7 +231,7 @@ export const checkList = [
       const after = (await helper.rowList()).find((row) => row.text === 'after').top;
       await elementPress(helper, `${PAPER} .lv-label-head-title`);
       await helper.wait(100);
-      expect((await helper.page.evaluate(() => document.activeElement?.className)) === 'lv-label-input is-title', 'its title typed');
+      expect((await helper.page.evaluate(() => Boolean(document.activeElement?.closest('.lv-label-input.is-title')))), 'its title typed');
       const now = await helper.box('.lv-label-box');
       expect(Math.abs(now.height - box.height) < 0.6 && Math.abs(now.width - box.width) < 0.6, `as large as before: ${box.width}x${box.height}, ${now.width}x${now.height}`);
       expect(Math.abs((await helper.rowList()).find((row) => row.text === 'after').top - after) < 0.6, 'what follows did not move');
@@ -262,7 +262,7 @@ export const checkList = [
       const line = await page.evaluate(() => {
         const panel = document.querySelector('.lv-label-panel');
         const left = (selector) => panel.querySelector(selector).getBoundingClientRect().left;
-        return { title: left('input.is-title'), address: left('input.is-url'), height: panel.getBoundingClientRect().height, buttonList: [...panel.querySelectorAll('.lv-label-button')].map((el) => { const rect = el.getBoundingClientRect(); return `${rect.left}:${rect.width}`; }) };
+        return { title: left('.lv-label-input.is-title'), address: left('input.is-url'), height: panel.getBoundingClientRect().height, buttonList: [...panel.querySelectorAll('.lv-label-button')].map((el) => { const rect = el.getBoundingClientRect(); return `${rect.left}:${rect.width}`; }) };
       });
       expect(Math.abs(line.title - line.address) < 0.1 && line.buttonList.length === 2 && line.buttonList[0] === line.buttonList[1], `one edge: ${JSON.stringify(line)}`);
       expect(line.height < 76, `two lines close together: ${line.height}`);

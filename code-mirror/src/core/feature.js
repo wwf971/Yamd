@@ -16,6 +16,8 @@
 //                         switch in the bar of a thing (comp/comp-tool.js compToolFacet)
 //     boxToolList,        its buttons on a thing that stands alone in a box, a cell of a grid
 //                         (comp/box-tool.js)
+//     boxModeList,        what it adds to the things an empty box is offered to hold, each by a name
+//                         (builtin/grid/grid-cell-mode.js)
 //     data,               what it keeps for itself (what its host gave it): read back by its
 //                         own code with featureDataGet(liveConfig, name)
 //   })
@@ -31,6 +33,7 @@ export function featureDefine(options) {
     slashActionList: Object.freeze([...(options.slashActionList || [])]),
     editorExtension: options.editorExtension || [],
     boxToolList: Object.freeze([...(options.boxToolList || [])]),
+    boxModeList: Object.freeze([...(options.boxModeList || [])]),
     data: options.data ?? null,
   });
 }

@@ -38,14 +38,16 @@ A style is bold, italic, underline, strikethrough, highlight, code or a link in 
 | --- | --- | --- | --- | --- |
 | style-14 | the caret at the end of styled text (at the start of it) | types | what is typed has the style (has not): it is like what is left of it | browser |
 | style-15 | the caret at the end of bold text (italic, struck, highlighted) | types a space | no mark shows; the style stays pending (Bold pressed), and the next letter goes on the bold text; the caret moved away instead, the space stays a plain space after it | node, browser |
-| style-16 | the caret right after the closing marks of styled text that ends in a sign, as `**2/**` | types `2` | it goes inside: `**2/2**`, all of it bold, no mark shown. Where the marks hold (`**bold**`), typed where it is, plain. A mark that closes the style, typed (the second `*` of `**two**`): the caret after it | node, browser |
+| style-16 | the caret right after the closing marks of styled text that ends in a sign, as `**2/**` | types `2` | it goes inside: `**2/2**`, all of it bold, no mark shown. Where the marks hold (`**bold**`), typed where it is, plain. A mark that closes the style, typed (the second `*` of `**two**`): the caret after it. The backquote that closes code whose words read as styled text until then (`` `__init__` ``, `` `**kwargs**` ``): where it is typed, all of it code | node, browser |
 | style-17 | the caret at the end of bold text | types `/` | the slash menu opens, as it does after plain text | browser |
 
 ## The caret and deleting
 
 | id | when | the author | then | checked by |
 | --- | --- | --- | --- | --- |
-| style-18 | a line with styled text | presses Left or Right | the caret moves one letter on the screen each press, over hidden marks in one step, never standing still | browser |
+| style-18 | a line with styled text | presses Left or Right | the caret moves one letter on the screen each press, over hidden marks in one step, never standing still (at each end of code, one press more: style-27, style-28) | browser |
+| style-27 | the caret at the end of code in a line, also where the line ends | presses Right; types; presses Left | the caret right after the code, seen past its edge, with no bar; what is typed there is plain. Left: at its end again, seen inside the edge, where what is typed is code. Up, Down and End put it at the end of the code, inside; Shift + Right selects the next letter | browser |
+| style-28 | code in a line, also where the line or the item starts with it | presses Left at its first letter, or Right right before it; presses the mouse inside its edge, or beside it, at either end; types | the start has two places as the end has: inside the edge, before the first letter, where what is typed is code, and before the code, where it is plain; each seen where it is. A press inside the edge lands inside, one beside it outside, at both ends. Up, Down and Home put the caret before the code | browser |
 | style-19 | the caret beside the marks of styled text, or a selection taking part of them | presses Backspace or Delete | a letter goes, never a mark on its own: the marks left always close the style | node, browser |
 | style-20 | one letter of styled text left | deletes it | its marks go with it: no empty `****` left | node, browser |
 
@@ -66,6 +68,7 @@ The author's words when the rules were made (2026-12-16):
 - style-8, style-9: "if i select some text, i want to be able to use keyboard shortcuts to add/remove styles(yes, i think styles should be able to be stacked right?) for example. ctrl+b would be the default to toggle bold state for selected content, ctrl+u for underline etc."
 - style-15: "i set the char bold, and i then typed space, i see the asterisks being shown. this is not correct ui behaivor".
 - style-16: "in this situation, if i type 2 again, i go into the second image's malformed state" (bold `2/` in a cell of a table, then `2`: the text was `**2/**2`, its marks shown).
+- style-16, the backquote: found with style-27, typing its example by hand: `` `__repr`__ `` was written.
 - style-17: found with style-16, when the author asked "i want to have slash autocomplete inside cell too": the menu had not opened at the end of bold text.
 - style-22: "if the caret is at beginning of a title as shown in pasted image, pressing [Backspace], which removes previous empty line, will also make the title lose its style" (the author wrote Esc; Backspace is the key that removes a line).
 - style-23: "when the caret is at beginning of a title, pressing Enter makes it lose style. avoid this. only when caret is in the middle, should we break it into two parts, with the latter parts lose style (already implemented)".
@@ -75,3 +78,5 @@ The author's words when the rules were made (2026-12-16):
 - style-24: not asked for: found with the MDX block: Enter at the end of bold text in an item left `- **two` and `- **`, the stars shown.
 - style-25: "i don't want a link to be able to have text styles", with a picture of a link half in italics (2026-12-22).
 - style-26: "when clicking in area below the last line, i should be able to have caret put onto the last line, based on click position" (2026-12-22). It was put at the end of the text.
+- style-27: "when caret is at rightmost of an inline code, i cannot make the caret go outside the inline code by pressing right arrow. it always stay inside the inline code", with a picture of an item that is code alone (2026-12-29). Code alone has the place after it, among the styles: it is drawn with an edge, so inside it and after it are seen apart; bold text is left by its key (style-11). A browser draws both places at the edge, so the editor draws the caret there.
+- style-28: "the caret cannot be put at a position that is at beginning of a inline code, but still within the inline code. everything i try to place my caret there, and type something at beginning f the inline code(still inside the inline code) that text gets typed outside the inline code" (2026-12-29). A press at either end goes by the edge: a choice made with it (before, a press right of code at the end of a line landed inside).

@@ -16,10 +16,23 @@ It is a fenced block whose info says **`doc`** after its language (`mdx`, or `md
 
 | option | what it says |
 | --- | --- |
-| `title` | its title line: a line of its own at the top, a rule under it; the name of its label. Without one there is no such line |
+| `title` | its title line: a line of its own at the top, a rule under it; the name of its label. Without one there is no such line; `title=""` is a line with no words in it yet |
+| `untitled` | no title line, though it has a title: the words are kept, and name it as a label ([Its title](#its-title)) |
 | `view` | `label` (its title in the line) or `icon` (a tile: its title, how many lines it holds): a press opens the document in a panel under it, typed there. Both stand in the line of the text beside it ([A block in the line](../../../doc/kind.md#a-block-in-the-line)). In full is the default |
 
 It stands in Markdown documents too. The slash puts one at the caret, the caret in it: `/mdx`, also `/doc`, `/embed`. In a list item it is an element of the item, at its text.
+
+<a id="its-title"></a>
+## Its title
+
+A panel stands with a title line over its text, or without one. **A new one has none.** The switch **Title** of its bar says which it is and changes it:
+
+- **On**: the line is there, its words typed at once. It stays while it is empty (*Title*, dimmed, in its place; nothing of it where the document is only read).
+- **Off**: the line goes. Its words are kept (`untitled`): they name the panel as a label or an icon, and are there again when the line is.
+
+Who has the text of a panel and no editor of it reads and changes the same with `mdxDocTextRead`, `mdxDocTitleShownIs`, `mdxDocTextTitleShown(text, isShown)`.
+
+**Typed, its letters stay where they are.** A title may hold digits, Japanese and Chinese, each in fonts of its own ([The fonts of Chinese, Japanese and Korean](../../../doc/text-lang.md)). A field of the browser is set in one font, so the letters of the others were drawn wider, narrower or heavier the moment it opened. A title, as every name typed where it stands (`comp/TextInPlace.js`), is typed in a small editor of plain words (`comp/words-view.js`), which marks the runs as the text at rest does and breaks its rows at the same places.
 
 <a id="written-in-one-line"></a>
 ## Written in one line
@@ -54,7 +67,7 @@ It is typed where it stands, always: it is an editor of the same config (`config
 - **Files** pasted or dropped on it, and things dragged in it, stay in it. A thing is not dragged from it into the text around it: a drag is one change of one text ([Dragging things](../../../doc/drag.md#limits)).
 - **A link** followed in it is told to the host of the document around it.
 - **Undo** in it takes back what was typed in it; undo in the text around it takes back the same changes, seen from there.
-- **Its title** is typed where it stands, as the name at the top of a panel is: press it; Enter or leaving it gives it, Escape drops it. A press beside its words, on the same row, puts the caret at the start of the text.
+- **[Its title](#its-title)** is typed where it stands, as the name at the top of a panel is: press it, the caret is where it was pressed; Enter or leaving it gives it, Escape drops it. A press beside its words, on the same row, puts the caret at the start of the text.
 - The block is moved by its grip, and taken away whole: **Remove**, or Backspace right after it.
 
 ## A list element as a panel
@@ -87,7 +100,7 @@ In a Markdown document the block is one of Markdown (```` ```md doc ````): its t
 
 | file | what it holds |
 | --- | --- |
-| `mdx-doc-form.js` | how it is written: its names, its properties, the fence read and written |
+| `mdx-doc-form.js` | how it is written: its names, its properties, the fence read and written; its title line, shown or not |
 | `mdx-doc-options.js` | the same block written in one line (its tag), the definitions of both and `/mdx`, without React; the definition brings the entry of the right-click menu to the editor (`editorExtension`) |
 | `MdxDocComp.jsx`, `mdx-doc.css` | the component |
 | `mdx-doc-list.js` | a list element turned into one, and back; its entry of the right-click menu, in the editor where the component is in its config |

@@ -20,7 +20,7 @@ The characters a language has alone are worked out from the character sets of th
 
 - **The fonts** are in `LiveEditor.css`, macOS first, then Windows, then Noto, and **as heavy as each other** ([below](#one-weight)). A host gives others on its root element: `--lv-font-ja`, `--lv-font-zh-hans`, `--lv-font-zh-hant`, `--lv-font-ko`. Latin letters are in no run: they keep the host's font.
 - **While an input method composes**, the marks stay as they are and only go along with the text: a mark put around what is being composed would take it from the input method. They are read again a moment after it is done (an update of its own: the editor may make none).
-- **What a component draws itself** (a name, a plain cell) goes through `langTextOf(text, config.langNear)` (`comp/LangText.js`). A part used by many components (a label, a panel, a field for a name) asks `useLangNear()`. Both are the language of the place the component stands at (`langNearGet`).
+- **What a component draws itself** (a name, a plain cell) goes through `langTextOf(text, config.langNear)` (`comp/LangText.js`). A part used by many components (a label, a panel, a field for a name) asks `useLangNear()`. A name is typed in an editor of plain words that marks the same runs (`comp/words-view.js`): a field of the browser has one font for all of them. Both are the language of the place the component stands at (`langNearGet`).
 - **A host** sets names of its own in one language with `textLangOf(name)`.
 
 <a id="one-weight"></a>

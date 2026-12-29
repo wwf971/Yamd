@@ -1,7 +1,10 @@
 // The rules of grids on the page (code-mirror/doc/behavior/grid.md). What its
 // source becomes: test/behavior/grid.test.js
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { number, propertiesOpen } from './properties.ui.mjs';
-import { benchSet, expect, near } from './ui-helper.mjs';
+import { benchSet, expect, near, wordsField } from './ui-helper.mjs';
 
 const PAPER = '.cmt-paper:not(.cmt-paper-source)';
 const svgOf = (width, height) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#8ab"/></svg>`)}`;
@@ -21,6 +24,35 @@ const chosenGet = (helper) => helper.page.evaluate((paper) => { const el = docum
 const fieldIndexGet = (helper) => helper.page.evaluate((paper) => { const el = document.querySelector(`${paper} .lv-grid-cell.is-field`); return el && document.activeElement?.closest('.lv-grid-field') ? Number(el.dataset.index) : null; }, PAPER);
 const textUntil = (helper, source) => helper.page.waitForFunction((value) => new RegExp(value).test(window.cmtView.state.doc.toString()), source, { timeout: 8000 });
 const imageDrawn = (helper, index) => helper.page.waitForFunction(([paper, at]) => [...document.querySelectorAll(`${paper} .lv-grid > [data-index="${at}"] img`)].some((image) => image.naturalWidth > 1 && !image.className), [PAPER, index], { timeout: 8000 });
+
+// the bench of the test What a host adds: its config has a feature of the test page, and a host that takes a folder whole
+async function hostBenchOpen(helper) {
+  await helper.page.locator('.side-list-item-label', { hasText: /^What a host adds$/ }).first().click();
+  await helper.page.waitForSelector(`${PAPER} .cmt-held .cm-content`, { timeout: 30000 });
+  await helper.wait(300);
+}
+// a folder of this machine with files in it and in a folder inside it -> where it lies
+async function folderMake(name) {
+  const dir = path.join(await mkdtemp(path.join(os.tmpdir(), 'yamd-ui-')), name);
+  await mkdir(path.join(dir, 'day 1'), { recursive: true });
+  await writeFile(path.join(dir, 'plan.txt'), 'plan');
+  await writeFile(path.join(dir, 'day 1', 'walk.md'), 'walk');
+  return dir;
+}
+// the list of what a cell may hold, opened by the word at its top right -> [[label, checked, disabled]]
+async function modeListOpen(helper, index) {
+  await cell(helper, index).hover();
+  await cell(helper, index).locator('.lv-grid-mode').click();
+  await helper.page.waitForSelector('.lv-view-menu-item');
+  return helper.page.locator('.lv-view-menu-item').evaluateAll((list) => list.map((el) => [el.querySelector('.lv-view-menu-label').textContent, el.getAttribute('aria-checked'), el.getAttribute('aria-disabled')]));
+}
+// the folder chosen for an empty cell: its mode Folder
+async function folderChoose(helper, index, dir) {
+  await cell(helper, index).hover();
+  await modeListOpen(helper, index);
+  const [chooser] = await Promise.all([helper.page.waitForEvent('filechooser'), helper.page.locator('.lv-view-menu-item', { hasText: /^Folder/ }).click()]);
+  await chooser.setFiles(dir);
+}
 
 // pictures of a size, given where the focus is, or dropped at a point
 export const filesGive = (helper, list, at = null) => helper.page.evaluate(async ([fileList, point]) => {
@@ -61,13 +93,13 @@ export const checkList = [
   },
   {
     id: 'grid-2',
-    title: '/grid: three by three in the line, its first cell open; /grid 5x6: five columns, six rows; not in Markdown',
+    title: '/grid: three columns and two rows in the line, its first cell open; /grid 5x6: five columns, six rows; not in Markdown',
     async run(helper) {
       await helper.textSet('here \n');
       await helper.caretAt('here ', 5);
       await helper.type('/grid');
       await helper.key('Enter');
-      expect((await helper.text()).startsWith('here <Grid columns={3} rows={3}></Grid>'), `the text: ${await helper.text()}`);
+      expect((await helper.text()).startsWith('here <Grid columns={3} rows={2}></Grid>'), `the text: ${await helper.text()}`);
       expect((await fieldIndexGet(helper)) === 0, 'the first cell typed in');
       await helper.type('one');
       await helper.key('Enter');
@@ -299,7 +331,8 @@ export const checkList = [
         await helper.key('Tab');
         await helper.wait(200);
         // (without the button that empties it)
-        const left = (await cell(helper, 1).innerText()).replace(/\s*×$/, '').trim();
+        // (its words, without the buttons of the cell: what it is, in a word, and its cross)
+        const left = (await cell(helper, 1).evaluate((el) => { const copy = el.cloneNode(true); copy.querySelector('.lv-grid-tools')?.remove(); return copy.textContent; })).trim();
         expect(left === shown, `left: ${JSON.stringify(left)}`);
       }
     },
@@ -386,8 +419,9 @@ export const checkList = [
       expect((await panel.count()) === 1 && (await panel.locator('li, .lv-li, .cm-line').filter({ hasText: 'two' }).count()) > 0, 'the panel stays open while it is typed in');
       expect((await cell(helper, 0).locator('.lv-compact-icon-sub').innerText()).trim() === '4 lines', 'its tile says so');
       // its title, typed where it stands
-      await panel.locator('input.is-name').fill('Renamed');
-      await panel.locator('input.is-name').press('Enter');
+      const nameField = wordsField(helper.page, '.lv-compact-panel .lv-label-input.is-name');
+      await nameField.fill('Renamed');
+      await nameField.press('Enter');
       await helper.wait(200);
       expect((await helper.text()).includes('<li><MdxBlock title="Renamed" text={"## Inner') && (await cell(helper, 0).locator('.lv-compact-icon-name').innerText()).trim() === 'Renamed', `its title: ${(await helper.text()).slice(0, 80)}`);
       // Escape in its document closes the panel
@@ -416,7 +450,125 @@ export const checkList = [
       await benchSet(helper, 'View');
       await cell(helper, 0).locator('.lv-compact-icon').click();
       await helper.wait(400);
-      expect((await drawn()) === 'Inner words' && (await panel.locator('[contenteditable="true"]').count()) === 0 && (await panel.locator('input.is-name').count()) === 0, `only read: ${await drawn()}`);
+      expect((await drawn()) === 'Inner words' && (await panel.locator('[contenteditable="true"]').count()) === 0 && (await panel.locator('.lv-label-input').count()) === 0, `only read: ${await drawn()}`);
+    },
+  },
+  {
+    id: 'grid-16',
+    title: 'an empty cell offers a folder of the computer where the host takes one whole: chosen, it is on its way in the cell, then what the host wrote for it is the cell, one thing; refused, why is said a moment and the cell stays empty; no host that takes folders: no button',
+    async run(helper) {
+      await helper.textSet(gridOf('columns={2} rows={1}', ['words', '']));
+      const plain = await modeListOpen(helper, 1);
+      expect(plain.some((one) => one[0] === 'File') && !plain.some((one) => one[0] === 'Folder'), `no host that takes folders: files alone are chosen: ${JSON.stringify(plain)}`);
+      await helper.key('Escape');
+      await hostBenchOpen(helper);
+      await helper.textSet(gridOf('columns={2} rows={1}', ['words', '']));
+      await folderChoose(helper, 1, await folderMake('Trip'));
+      await helper.wait(60);
+      expect((await cell(helper, 1).locator('[aria-busy="true"]').count()) === 1 && (await cell(helper, 1).innerText()).includes('Trip'), `on its way in the cell: ${await cell(helper, 1).innerText()}`);
+      await textUntil(helper, 'the folder Trip');
+      expect((await helper.text()).startsWith('<Grid columns={2} rows={1}><li>words</li><li>**the folder Trip: day 1/walk.md, plan.txt**</li></Grid>'), `one thing in the cell, every file by its way: ${(await helper.text()).slice(0, 140)}`);
+      // refused: said in the cell a moment, nothing written
+      const before = gridOf('columns={2} rows={1}', ['words', '']);
+      await helper.textSet(before);
+      await folderChoose(helper, 1, await folderMake('refuse this'));
+      await helper.page.waitForFunction((paper) => /takes no folder/.test(document.querySelector(`${paper} .lv-grid > [data-index="1"]`)?.textContent ?? ''), PAPER, { timeout: 4000 });
+      expect((await helper.text()) === before, `nothing written: ${(await helper.text()).slice(0, 80)}`);
+    },
+  },
+  {
+    id: 'grid-17',
+    title: 'a button of a feature that is a choice among a few: its list opens under it, the one it is at marked, one that cannot be chosen greyed and saying why; the one chosen is what the feature writes into the cell',
+    async run(helper) {
+      await hostBenchOpen(helper);
+      await helper.textSet(gridOf('columns={2} rows={1}', ['[Docs](https://react.dev)', 'words']));
+      const listOpen = async () => {
+        await cell(helper, 0).hover();
+        await cell(helper, 0).locator('[aria-label="How its words are written"]').click();
+        await helper.page.waitForSelector('.lv-view-menu-item');
+        return helper.page.locator('.lv-view-menu-item').evaluateAll((list) => list.map((el) => [el.querySelector('.lv-view-menu-label').textContent, el.getAttribute('aria-checked'), el.getAttribute('aria-disabled'), el.title]));
+      };
+      const list = await listOpen();
+      expect(JSON.stringify(list) === JSON.stringify([['As typed', 'true', null, ''], ['In capitals', 'false', null, ''], ['Mirrored', 'false', 'true', 'Nobody reads that.']]), `its list: ${JSON.stringify(list)}`);
+      // one that cannot be chosen: nothing happens, the list stays
+      await helper.page.locator('.lv-view-menu-item', { hasText: 'Mirrored' }).click({ force: true });
+      await helper.wait(200);
+      expect((await helper.page.locator('.lv-view-menu-item').count()) === 3 && (await helper.text()).includes('[Docs](https://react.dev)'), 'one that cannot be chosen is not');
+      await helper.page.locator('.lv-view-menu-item', { hasText: 'In capitals' }).click();
+      await textUntil(helper, 'DOCS');
+      expect((await helper.text()).startsWith('<Grid columns={2} rows={1}><li>[DOCS](https://react.dev)</li><li>words</li></Grid>') && (await helper.page.locator('.lv-view-menu-item').count()) === 0, `written by the feature: ${(await helper.text()).slice(0, 90)}`);
+      expect((await listOpen()).map((one) => one[1]).join() === 'false,true,false', 'the one it is at is read from the text');
+      await helper.key('Escape');
+      // a cell that is no link has no such button
+      await cell(helper, 1).hover();
+      expect((await cell(helper, 1).locator('[aria-label="How its words are written"]').count()) === 0, 'not offered on words');
+    },
+  },
+  {
+    id: 'grid-18',
+    title: 'a file the host keeps, alone in a cell, pressed: the host shows it its own way where it says so, and no panel opens under the cell; one it does not show itself opens the panel, as anywhere',
+    async run(helper) {
+      await helper.textSet(gridOf('columns={2} rows={1}', ['<FileLink title="Report.pdf" src="asset:hosted-box-report.pdf" />', '<FileLink title="Other.pdf" src="asset:hosted-other.pdf" />']));
+      await helper.page.evaluate(() => { delete document.body.dataset.hostBoxOpen; });
+      await cell(helper, 0).locator('.lv-compact-icon').click();
+      await helper.wait(300);
+      expect((await helper.page.evaluate(() => document.body.dataset.hostBoxOpen)) === 'asset:hosted-box-report.pdf' && (await helper.page.locator('.lv-compact-panel').count()) === 0, `shown by the host, no panel: ${await helper.page.evaluate(() => document.body.dataset.hostBoxOpen)}`);
+      await helper.page.evaluate(() => { delete document.body.dataset.hostBoxOpen; });
+      await cell(helper, 1).locator('.lv-compact-icon').click();
+      await helper.wait(300);
+      expect((await helper.page.evaluate(() => document.body.dataset.hostBoxOpen)) === undefined && (await helper.page.locator('.lv-compact-panel').count()) === 1, 'one the host does not show itself: the panel');
+      await helper.key('Escape');
+      // in a line of text the same file opens its panel: the host is asked only where the file has a box to itself
+      await helper.textSet('see <FileLink title="Report.pdf" src="asset:hosted-box-report.pdf" view="icon" /> here\n');
+      await helper.page.evaluate(() => { delete document.body.dataset.hostBoxOpen; });
+      await helper.page.locator(`${PAPER} .lv-compact-icon`).first().click();
+      await helper.wait(300);
+      expect((await helper.page.evaluate(() => document.body.dataset.hostBoxOpen)) === undefined && (await helper.page.locator('.lv-compact-panel').count()) === 1, 'in a line: the panel');
+    },
+  },
+  {
+    id: 'grid-19',
+    title: 'every cell says what it is, in a word at its top right, and opens the list of what a cell may hold: an empty one is made one of them by choosing it; a filled one has its own marked, the others greyed saying why, and Empty takes out what it holds',
+    async run(helper) {
+      await helper.textSet(gridOf('columns={3} rows={2}', ['', 'words', '[Docs](https://react.dev)', '<FileLink title="Report.pdf" src="asset:hosted-other.pdf" />', WIDE]));
+      const wordOf = async (index) => { await cell(helper, index).hover(); return (await cell(helper, index).locator('.lv-grid-mode').innerText()).trim(); };
+      expect([await wordOf(0), await wordOf(1), await wordOf(2), await wordOf(3), await wordOf(4)].join() === 'Empty,Text,Link,File,Picture', `each cell says what it is: ${[await wordOf(0), await wordOf(1), await wordOf(2), await wordOf(3), await wordOf(4)].join()}`);
+      // an empty cell: every mode is offered, each with a line on it; Empty is the one it is
+      const empty = await modeListOpen(helper, 0);
+      expect(empty.map((one) => one[0]).join() === 'Text,Picture,File,Link,Document,Empty' && empty.at(-1)[1] === 'true' && empty.every((one) => one[2] === null), `the list of an empty cell: ${JSON.stringify(empty)}`);
+      expect((await helper.page.locator('.lv-view-menu-description').count()) === empty.length, 'each says what it is');
+      // Text: the cell is typed in
+      await helper.page.locator('.lv-view-menu-item', { hasText: /^Text/ }).click();
+      await helper.wait(300);
+      expect((await fieldIndexGet(helper)) === 0, 'Text: its field is open');
+      await helper.type('typed');
+      await helper.key('Tab');
+      await helper.key('Escape');
+      await helper.wait(300);
+      expect((await helper.text()).startsWith('<Grid columns={3} rows={2}><li>typed</li>') && (await wordOf(0)) === 'Text', `typed, and a cell of text now: ${(await helper.text()).slice(0, 60)}`);
+      // a filled cell: its own marked, the others greyed, saying why; Empty empties it
+      const filled = await modeListOpen(helper, 3);
+      expect(filled.find((one) => one[0] === 'File')[1] === 'true' && filled.filter((one) => !['File', 'Empty'].includes(one[0])).every((one) => one[2] === 'true'), `the list of a cell that holds a file: ${JSON.stringify(filled)}`);
+      expect((await helper.page.locator('.lv-view-menu-item', { hasText: /^Text/ }).getAttribute('title')) === 'The cell holds a file: empty it first.', 'why another is not chosen');
+      await helper.page.locator('.lv-view-menu-item', { hasText: /^Empty/ }).click();
+      await helper.wait(300);
+      expect(!(await helper.text()).includes('Report.pdf') && (await wordOf(3)) === 'Empty', 'Empty takes out what it holds');
+      // Document: the block is written, the cell is its tile
+      await modeListOpen(helper, 3);
+      await helper.page.locator('.lv-view-menu-item', { hasText: /^Document/ }).click();
+      await helper.wait(400);
+      expect((await helper.text()).includes('<MdxBlock title="Document"') && (await wordOf(3)) === 'Document', `a document in the cell: ${(await helper.text()).slice(0, 200)}`);
+      // Link: the cell is typed in, the marks of a link there (this config has nothing that lists links)
+      await helper.textSet(gridOf('columns={2} rows={1}', ['', '']));
+      await modeListOpen(helper, 0);
+      await helper.page.locator('.lv-view-menu-item', { hasText: /^Link/ }).click();
+      await helper.wait(400);
+      expect((await fieldIndexGet(helper)) === 0 && (await helper.text()).includes('<li>[words](https://)</li>'), `Link: typed for the person: ${(await helper.text()).slice(0, 80)}`);
+      await helper.key('Escape');
+      // only read: no word, no list
+      await benchSet(helper, 'View');
+      await cell(helper, 0).hover();
+      expect((await helper.page.locator(`${PAPER} .lv-grid-mode`).count()) === 0, 'only read: nothing offered');
     },
   },
 ];

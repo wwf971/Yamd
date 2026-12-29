@@ -18,12 +18,15 @@ import { ViewMenu } from '../../comp/ViewMenu.js';
 import { TEXT_PLACE_BOX } from '../../core/text-place.js';
 import { useHoldZone } from '../../drag/hold.js';
 import { filePick } from '../../file-take/file-pick.js';
+import { folderOfPicked } from '../../file-take/folder-read.js';
 import { PicturePopup } from '../picture/PictureWidget.js';
 import { boxToolListGet } from '../../comp/box-tool.js';
-import { pictureHandoverDone, pictureHandoverGet } from '../picture/picture-upload.js';
+import { FORM_FILE, pictureFormListGet } from '../file/file-form.js';
+import { pictureHandoverDone, pictureHandoverGet } from '../picture/picture-pending.js';
+import { CELL_MODE_EMPTY, CELL_PICK_FOLDER, CELL_PICK_PICTURE, cellModeEntryListGet, cellModeListGet, cellModeOf } from './grid-cell-mode.js';
 import { cellThingGet } from './grid-cell-view.js';
 import {
-  GRID_COL_MAX, GRID_ROW_MAX, cellEmptyIs, cellFreeGet, cellPictureGet, cellSet as gridCellSet, colCountMinGet, colCountSet, gridRead, gridWrite, rowCountMinGet, rowCountSet,
+  GRID_COL_MAX, GRID_ROW_MAX, cellEmptyIs, cellFreeGet, cellPictureGet, cellPictureWaitGet, cellSet as gridCellSet, colCountMinGet, colCountSet, gridRead, gridWrite, rowCountMinGet, rowCountSet,
 } from './grid-model.js';
 import { GRID_EDIT_CELLS, GRID_GAP_PX, GRID_RATIO_DEFAULT, GRID_WIDTH_FULL, gridColumnsGet, gridPropDefineList } from './grid-options.js';
 
@@ -51,13 +54,18 @@ const pressOwn = (run) => (event) => {
 };
 
 // an image in a cell: as large as fits it, whole, its proportions kept. while its own image is
-// loaded the preview it was given by is shown (picture-upload.js)
-function GridPicture({ picture, config, onOpen }) {
+// loaded the preview it was given by is shown (picture-pending.js). wait: it is on its way (its place is in the
+// cell already), or why it was not taken; no image and none on its way: its name says which it was to be
+function GridPicture({ picture, wait, config, onOpen }) {
   const { src, alt } = picture;
-  const asset = useAssetUrl(src, config);
+  const asset = useAssetUrl(src, src ? config : null);
   const [handover] = React.useState(() => pictureHandoverGet(src));
   const [isLoaded, isLoadedSet] = React.useState(false);
   const isPreview = Boolean(handover) && !isLoaded;
+  if (!src) {
+    if (!wait) return <span className="lv-picture-frame lv-grid-picture" data-name={alt}><span className="lv-grid-missing" title="It has no image: paste one, or choose one">{alt} (no image)</span></span>;
+    return <GridWait wait={wait.isAsFile ? { ...wait, name: alt, previewUrl: '' } : { ...wait, name: alt || wait.name }} onOpen={wait.previewUrl && !wait.isAsFile ? () => onOpen(wait.previewUrl) : undefined} />;
+  }
   return (
     // data-src, data-name: a host marks what it knows of the picture by them (picture.md)
     <span className="lv-picture-frame lv-grid-picture" data-src={src} data-name={alt || 'Picture'} title={alt || undefined} onDoubleClick={asset.url ? () => onOpen(asset.url) : undefined}>
@@ -77,10 +85,10 @@ function GridPicture({ picture, config, onOpen }) {
 }
 
 // an image on its way into a cell, or why it was not taken
-const GridWait = ({ wait }) => (
-  <span className="lv-picture-frame lv-grid-picture" title={wait.message || `${wait.name} is being uploaded`} aria-busy={!wait.message}>
+const GridWait = ({ wait, onOpen }) => (
+  <span className="lv-picture-frame lv-grid-picture" title={wait.message || `${wait.name} is being added`} aria-busy={!wait.message} onDoubleClick={onOpen}>
     {wait.previewUrl ? <img src={wait.previewUrl} alt="" draggable={false} className="is-on-way" /> : <span className="lv-grid-wait-name">{wait.name}</span>}
-    <span className={wait.message ? 'lv-picture-upload-message' : 'lv-picture-spinner'}>{wait.message || null}</span>
+    <span className={wait.message ? 'lv-picture-pending-message' : 'lv-picture-spinner'}>{wait.message || null}</span>
   </span>
 );
 
@@ -118,7 +126,7 @@ export function GridComp({ data, config, onEvent }) {
   const { width, height, ratio, cellWidth } = compPropRead({ propDefineList: gridPropDefineList }, data.props);
   const isEditable = !config.isReadOnly && Boolean(config.ChildrenEdit);
   const isEdit = isEditable && config.editMode === GRID_EDIT_CELLS;
-  // the cell typed in or chosen: { index, caretAt? }, or null
+  // the cell typed in or chosen: { index, caretAt?, textTyped? }, or null
   const [cellRaw, cellSet] = React.useState(null);
   const cell = isEdit && cellRaw && cellRaw.index < cellList.length ? cellRaw : null;
   // a cell pressed while the grid is read: it is the one when the edit opens
@@ -138,6 +146,8 @@ export function GridComp({ data, config, onEvent }) {
     const { index, isReplaced } = wait.place;
     waitByIndex.set(isReplaced ? index : cellFreeGet(grid, index, waitByIndex), wait);
   }
+  // pictures on their way that stand in their cells already: anything may be done with them (grid-model.js)
+  const pictureWaitByIndex = cellPictureWaitGet(cellList, config.pictureWaitList);
   const countShown = Math.max(cellList.length, Math.ceil((Math.max(-1, ...waitByIndex.keys()) + 1) / colCount) * colCount);
 
   const isPicture = (index) => Boolean(cellPictureGet(cellList[index]));
@@ -288,10 +298,11 @@ export function GridComp({ data, config, onEvent }) {
   // (typed in meanwhile, the thing is taken as it is then; no longer there, nothing is written)
   const latestRef = React.useRef(null);
   latestRef.current = { grid, write };
-  const cellToolRun = async (index, thing, tool) => {
+  const cellToolRun = async (index, thing, tool, choice) => {
     if (toolRun) return;
     toolRunSet({ index, name: tool.name, className: tool.pendingClassName });
     const answer = await tool.run({
+      choice,
       text: cellList[index],
       textNowGet: () => {
         const textNow = latestRef.current.grid.cellList[index] ?? '';
@@ -303,6 +314,15 @@ export function GridComp({ data, config, onEvent }) {
     const now = latestRef.current;
     now.write(gridCellSet(now.grid, index, answer.data.text));
   };
+  // THE MODES OF A CELL (grid-cell-mode.js): what an empty cell is offered to hold, and what a cell is now
+  const modeList = cellModeListGet(config.liveConfig, { format: config.format, isFilesTaken: Boolean(config.hold?.filesTakenIs()), isFolderTaken: Boolean(config.hold?.folderTakenIs?.()) });
+  // a mode chosen for an empty cell: its files chosen, its field opened (with what the mode types), or what it holds written
+  const modeStart = (index, mode) => {
+    if (mode.pick === CELL_PICK_FOLDER) filePick((fileList) => { if (config.hold.folderPut({ index }, folderOfPicked(fileList))) cellSet({ index }); }, { isFolder: true });
+    else if (mode.pick) filePick((fileList) => filesGive(index, fileList), { isMany: true, accept: mode.pick === CELL_PICK_PICTURE ? 'image/*' : '' });
+    else if (typeof mode.text === 'string') write(gridCellSet(grid, index, mode.text));
+    else cellOpen({ index, textTyped: mode.typeText || '' });
+  };
   const cellRender = (index) => {
     const text = cellList[index] ?? '';
     const wait = waitByIndex.get(index);
@@ -310,12 +330,20 @@ export function GridComp({ data, config, onEvent }) {
     const isEmpty = cellEmptyIs(text);
     const isHere = cell?.index === index;
     // one thing and nothing else: a picture, or a component (a file: its tile fits the cell)
-    const thing = cellThingOf(text);
+    // a picture on its way may be made a file already: it is written as one once it is there
+    const pictureWait = pictureWaitByIndex.get(index);
+    const thingRead = cellThingOf(text);
+    const thing = pictureWait && thingRead && !pictureWait.message ? {
+      ...thingRead,
+      viewList: [...thingRead.viewList, ...pictureFormListGet({ src: 'waiting', alt: thingRead.name }, { format: config.format, compByName: config.liveConfig?.compByName })],
+      view: pictureWait.isAsFile ? FORM_FILE : thingRead.view,
+    } : thingRead;
     const isTile = isTileIs(thing);
     const hostFile = thing?.src ? hostFileOf(config.liveConfig, thing.src) : null;
     const menuOpenSet = (isOpen) => menuIndexSet(isOpen ? index : -1);
     const isMarkdown = !isEmpty && !lineTextPlainIs(text) && config.ChildrenRender;
     const isThing = isEditable && index < cellList.length && !wait;
+    const modeNow = cellModeOf({ thing, picture, isEmpty }, modeList);
     // a component worked where it stands (a document in its panel): the grid draws it, and writes what it changes
     const isLive = thing?.comp?.isLiveInBox === true && !wait;
     // what a panel of the cell is pressed in (drawn elsewhere on the page) is no press on the cell
@@ -340,17 +368,29 @@ export function GridComp({ data, config, onEvent }) {
         {...(isHere && isChosen ? { onKeyDown: chosenKeyHandle, onPaste: chosenPaste, onCopy: chosenCopy, onCut: chosenCopy } : {})}
       >
         {wait ? <GridWait wait={wait} />
-          : picture ? <GridPicture key={picture.src} picture={picture} config={config} onOpen={(url) => popupSet({ url, alt: picture.alt })} />
+          : picture ? <GridPicture key={picture.src} picture={picture} wait={pictureWait} config={config} onOpen={(url) => popupSet({ url, alt: picture.alt })} />
             : isEmpty ? (isEditable ? <span className="lv-grid-hint" aria-hidden="true"><Icon name="image" /></span> : null)
               : isLive ? <GridLive thing={thing} config={config} isEditable={isEditable} onText={(textNext) => write(gridCellSet(grid, index, textNext))} />
                 : isMarkdown ? <config.ChildrenRender text={text} textPlace={TEXT_PLACE_BOX} className="lv-cell" /> : langTextOf(text, config.langNear)}
         {/* where the document is only read, a picture of a host that keeps it keeps the host's ⋯ (its names, its file: grid-8) */}
         {isThing || (!wait && hostFile?.MenuComp) ? (
           <span className="lv-grid-tools" data-press-own="">
-            {isThing && isEmpty && config.hold?.filesTakenIs() ? (
-              <CellButton label="Choose files for it" onPress={() => filePick((fileList) => filesGive(index, fileList), { isMany: true })}><Icon name="add" /></CellButton>
+            {/* what the cell is, in a word, and the list of what a cell may hold: an empty one is made one of them
+                by choosing it (its files chosen, its field opened); Empty takes out what it holds */}
+            {isThing ? (
+              <ViewMenu
+                data={{ viewList: cellModeEntryListGet(modeList, modeNow), view: modeNow.name }}
+                config={{ className: 'lv-grid-mode', title: 'What the cell holds', label: 'What the cell holds', word: modeNow.label }}
+                onEvent={(eventType, eventData) => {
+                  if (eventType === 'openChange') return menuOpenSet(eventData.isOpen);
+                  if (eventType !== 'viewChoose') return undefined;
+                  if (eventData.view === CELL_MODE_EMPTY) return write(gridCellSet(grid, index, ''));
+                  const mode = modeList.find((one) => one.name === eventData.view);
+                  return mode && isEmpty ? modeStart(index, mode) : undefined;
+                }}
+              />
             ) : null}
-            {picture && isOpenOffered(hostFile, picture.src) ? (
+            {picture && (picture.src ? isOpenOffered(hostFile, picture.src) : pictureWait?.previewUrl && !pictureWait.isAsFile) ? (
               <CellButton label="Open it large" onPress={(event) => event.currentTarget.closest('.lv-grid-cell').querySelector('.lv-grid-picture').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))}>{COMPACT_MARK.open()}</CellButton>
             ) : null}
             {isThing && (thing?.compName || thing?.link) ? <CellButton label="Type in the cell" onPress={() => cellOpen({ index })}><Icon name="edit" /></CellButton> : null}
@@ -360,13 +400,32 @@ export function GridComp({ data, config, onEvent }) {
                 config={{ className: 'lv-grid-button', isMarkAlone: true }}
                 onEvent={(eventType, eventData) => {
                   if (eventType === 'openChange') menuOpenSet(eventData.isOpen);
-                  else if (eventType === 'viewChoose') write(gridCellSet(grid, index, thing.viewList.find((one) => one.name === eventData.view).text));
+                  else if (eventType !== 'viewChoose') return;
+                  else if (pictureWait) onEvent('waitAsFile', { id: pictureWait.id, isAsFile: eventData.view === FORM_FILE });
+                  else write(gridCellSet(grid, index, thing.viewList.find((one) => one.name === eventData.view).text));
                 }}
               />
             ) : null}
             {isThing ? boxToolListGet(config.liveConfig, thing).map((tool) => {
               // (while one runs, on this cell or another: said on the button, which waits)
               const why = tool.whyDisabled || (toolRun ? (toolRun.index === index && toolRun.name === tool.name ? tool.pendingWords : tool.busyWords) || 'Wait a moment' : '');
+              // a choice among a few: its list under the button, the one it is at marked
+              if (tool.choiceList && !why) {
+                return (
+                  <ViewMenu
+                    key={tool.name}
+                    data={{ viewList: tool.choiceList, view: tool.choice }}
+                    config={{
+                      className: 'lv-grid-button', isMarkAlone: true, title: tool.label, label: tool.label,
+                      mark: <svg className="lv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={tool.icon} /></svg>,
+                    }}
+                    onEvent={(eventType, eventData) => {
+                      if (eventType === 'openChange') menuOpenSet(eventData.isOpen);
+                      else if (eventType === 'viewChoose') void cellToolRun(index, thing, tool, eventData.view);
+                    }}
+                  />
+                );
+              }
               return (
                 <CellButton key={tool.name} label={why || tool.label} onPress={why ? undefined : () => { void cellToolRun(index, thing, tool); }}>
                   <svg className="lv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={why ? { opacity: 0.4 } : undefined}><path d={tool.icon} /></svg>
@@ -410,6 +469,8 @@ export function GridComp({ data, config, onEvent }) {
             keyEventByKey: CELL_KEY_EVENT,
             edgeKeyByKey: ARROW_NAME_BY_KEY,
             caretAt: cell.caretAt,
+            // (a mode chosen that types for the person: what opens the links of the host, for one)
+            textTyped: cell.textTyped,
             // a component shown as its icon is its tile in the field too; a link is its words there, typed
             className: `lv-grid-field${isTileIs(cellThingOf(cellList[cell.index])) && !cellThingOf(cellList[cell.index]).link ? ' is-tile' : ''}`,
             textPlace: TEXT_PLACE_BOX,

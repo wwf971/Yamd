@@ -22,6 +22,8 @@ An MDX block is a document of its own inside the document, a fenced block whose 
 
 | mdx-doc-16 | written in one line, as a tag (`<MdxBlock title text={"…"} />`): its text is one prop, a string of JSON, read back as it was whatever stands in it (quotes, line breaks, a code block, a closing tag, a brace). Shown as a label in the line, as an icon where it has a box to itself; a press opens its document in a panel, typed there and written into the prop, its line staying one line. `/mdx` in a field of one line makes one; in a document `/mdx` is the fenced block | node, browser |
 | mdx-doc-17 | Escape in the document of a panel (a label, an icon; fenced or written in one line) closes the panel | browser |
+| mdx-doc-18 | with a title line or without one, by the switch **Title** of its bar. On: a line over its text, typed at once, there also while it is empty. Off: no such line, its words kept (they name it as a label), and there again when it is on. A new one has none; only read, an empty one shows nothing | node, browser |
+| mdx-doc-19 | its title pressed: not one letter moves, or changes its font, its width or its row, whatever languages it holds, on one row or on several; the caret stands where it was pressed. The same of every name typed where it stands | browser |
 
 ## Where they came from
 
@@ -35,3 +37,5 @@ An MDX block is a document of its own inside the document, a fenced block whose 
 - mdx-doc-9: not asked for: made with [context-menu-2](context-menu.md), where the text of a list element becomes the title: it is still typed where it stands.
 - mdx-doc-10: not asked for: found with context-menu-2: in a panel beside a bullet, typing stopped after one letter.
 - mdx-doc-11: "the mdx block looks bad. first there should be a separate title line, with a solid line below the title. and the left padding is too much, for both title and content. the drag icon can overlap with left edge of the mdx panel or be to the left of it. you don't need to reserve place for showing drag icon." The bullet at its first line is not asked for: seen with it.
+- mdx-doc-18: "for mdx panel, i want to support a no title mode. and i want that for timeline component, when creating a mdx panel item, it is by default in no title mode. user can toggle on title if needed" (2026-12-31). That the words are kept while the line is not shown is not asked for: a switch pressed twice changes nothing.
+- mdx-doc-19: "i want to avoid jittering for mdx panel title when entering edit mode. i see the characters jitters a little bit", with two pictures of `202612 カジュアル面談`, its kana narrower and its digits wider in the field (2026-12-31). The field was one of the browser, in one font for all.

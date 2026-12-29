@@ -35,7 +35,7 @@ export function fileLinkNameGet({ title, src } = {}) {
 }
 
 // the text of a file in an MDX document: what a host writes when a file is given to it (pasted,
-// dropped, picked) and uploaded. quotes in the name are written as their entity
+// dropped, picked) and taken by the host. quotes in the name are written as their entity
 export function fileLinkTextBuild({ title = '', src = '', type = '', size = null, view = '' } = {}) {
   const quoted = (value) => `"${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`;
   const propList = [`title=${quoted(title)}`, `src=${quoted(src)}`];

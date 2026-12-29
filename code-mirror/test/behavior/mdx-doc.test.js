@@ -6,7 +6,7 @@ import { testStateBuild } from '../../src/test-util.js';
 import { compDefine } from '../../src/comp/comp-define.js';
 import { liveConfigBuild } from '../../src/live-config.js';
 import { liveBlockThingListGet } from '../../src/core/draw.js';
-import { MDX_BLOCK, MDX_DOC, mdxBlockOptions, mdxBlockSlashAction, mdxBlockTextBuild, mdxBlockTextRead, mdxDocForm, mdxDocOptions } from '../../src/builtin/mdx-doc/mdx-doc-options.js';
+import { MDX_BLOCK, MDX_DOC, mdxBlockOptions, mdxBlockSlashAction, mdxBlockTextBuild, mdxBlockTextRead, mdxDocForm, mdxDocOptions, mdxDocTextRead, mdxDocTextTitleShown, mdxDocTitleShownIs } from '../../src/builtin/mdx-doc/mdx-doc-options.js';
 import { compViewGet } from '../../src/comp/comp-define.js';
 import { lineElementListRead } from '../../src/comp/line-element.js';
 import { jsxPropsRead, jsxTagScan, jsxTagWrite } from '../../src/syntax/jsx-scan.js';
@@ -30,7 +30,25 @@ test('mdx-doc-3: written, it is read back as it was, whatever stands in it', () 
     assert.equal(list[0].raw, raw, text);
   }
   assert.equal(mdxDocForm.write({ raw: 'x', props: {} }), '```mdx doc\nx\n```');
-  assert.equal(mdxDocForm.write({ raw: 'x', props: { format: 'md', title: '', kept: true } }), '```md doc kept\nx\n```');
+  assert.equal(mdxDocForm.write({ raw: 'x', props: { format: 'md', title: undefined, kept: true } }), '```md doc kept\nx\n```');
+});
+
+test('mdx-doc-18: a title line, or none: none where no title is said; one with no words yet is said too; not shown, its words are kept', () => {
+  const shown = (text) => mdxDocTitleShownIs(mdxDocTextRead(text).props);
+  assert.deepEqual(['```mdx doc\nx\n```', '```mdx doc title=A\nx\n```', '```mdx doc title=""\nx\n```', '```mdx doc title=A untitled\nx\n```'].map(shown), [false, true, true, false]);
+  // shown and not shown, by the switch, and back
+  const plain = '```mdx doc\n- a\n\n```js\n1\n```\n```';
+  const text = '````mdx doc\n- a\n\n```js\n1\n```\n````';
+  assert.equal(mdxDocTextTitleShown(text, true), '````mdx doc title=""\n- a\n\n```js\n1\n```\n````');
+  assert.equal(mdxDocTextTitleShown(mdxDocTextTitleShown(text, true), false), text);
+  const titled = '```md doc title="Meeting 12/19"\nx\n```';
+  assert.equal(mdxDocTextTitleShown(titled, false), '```md doc title="Meeting 12/19" untitled\nx\n```');
+  assert.equal(mdxDocTextTitleShown(mdxDocTextTitleShown(titled, false), true), titled);
+  assert.equal(read(`${mdxDocTextTitleShown(titled, false)}\n`)[0].props.title, 'Meeting 12/19', 'the words are kept');
+  // a new one has none, and a text that is no such block is left as it is
+  assert.equal(shown(mdxDocOptions.sourceDefaultCreate().text), false);
+  for (const other of ['', 'words', '```js\nx\n```', 'a\n\n```mdx doc\nx\n```', '```mdx doc\nnever closed']) assert.deepEqual([mdxDocTextRead(other), mdxDocTextTitleShown(other, true)], [null, other], other);
+  assert.equal(mdxDocTextRead(plain)?.raw, '- a\n\n```js\n1\n```');
 });
 
 test('mdx-doc-16: written in one line, as a tag: its text is one prop, read back as it was, whatever stands in it', () => {

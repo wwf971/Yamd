@@ -145,6 +145,20 @@
 .lv-root .lv-grid-button svg { width: 14px; height: 14px; }
 .lv-root .lv-grid-button:hover { background: var(--lv-code-bg); color: var(--lv-fg); }
 
+/* what the cell is, in a word, with the list of what a cell may hold */
+.lv-root .lv-grid-mode {
+  height: 20px;
+  padding: 0 4px 0 6px;
+  border-radius: 5px;
+  color: var(--lv-fg);
+  font-size: 11.5px;
+  line-height: 20px;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+.lv-root .lv-grid-mode:hover, .lv-root .lv-grid-mode.is-open { background: var(--lv-code-bg); }
+
 body.lv-dragging .lv-grid-tools { display: none !important; }
 
 /* its columns and its rows, in its bar */

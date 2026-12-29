@@ -29,9 +29,9 @@ const NAME_MAX = 32;
 const SLOPE_MIN = 0.2;
 
 export function tablePartName(model, kind, index) {
-  const text = kind === 'col' ? model.rowList[0][index] : model.rowList[index].find((one) => one.trim() !== '');
+  const text = kind === 'col' ? (model.isHeader ? model.rowList[0][index] : '') : model.rowList[index].find((one) => one.trim() !== '');
   const words = text ? lineTextWordsGet(text).trim() : '';
-  const place = kind === 'col' ? `Column ${index + 1}` : index === 0 ? 'Header' : `Row ${index}`;
+  const place = kind === 'col' ? `Column ${index + 1}` : !model.isHeader ? `Row ${index + 1}` : index === 0 ? 'Header' : `Row ${index}`;
   return words ? `${place}: ${words.length > NAME_MAX ? `${words.slice(0, NAME_MAX - 1).trimEnd()}…` : words}` : place;
 }
 
@@ -101,7 +101,7 @@ export function TableHandles({ model, config, hover, onModel }) {
         gap = kind === 'col' ? gapAt(now.colList, x - rect.left) : gapAt(now.rowList, y - rect.top);
         const to = gapIndexGet(count, index, gap);
         dragSet({ kind, index, gap: to < 0 ? -1 : gap });
-        dragGhostShow({ x, y, name, note: to < 0 ? 'stays where it is' : kind === 'row' && to === 0 ? 'becomes the header' : kind === 'row' && index === 0 ? 'the next row becomes the header' : '' });
+        dragGhostShow({ x, y, name, note: to < 0 ? 'stays where it is' : !model.isHeader ? '' : kind === 'row' && to === 0 ? 'becomes the header' : kind === 'row' && index === 0 ? 'the next row becomes the header' : '' });
       },
       onDrop: () => {
         end();
@@ -211,7 +211,8 @@ export function TableHandles({ model, config, hover, onModel }) {
         <span
           key={index}
           className={`lv-table-edge${index === colList.length - 1 ? ' is-last' : ''}${drag?.kind === 'edge' && drag.index === index ? ' is-dragged' : ''}`}
-          style={{ left: part.to - (index === colList.length - 1 ? 6 : 4), height }}
+          // (the last one ends where the table ends: past it, the table would scroll)
+          style={{ left: part.to - (index === colList.length - 1 ? 7 : 4), height }}
           title={index === colList.length - 1 && model.width !== TABLE_FIT ? 'Drag to set the width of the table' : 'Drag to set the width of the column, press twice for the width of its text'}
           onPointerDown={edgeBegin(index)}
           onMouseDown={pressOwn}

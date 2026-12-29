@@ -30,10 +30,13 @@ const STYLE_ICON = {
 
 // a kind of text between marks: its class on the whole, its marks hidden,
 // the caret before them (what is typed at the end of bold text is bold)
-//   kindMarkedBuild({ name, nodeName, markName, className, style })
+//   kindMarkedBuild({ name, nodeName, markName, className, style, isEdged })
 //   style   optional: { label, mark, key, icon } (kindDefine); mark: the text written on
 //           both sides, or [open, close] when they differ
-export function kindMarkedBuild({ name, nodeName, markName, className, style }) {
+//   isEdged   it is drawn with an edge (the ground of code), so inside it and beside it are two places at
+//           either end (core/caret.js): right after it, where what is typed is not of it; at its start
+//           inside, where it is. The arrow keys stop at both, and a press inside the edge lands inside
+export function kindMarkedBuild({ name, nodeName, markName, className, style, isEdged = false }) {
   return kindDefine({
     name,
     layer: KIND_LAYER_INLINE,
@@ -52,7 +55,8 @@ export function kindMarkedBuild({ name, nodeName, markName, className, style }) 
     },
     draw(thing) {
       const partList = [part.mark(thing.from, thing.to, { class: className })];
-      for (const mark of thing.data.markList) partList.push(part.hide(mark.from, mark.to));
+      const { markList } = thing.data;
+      markList.forEach((mark, index) => partList.push(part.hide(mark.from, mark.to, isEdged ? { isEndStop: index === markList.length - 1, stopList: index === 0 ? [mark.to] : [] } : {})));
       return partList;
     },
     style,
@@ -82,6 +86,7 @@ const kindHighlight = kindMarkedBuild({
 const kindCodeInline = kindMarkedBuild({
   name: 'codeInline', nodeName: 'InlineCode', markName: 'CodeMark', className: 'lv-code-inline',
   style: { label: 'Code', mark: '`', key: 'Mod-e', icon: STYLE_ICON.codeInline },
+  isEdged: true,
 });
 
 // [text](url): the text as a link, the rest hidden; its address is set in

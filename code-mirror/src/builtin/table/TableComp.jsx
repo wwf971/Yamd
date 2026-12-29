@@ -8,7 +8,7 @@ import { TableHandles } from './TableHandles.jsx';
 import { TableWidthPanel } from './TablePanel.jsx';
 import {
   tableAlignSet, tableCellSet, tableColInsert, tableColRemove, tableColRemoveProblem, tableModelRead, tableModelWrite,
-  tableRowInsert, tableRowRemove, tableRowRemoveProblem, tableTemplateGet, tableWidthPropsGet, TABLE_FULL,
+  tableHeaderSet, tablePropsGet, tableRowInsert, tableRowRemove, tableRowRemoveProblem, tableTemplateGet, TABLE_FULL,
 } from './table-model.js';
 
 // A table, written as a GFM table and drawn as one. It is never edited as
@@ -29,12 +29,12 @@ import {
 //
 // In both, and while it is only looked at: rows and columns are moved, and
 // columns made wider, by the pointer (TableHandles.jsx); how wide it is, by
-// Width in its bar (TablePanel.jsx). It is drawn as a grid, whose tracks are
+// Width in its bar (TablePanel.jsx); whether its first row is a header, by Header there. It is drawn as a grid, whose tracks are
 // the widths of its columns.
 //
 // Design: ./table.md
 //
-//   data     { raw, props, parsed }   the text of the table; its widths (width, cols);
+//   data     { raw, props, parsed }   the text of the table; its widths (width, cols), header ('none');
 //            whether each cell is plain text
 //   config   { editMode, isReadOnly, ChildrenRender, ChildrenEdit }
 //            a cell that holds Markdown is drawn by ChildrenRender, the way the
@@ -51,8 +51,8 @@ const cellClamp = (cell, model) => (cell
   : null);
 
 export function TableComp({ data, config, onEvent }) {
-  const { width: widthProp, cols: colsProp } = data.props || {};
-  const model = React.useMemo(() => tableModelRead(data.raw, { width: widthProp, cols: colsProp }), [data.raw, widthProp, colsProp]);
+  const { width: widthProp, cols: colsProp, header: headerProp } = data.props || {};
+  const model = React.useMemo(() => tableModelRead(data.raw, { width: widthProp, cols: colsProp, header: headerProp }), [data.raw, widthProp, colsProp, headerProp]);
   const editMode = config.isReadOnly ? '' : config.editMode || '';
   const isCells = editMode === TABLE_EDIT_CELLS;
   const isGrid = editMode === TABLE_EDIT_GRID;
@@ -77,8 +77,8 @@ export function TableComp({ data, config, onEvent }) {
 
   const write = (modelNext) => {
     const raw = tableModelWrite(modelNext);
-    const props = tableWidthPropsGet(modelNext);
-    if (raw !== data.raw || props.width !== widthProp || props.cols !== colsProp) onEvent('rawChange', { raw, props });
+    const props = tablePropsGet(modelNext);
+    if (raw !== data.raw || props.width !== widthProp || props.cols !== colsProp || props.header !== headerProp) onEvent('rawChange', { raw, props });
   };
   // the cell under the pointer: its row and its column show their handles
   const hoverRead = (event) => {
@@ -104,9 +104,9 @@ export function TableComp({ data, config, onEvent }) {
   };
 
   const parsedRowList = data.parsed?.rowList || [];
-  const [header, ...body] = model.rowList;
+  const headerCount = model.isHeader ? 1 : 0;
   const cellRender = (text, row, col) => {
-    const Tag = row === 0 ? 'th' : 'td';
+    const Tag = row < headerCount ? 'th' : 'td';
     const cellParsed = parsedRowList[row]?.[col];
     // a cell of plain text is drawn as it is; one that holds Markdown (a style,
     // a formula, a component) the way the document draws it
@@ -136,9 +136,9 @@ export function TableComp({ data, config, onEvent }) {
       <div ref={scrollRef} className="lv-table-scroll" onMouseMove={config.isReadOnly ? undefined : hoverRead} onMouseLeave={() => hoverSet(null)}>
         <div className="lv-table-body">
           <table ref={tableRef} style={{ gridTemplateColumns: tableTemplateGet(model.widthList) }} title={editMode || config.isReadOnly ? undefined : 'Press a cell to type in it'}>
-            <thead><tr>{header.map((text, col) => cellRender(text, 0, col))}</tr></thead>
+            {model.isHeader ? <thead><tr>{model.rowList[0].map((text, col) => cellRender(text, 0, col))}</tr></thead> : null}
             <tbody>
-              {body.map((cellList, index) => <tr key={index}>{cellList.map((text, col) => cellRender(text, index + 1, col))}</tr>)}
+              {model.rowList.slice(headerCount).map((cellList, index) => <tr key={index + headerCount}>{cellList.map((text, col) => cellRender(text, index + headerCount, col))}</tr>)}
             </tbody>
           </table>
           {config.isReadOnly ? null : <TableHandles model={model} config={{ tableRef, boxRef, scrollRef, cell }} hover={hover} onModel={write} />}
@@ -183,6 +183,12 @@ export function TableComp({ data, config, onEvent }) {
         />
       ) : null}
       {slotEl ? createPortal(<WidthTool model={model} tableRef={tableRef} onModel={write} />, slotEl) : null}
+      {slotEl ? createPortal(<HeaderTool model={model} onModel={(modelNext) => {
+        write(modelNext);
+        // (a header nobody wrote in went: the cell typed in is one row up)
+        const rowLess = model.rowList.length - modelNext.rowList.length;
+        if (cell && rowLess) cellSet({ ...cell, row: Math.max(0, cell.row - rowLess) });
+      }} />, slotEl) : null}
       {isGrid && slotEl ? createPortal(<GridTools model={model} cell={cell} onModel={(modelNext, cellNext) => {
         write(modelNext);
         if (cellNext !== undefined) cellSet(cellNext);
@@ -248,6 +254,25 @@ function WidthTool({ model, tableRef, onModel }) {
       </span>
       {isOpen ? <TableWidthPanel model={model} widthShown={widthShown} anchorRef={buttonRef} onModel={onModel} onClose={() => isOpenSet(false)} /> : null}
     </>
+  );
+}
+
+// Header, in the bar of the table: whether its first row is a header. Marked while it is
+function HeaderTool({ model, onModel }) {
+  return (
+    <span
+      className={`lv-comp-bar-button lv-table-header-button${model.isHeader ? ' is-selected' : ''}`}
+      role="button"
+      aria-pressed={model.isHeader}
+      title={model.isHeader ? 'The first row is the header: press for a table without one' : 'The table has no header: press to make its first row the header'}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onModel(tableHeaderSet(model, !model.isHeader));
+      }}
+    >
+      Header
+    </span>
   );
 }
 

@@ -20,6 +20,9 @@ import { NameInPlace } from './TextInPlace.js';
 //                  as wide as from it to the right edge of the text it stands in. onNameSet(name): its
 //                  name is typed there, where it stands (the name the thing has in this document).
 //                  nameNode: drawn in the place of its name (a file the host keeps: host-file.js)
+//                  isShowing: it shows what the thing holds (a child of the class lv-compact-show): wide and
+//                  high enough to look at it, above the thing where there is more room; that child takes
+//                  what height there is, so the panel itself is not scrolled
 //   CompactButton  { label, isDisabled?, disabledWhy?, onPress }   a button of a panel: a press is its own
 //   FileMark       { name, type, isLarge? }   the mark of a file: a page in the color of its kind; large
 //                  (an icon), with its kind written on it (PDF, DOCX)
@@ -101,9 +104,13 @@ export function CompactButton({ label, mark = null, isDisabled = false, disabled
   }, mark, h('span', null, label));
 }
 
-export function CompactPanel({ anchorRef, mark, name, nameNode = null, isNameEmpty = false, tool = null, widthMin = 280, onClose, onNameSet, children }) {
+// the room of a panel that shows what its thing holds
+const SHOW_WIDTH_MIN_PX = 560;
+const SHOW_HEIGHT_WISH_PX = 520;
+
+export function CompactPanel({ anchorRef, mark, name, nameNode = null, isNameEmpty = false, tool = null, widthMin = 280, isShowing = false, onClose, onNameSet, children }) {
   const langNear = useLangNear();
-  return h(FloatPanel, { config: { anchorRef, className: 'lv-compact-panel', widthMin, isToTextEnd: true, label: name }, onEvent: onClose },
+  return h(FloatPanel, { config: { anchorRef, className: `lv-compact-panel${isShowing ? ' is-showing' : ''}`, widthMin: isShowing ? Math.max(widthMin, SHOW_WIDTH_MIN_PX) : widthMin, heightWish: isShowing ? SHOW_HEIGHT_WISH_PX : undefined, isToTextEnd: true, label: name }, onEvent: onClose },
     h('div', { className: 'lv-compact-panel-head' },
       h('span', { className: 'lv-compact-mark' }, mark),
       h('span', { className: `lv-compact-panel-name${isNameEmpty ? ' is-empty' : ''}` }, nameNode ?? (onNameSet ? h(NameInPlace, { name, label: 'Its name in this document: press to change it', onNameSet }) : langTextOf(name, langNear))),

@@ -90,7 +90,7 @@ The component follows the usual contract: `data` is the document, `config` how i
 
 | event | data | when |
 | --- | --- | --- |
-| `textChange` | `{ text }` | the text was changed in the editor |
+| `textChange` | `{ text }` | the text was changed in the editor (a text the host gives is not told back) |
 | `selectionChange` | `{ anchor, head }` | the caret moved |
 | `linkOpen` | `{ href, linkKind, isNewTab }` | a link was followed; a host that answers nothing gets the browser's own opening of a url |
 | `viewReady` | `{ view }` | the CodeMirror view, for a host that drives it |
@@ -117,10 +117,12 @@ The component follows the usual contract: `data` is the document, `config` how i
 | `pictureRemoveConfirm({ src, alt })` | asked before a picture is taken away by its bar, answers a Promise of true or false: the host's own dialog ([the picture](../src/builtin/picture/picture.md#the-bar)) | the editor asks in a small panel of its own |
 | `hostFile` | the files the host keeps: their name as it says it and its own menu, in the panel of a label or an icon and in the bar of a picture ([Files the host keeps](comp-package.md#files-the-host-keeps)) | the words of the document, typed in the panel |
 | `featureList` | the features of the host: parts of the editor that are not of its core, each added whole ([Features](#features)) | none |
-| `codeView`, `codeLineNumbers` | how a code block is displayed where its info says nothing: `card`, `plain` or `icon`; its lines numbered or not ([the code block](../src/builtin/code/code.md#its-views)) | `card`, `false` |
+| `codeView`, `codeLineNumbers` | how a code block is displayed where its info says nothing: `card`, `plain` or `icon`; its lines numbered or not ([the code block](../src/builtin/code/code.md#its-views)) | `card`, `true` |
 | `frontmatterView` | how frontmatter is shown where the document is only read: `block` or `hidden` ([Frontmatter](kind.md#frontmatter)) | `block` |
 | `listIndentMode` | how Tab moves a list item a level in: `item`, the item alone (the items it holds stay where they were), or `subtree`, with all it holds ([Lists](list.md#editing)) | `item` |
 | `pictureManyMode` | where several pictures given at once go: `grid`, into a grid made for them at the caret, or `line`, one after another ([Files](file-take.md#several-pictures-at-once)) | `grid` |
+| `fileManyTake` | `fileManyTake(fileList, { isPasted })`: several files given at once to the text may be taken together by the host, asked first ([Files](file-take.md#several-files-taken-together)) | none: each is taken by itself |
+| `folderTake` | `folderTake({ name, itemList })`: a folder of the computer given whole (chosen for an empty cell of a grid, dropped) is taken by the host as one thing, which it writes ([Files](file-take.md#a-folder-given-whole)) | none: no folder is offered |
 | `isSyntaxDefaultIncluded`, `isKindDefaultIncluded` | `false`: only what the host gives | `true` |
 
 A config is built once and handed over; a new config makes a new editor, which goes on from the one before it: its text, its selection, what may be undone, the focus and the place on the page ([display-8](behavior/display.md)). Still hand over a new one only when something in it changed. Everything that parses or draws reads the config from the state of the editor (`liveConfigGet(state)`), never from a module-level variable, so two editors with two configs live on one page.
@@ -158,6 +160,7 @@ A feature (`featureDefine`, `core/feature.js`) brings what it needs through the 
 | `slashActionList` | slash actions, after the built-in ones and before the host's own |
 | `editorExtension` | CodeMirror extensions: its state, and its **switch in the bar of a block** (`compToolFacet`: [A switch of a feature](mdx.md#a-switch-of-a-feature)) |
 | `boxToolList` | its **button on a thing alone in a box**, a cell of a grid ([A button of a feature in a box](mdx.md#a-button-of-a-feature-in-a-box)) |
+| `boxModeList` | what it adds to **the things an empty box is offered to hold**, each by a name ([What a box is offered to hold](mdx.md#what-a-box-is-offered-to-hold)) |
 | `data` | what it keeps for itself, what its host gave it; read by its own code (`featureDataGet(liveConfig, name)`) |
 
 What the editor offers a feature beyond these is general too: a component says that it reads as a block of its own though it is written in a line (`isBlockLike`), and a document can be held to one thing ([A document that is one thing](one-unit.md)).
@@ -264,7 +267,8 @@ code-mirror/src/
 │                            (its kind, its bar, its display options, a picture or a file on its
 │                            way), the text panel and the URL (a label in the line or expanded,
 │                            /panel, /url), the file (a label or an icon), the key-value table
-│                            (/key-value), the folder (/folder), the grid (/grid), the MDX block (/mdx)
+│                            (/key-value), the folder (/folder), the grid (/grid), the MDX block (/mdx),
+│                            the single line (/line)
 └── test/                    the tests of the test page: documents, components, the bench
 
 code-mirror/mdx-comp-packages/   packages of components (callout, media), and the script that

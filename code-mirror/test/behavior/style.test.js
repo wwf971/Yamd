@@ -166,6 +166,9 @@ test('style-16: text typed right against the marks, where it would break them, g
   // the mark that closes the style, typed: the caret after it, not among the marks
   assert.equal(typed('**two*§', '*'), null);
   assert.equal(typed('***two**§', '*'), null);
+  // the backquote closing code whose words read as styled text until then
+  assert.equal(typed('- `__init__§', '`'), null);
+  assert.equal(typed('a `**kwargs**§ b', '`'), null);
 });
 
 test('style-19: the marks of a style are never deleted on their own', () => {

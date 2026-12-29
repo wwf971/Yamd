@@ -1,7 +1,7 @@
 // The rules of Display (code-mirror/doc/behavior/display.md): how a thing
 // with views is switched, where its bar stands, where the caret stands
 // beside a label or an icon.
-import { benchSet, expect, near } from './ui-helper.mjs';
+import { benchSet, expect, near, wordsField } from './ui-helper.mjs';
 
 const PAPER = '.cmt-paper:not(.cmt-paper-source)';
 
@@ -182,7 +182,7 @@ export const checkList = [
     id: 'display-6',
     title: 'the name of a picture, of a file, typed in the panel of its label: given by Enter or by leaving it, dropped by Escape; the thing stays, the panel too',
     async run(helper) {
-      const field = helper.page.locator('.lv-compact-panel input.is-name');
+      const field = wordsField(helper.page, '.lv-compact-panel .lv-label-input.is-name');
       const labelPress = async () => {
         const label = await helper.box('.lv-compact-label');
         await helper.click(label.left + 20, (label.top + label.bottom) / 2);
@@ -190,16 +190,16 @@ export const checkList = [
       const start = '![a field|label|240](asset:curl) and more\n';
       await helper.textSet(start);
       await labelPress();
-      expect((await field.inputValue()) === 'a field', 'its name in the panel');
+      expect((await field.value()) === 'a field', 'its name in the panel');
       await field.fill('Curl of B');
       expect((await helper.text()) === start, 'nothing written while it is typed');
       await field.press('Enter');
       await helper.wait(120);
       expect((await helper.text()) === '![Curl of B|label|240](asset:curl) and more\n', `the picture: ${await helper.text()}`);
-      expect((await field.inputValue()) === 'Curl of B' && (await helper.box('.lv-compact-label')).text === 'Curl of B', 'the panel stays, the label follows');
+      expect((await field.value()) === 'Curl of B' && (await helper.box('.lv-compact-label')).text === 'Curl of B', 'the panel stays, the label follows');
       await field.fill('x|y]z');
       await field.press('Escape');
-      expect((await field.inputValue()) === 'Curl of B' && (await helper.text()).includes('![Curl of B|'), 'Escape drops it');
+      expect((await field.value()) === 'Curl of B' && (await helper.text()).includes('![Curl of B|'), 'Escape drops it');
       await field.fill('x|y]z');
       const row = (await helper.rowList())[0];
       await helper.click((await helper.box('.cm-content')).right - 20, (row.top + row.bottom) / 2);
@@ -428,6 +428,141 @@ export const checkList = [
       expect((await helper.box('.lv-compact-label')) !== null && (await helper.box('.lv-picture')) === null, 'its mark and its name, no picture');
       await choose('.lv-compact-label', 'Picture');
       expect((await helper.text()) === `one ![a field.png](${src}) two\n`, `the picture: ${(await helper.text()).slice(0, 60)}`);
+    },
+  },
+  {
+    id: 'display-13',
+    title: 'a label of a name longer than its row: no wider than the row, its name cut with "…"; the text around as wide as the page; its panel within the page, the end of its head in sight',
+    async run(helper) {
+      const LONG = `a very long name that goes on and on - ${'とても長い名前 '.repeat(14)}the end of it.html`;
+      const WORDS = `${'A paragraph of ordinary words that is long enough to take more than one row of the page. '.repeat(3)}\n`;
+      const caseList = [
+        ['a file', `- item\n  - <FileLink title="${LONG}" src="asset:notes.txt" type="text/plain" size={52} /> \n`],
+        ['a file the host keeps', `- item\n  - <FileLink title="${LONG}" src="asset:hosted-notes.txt" type="text/plain" size={52} /> \n`],
+        ['a file after words', `words before it <FileLink title="${LONG}" src="asset:notes.txt" type="text/plain" size={52} /> and after\n`],
+        ['a picture', `- item\n  - ![${LONG}|label](asset:curl) \n`],
+        ['a code block', `- item\n\n  \`\`\`js view=label title="${LONG}"\n  a = 1\n  \`\`\`\n`],
+        ['a text panel', `- item\n  - <TextPanel title="${LONG}">words</TextPanel> \n`],
+        ['a URL', `- item\n  - <UrlLink title="${LONG}" url="https://example.com" /> \n`],
+      ];
+      const measure = () => helper.page.evaluate((paper) => {
+        const edge = (el) => { const rect = el.getBoundingClientRect(); return { left: rect.left, right: rect.right }; };
+        const label = document.querySelector(`${paper} .lv-compact-label`);
+        const line = label.closest('.cm-line');
+        const name = label.querySelector('.lv-compact-name');
+        const rowRightList = [...document.querySelectorAll(`${paper} .cm-content > .cm-line`)].map((el) => el.getBoundingClientRect().right);
+        return {
+          label: edge(label),
+          lineRight: line.getBoundingClientRect().right - parseFloat(getComputedStyle(line).paddingRight),
+          isNameCut: name.scrollWidth > name.clientWidth,
+          editor: edge(document.querySelector(`${paper} .cm-editor`)),
+          content: edge(document.querySelector(`${paper} .cm-content`)),
+          rowRightMax: Math.max(...rowRightList),
+        };
+      }, PAPER);
+      for (const [what, text] of caseList) {
+        await helper.textSet(`${text}\n${WORDS}`);
+        await helper.wait(300);
+        const drawn = await measure();
+        expect(drawn.label.right <= drawn.lineRight + 1 && drawn.isNameCut, `${what}: within its row, its name cut: ${JSON.stringify(drawn)}`);
+        expect(near(drawn.content.right, drawn.editor.right, 1) && drawn.rowRightMax <= drawn.editor.right + 1, `${what}: the rows of the text as wide as the page: ${JSON.stringify(drawn)}`);
+        if (!what.startsWith('a file')) continue;
+        await helper.click(drawn.label.left + 40, (await helper.box('.lv-compact-label')).top + 8);
+        await helper.wait(300);
+        const panel = await helper.page.evaluate(() => {
+          const edge = (el) => (el ? { left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right } : null);
+          return { panel: edge(document.querySelector('.lv-compact-panel')), end: edge(document.querySelector('.lv-compact-panel .cmt-host-menu-button') || document.querySelector('.lv-compact-panel .lv-compact-button')) };
+        });
+        expect(panel.panel && panel.end && panel.panel.right <= drawn.editor.right + 1 && panel.end.right <= panel.panel.right && panel.end.left > panel.panel.left, `${what}: its panel within the page, the end of its head in it: ${JSON.stringify(panel)}`);
+        await helper.key('Escape');
+      }
+    },
+  },
+  {
+    id: 'display-14',
+    title: 'a file the host shows what is in: shown in the panel of its label or icon, the panel within the window, above where there is more room; it scrolls, the head stays; a press in it keeps the panel, one elsewhere closes it',
+    async run(helper) {
+      const { page } = helper;
+      const panel = page.locator('.lv-compact-panel');
+      const labelPress = async () => {
+        const label = await helper.box('.lv-compact-label, .lv-compact-icon');
+        await helper.click(label.left + 20, label.top + 10);
+        await helper.wait(200);
+        return helper.box('.lv-compact-label, .lv-compact-icon');
+      };
+      const windowSize = page.viewportSize();
+      for (const height of [windowSize.height, 620]) {
+        await page.setViewportSize({ width: windowSize.width, height });
+        for (const [view, rowCount] of [['', 0], [' view="icon"', 0], ['', 12]]) {
+          const what = `${view || 'label'}, ${rowCount} rows over it, a window of ${height}`;
+          await helper.textSet(`${'a row\n\n'.repeat(rowCount)}see <FileLink title="a page" src="asset:hosted-shown-page" type="text/html" size={52}${view} /> here\n\nand a line\n`);
+          await page.evaluate(() => { const view = window.cmtView; view.dispatch({ selection: { anchor: view.state.doc.toString().indexOf('see ') }, scrollIntoView: true }); });
+          await helper.wait(150);
+          const label = await labelPress();
+          const box = await panel.boundingBox();
+          const show = await page.locator('.cmt-host-show').boundingBox();
+          const head = await panel.locator('.lv-compact-panel-head').boundingBox();
+          expect((await page.locator('.cmt-host-show').textContent()) === 'what is in a page (text/html, shown-page)', `${what}: what is in it`);
+          expect(box.width >= 560 && box.x >= 0 && box.x + box.width <= windowSize.width && box.y >= 0 && box.y + box.height <= height, `${what}: within the window, wide enough: ${JSON.stringify(box)}`);
+          expect(show.height > 90 && show.height <= 461 && show.y + show.height <= box.y + box.height && show.y > head.y + head.height, `${what}: it takes the height there is: ${JSON.stringify([show, box])}`);
+          const [below, above] = [height - label.bottom, label.top];
+          expect(below >= 540 || below >= above ? box.y >= label.bottom : box.y + box.height <= label.top, `${what}: on the side with room: ${JSON.stringify([label.top, label.bottom, box])}`);
+          await page.mouse.move(show.x + 40, show.y + 40);
+          await page.mouse.wheel(0, 300);
+          await helper.wait(150);
+          expect((await page.evaluate(() => document.querySelector('.cmt-host-show').scrollTop)) > 100 && near((await panel.locator('.lv-compact-panel-head').boundingBox()).y, head.y, 1), `${what}: it scrolls, the head stays`);
+          await helper.click(show.x + 40, show.y + 40);
+          expect((await panel.count()) === 1, `${what}: a press in it keeps the panel`);
+          // (at its right: the list of the tests stands at its left)
+          await helper.click(box.x + box.width + 8, box.y + 20);
+          await helper.wait(80);
+          expect((await panel.count()) === 0, `${what}: a press elsewhere closes it`);
+        }
+      }
+      await helper.textSet('see <FileLink title="a page" src="asset:hosted-curl" type="text/html" size={52} /> here\n');
+      await labelPress();
+      expect((await panel.count()) === 1 && (await page.locator('.cmt-host-show').count()) === 0 && (await panel.boundingBox()).height < 120, 'a file the host does not show: the facts alone');
+    },
+  },
+  {
+    id: 'display-15',
+    title: 'a component that edits itself (no bar in full), as a label or an icon: a bar above it with Display and Remove, no edit; Display brings it back in full',
+    async run(helper) {
+      const { page } = helper;
+      const bar = page.locator(`${PAPER} .lv-comp-bar`);
+      for (const [view, thing] of [['label', '.lv-compact-label'], ['icon', '.lv-compact-icon']]) {
+        await helper.textSet(`above\n\n- see <Memo title="A memo" view="${view}" /> here\n`);
+        const box = await hover(helper, thing);
+        const barBox = await bar.first().boundingBox();
+        expect(barBox && barBox.y + barBox.height <= box.top + 1 && near(barBox.x, box.left, 2), `${view}: its bar above it, from its left: ${JSON.stringify(barBox)} over ${JSON.stringify(box)}`);
+        const words = (await bar.first().innerText()).replace(/\s+/g, ' ').trim();
+        expect(words === 'Memo Display Remove', `${view}: its bar holds ${JSON.stringify(words)}`);
+        await bar.first().locator('.lv-view-menu-button').click();
+        await helper.wait(200);
+        await page.locator('.lv-view-menu-item', { hasText: 'Full' }).click();
+        await helper.wait(250);
+        expect((await helper.text()) === 'above\n\n- see <Memo title="A memo" /> here\n', `${view}: in full again: ${JSON.stringify(await helper.text())}`);
+        await hover(helper, '.cmt-memo');
+        expect((await bar.count()) === 0, 'in full, no bar of the editor\'s');
+      }
+    },
+  },
+  {
+    id: 'display-16',
+    title: 'a text the page gives is shown and not told back as a change; what is typed after it is told',
+    async run(helper) {
+      const { page } = helper;
+      await helper.textSet('as it was saved\n');
+      await helper.wait(200);
+      await page.evaluate(() => { window.cmtTextTold = 0; window.cmtTextGive('as it was kept\n\n- and more\n'); });
+      await helper.wait(300);
+      const told = () => page.evaluate(() => window.cmtTextTold);
+      expect((await helper.text()) === 'as it was kept\n\n- and more\n', `the text given is shown: ${JSON.stringify(await helper.text())}`);
+      expect((await told()) === 0, `told ${await told()} times of a text it gave itself`);
+      await page.evaluate(() => { const view = window.cmtView; view.focus(); view.dispatch({ selection: { anchor: view.state.doc.line(1).to } }); });
+      await page.keyboard.type('!');
+      await helper.wait(200);
+      expect((await helper.text()) === 'as it was kept!\n\n- and more\n' && (await told()) === 1, `typed after it: told ${await told()} times, ${JSON.stringify(await helper.text())}`);
     },
   },
 ];

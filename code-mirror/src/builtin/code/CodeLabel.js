@@ -14,7 +14,11 @@ import { ViewMenu } from '../../comp/ViewMenu.js';
 //
 //   data     { lang, title, view, isNumbered, toolList }   toolList: the switches the features of the
 //            editor offer for it ([{ name, label, description, isOn, whyDisabled }]: comp/comp-tool.js)
-//   config   { isReadOnly, isEditing }     isEditing: the field is open
+//   config   { isReadOnly, isEditing, isLineShown }     isEditing: the field is open
+//            isLineShown: its lines are in sight where the label stands, whatever its view (over the
+//            code in the panel of a label or a tile): their numbers are switched there
+//            isTitleApart: its title is shown and typed beside the label (the head of the panel of a label
+//            or a tile): the label and its field are about the language alone
 //   onEvent  ('langEditOpen')  ('infoSet', { lang, title })  ('langEditEnd')
 //            ('viewSet', { view })  ('lineNumbersSet', { isOn })  ('remove')  ('toolRun', { name })
 
@@ -95,9 +99,10 @@ export function CodeLabel({ data, config, onEvent }) {
           else if (eventType === 'viewChoose' && !config.isReadOnly) onEvent('viewSet', { view: eventData.view });
         },
       }),
-      compactViewIs(data.view) ? null : h('span', {
-        className: `lv-code-label-button${data.isNumbered ? ' is-selected' : ''}`,
+      compactViewIs(data.view) && !config.isLineShown ? null : h('span', {
+        className: `lv-code-label-button lv-code-label-numbers${data.isNumbered ? ' is-selected' : ''}`,
         role: 'button',
+        'aria-label': 'Line numbers',
         'aria-pressed': Boolean(data.isNumbered),
         title: data.isNumbered ? 'Its lines are numbered: press to take the numbers away' : 'Number its lines',
         onMouseDown: press('lineNumbersSet', { isOn: !data.isNumbered }),
@@ -112,11 +117,11 @@ export function CodeLabel({ data, config, onEvent }) {
         title: tool.whyDisabled || tool.description || tool.label,
         onMouseDown: tool.whyDisabled ? (event) => { event.preventDefault(); event.stopPropagation(); } : press('toolRun', { name: tool.name }),
       }, tool.label))),
-    data.title ? h('span', { className: 'lv-code-label-title', title: data.title }, data.title) : null,
+    data.title && !config.isTitleApart ? h('span', { className: 'lv-code-label-title', title: data.title }, data.title) : null,
     h('span', {
       className: `lv-code-label-name${data.lang ? '' : ' is-none'}`,
       role: config.isReadOnly ? undefined : 'button',
-      title: config.isReadOnly ? undefined : 'Its language and its title',
+      title: config.isReadOnly ? undefined : config.isTitleApart ? 'Its language' : 'Its language and its title',
       onMouseDown: press('langEditOpen'),
     }, name),
     config.isReadOnly ? null : h('span', {
@@ -143,7 +148,7 @@ export function CodeLabel({ data, config, onEvent }) {
       onChange: (event) => langSet(event.target.value),
       onKeyDown: keyHandle,
     }),
-    h('input', {
+    config.isTitleApart ? null : h('input', {
       className: 'is-title',
       value: title,
       placeholder: 'its title (optional)',

@@ -415,7 +415,7 @@ export function FolderComp({ data, config, onEvent }) {
       if (event.shiftKey || event.nativeEvent.pointerType === 'touch' || event.target.closest('input, img, a[href]')) return;
       event.preventDefault();
       event.stopPropagation();
-      menuSet({ path: leaveFor(path), x: event.clientX, y: event.clientY, isNoteShown: true });
+      menuSet({ path: leaveFor(path), x: event.clientX, y: event.clientY, el: rootRef.current, isNoteShown: true });
     },
   } : {});
 
@@ -427,7 +427,7 @@ export function FolderComp({ data, config, onEvent }) {
         label="What can be done with it"
         onPress={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
-          menuSet({ path: leaveFor(path), x: rect.left, y: rect.bottom + 4, isNoteShown: false });
+          menuSet({ path: leaveFor(path), x: rect.left, y: rect.bottom + 4, el: rootRef.current, isNoteShown: false });
         }}
       />
     </span>
@@ -499,9 +499,9 @@ export function FolderComp({ data, config, onEvent }) {
 
   // a file on its way: at its place, a spinning circle for its mark
   const waitRow = (wait, level) => (
-    <span key={wait.id} className={`lv-folder-row is-item is-waiting${wait.message ? ' is-failed' : ''}`} style={{ '--lv-folder-level': level }} aria-busy={!wait.message} title={wait.message || `${wait.name} is being uploaded`}>
+    <span key={wait.id} className={`lv-folder-row is-item is-waiting${wait.message ? ' is-failed' : ''}`} style={{ '--lv-folder-level': level }} aria-busy={!wait.message} title={wait.message || `${wait.name} is being added`}>
       <span className="lv-folder-arrow" />
-      <span className="lv-folder-icon"><span className="lv-file-upload-spin" /></span>
+      <span className="lv-folder-icon"><span className="lv-file-pending-spin" /></span>
       <span className="lv-folder-content">{wait.name}{wait.message ? <span className="lv-folder-why">{wait.message}</span> : null}</span>
     </span>
   );
@@ -551,7 +551,7 @@ export function FolderComp({ data, config, onEvent }) {
         label="What can be done with it"
         onPress={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
-          menuSet({ path: leaveFor(path), x: rect.left, y: rect.bottom + 4, isNoteShown: false });
+          menuSet({ path: leaveFor(path), x: rect.left, y: rect.bottom + 4, el: rootRef.current, isNoteShown: false });
         }}
       />
     </span>
@@ -623,8 +623,8 @@ export function FolderComp({ data, config, onEvent }) {
 
   // a file on its way into the folder shown: at its place, a spinning circle for its icon
   const waitTile = (wait) => (
-    <span key={wait.id} className={`lv-folder-tile is-item is-waiting${wait.message ? ' is-failed' : ''}`} aria-busy={!wait.message} title={wait.message || `${wait.name} is being uploaded`}>
-      <span className="lv-folder-tile-face"><span className="lv-file-upload-spin" /></span>
+    <span key={wait.id} className={`lv-folder-tile is-item is-waiting${wait.message ? ' is-failed' : ''}`} aria-busy={!wait.message} title={wait.message || `${wait.name} is being added`}>
+      <span className="lv-folder-tile-face"><span className="lv-file-pending-spin" /></span>
       <span className="lv-folder-tile-name">{wait.message ? <span className="lv-folder-why">{wait.message}</span> : wait.name}</span>
     </span>
   );
@@ -697,7 +697,7 @@ export function FolderComp({ data, config, onEvent }) {
                   label="What can be done with it"
                   onPress={(event) => {
                     const rect = event.currentTarget.getBoundingClientRect();
-                    menuSet({ path: leaveFor(at), x: rect.left, y: rect.bottom + 4, isNoteShown: false });
+                    menuSet({ path: leaveFor(at), x: rect.left, y: rect.bottom + 4, el: rootRef.current, isNoteShown: false });
                   }}
                 />
               ) : <RowButton icon="add-folder" label="Add a folder" onPress={() => nodeAdd(folderEndPlace(''), folderNew(FOLDER_NAME_NEW))} />}
@@ -764,7 +764,7 @@ export function FolderComp({ data, config, onEvent }) {
       {menu && isEditable ? (
         <ContextMenu
           key={`${menu.path}/${menu.x}/${menu.y}`}
-          data={{ x: menu.x, y: menu.y, entryList: entryListGet(menu.path) }}
+          data={{ x: menu.x, y: menu.y, el: menu.el, entryList: entryListGet(menu.path) }}
           config={{ widthMin: menu.isNoteShown ? 290 : 210, isNoteShown: menu.isNoteShown }}
           onEvent={(eventType, eventData) => {
             menuSet(null);

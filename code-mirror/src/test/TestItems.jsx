@@ -289,6 +289,8 @@ const testList = [
       'Select all in the held block and press Delete: nothing goes. A held thing stays that thing.',
       'Move the pointer over the label of the plain code block: it has a switch, Marked, off. Press it: a line at the top of the code says so, and the switch is on. Press it again: the line is gone.',
       'In the grid: the pointer on the first cell, the check mark among its buttons at the top right: Mark it. The cell is dimmed a moment, then the title of its document is in capitals.',
+      'Drop two files whose names start with "together" on the text: one bold line says them both, written by the host. Two files of other names: each is taken by itself.',
+      'Drop a file on the tray: the tray names it, and nothing is written into the document.',
     ],
   },
   {

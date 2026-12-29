@@ -4,7 +4,9 @@ import { EditorSelection, EditorState, Prec } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { FloatPanel } from '../../comp/FloatPanel.js';
 import { COMPACT_MARK, CompactIcon, CompactLabel } from '../../comp/CompactView.js';
+import { NameInPlace } from '../../comp/TextInPlace.js';
 import { CodeLabel, CODE_VIEW_ICON } from './CodeLabel.js';
+import { fenceCloseRunGet } from '../../kind/kind-util.js';
 
 // A code block in its label or icon view (the compact views every thing shares:
 // comp/compact-view.js): its label, or a tile, in place of its lines (what it is:
@@ -12,28 +14,25 @@ import { CodeLabel, CODE_VIEW_ICON } from './CodeLabel.js';
 // panel floating under it. Nothing moves when it opens, and the code is
 // edited there as a code block of its own: the panel holds an editor of the
 // document's kind on one fenced block, and what is typed in it is written
-// into the block of the document. Over the code stands the label of the block
-// of the document (Display, its language and title, the cross): what that block
-// is, set there. The block in the panel has no label of its own, nor a grip, and
+// into the block of the document. Over the code stands its title, typed where it
+// stands (as the name of a file in its panel), and the label of the block of the
+// document (Display, its language, the cross): what that block is, set there. The block in the panel has no label of its own, nor a grip, and
 // the caret stays in its code. Design: ./code.md#the-icon-view
 //
-//   data     { lang, title, raw, lineCount, lineNumbers, view }
+//   data     { lang, title, raw, lineCount, lineNumbers, isNumbered, view }
 //              lineNumbers   the option as written, handed on to the block in the panel
+//              isNumbered    whether its lines are numbered (what is written, else what the config says)
 //   config   { isReadOnly, isEditing, ChildrenRender, ChildrenEdit }
-//              isEditing     the field of its language and title is open
-//   onEvent  ('rawChange', { raw })  and what its label reports (CodeLabel.js)
+//              isEditing     the field of its language is open
+//   onEvent  ('rawChange', { raw })  ('titleSet', { title })  and what its label reports (CodeLabel.js)
 //
 // Written without JSX, so that the kind of the code block loads in node.
 
-// the fenced block the panel shows: its fence longer than any run of
-// backquotes its lines start with, shown as a card whatever the document says
+// the fenced block the panel shows: its fence longer than any line of its code that would
+// end it (kind-util.js fenceCloseRunGet), shown as a card whatever the document says
 export function codePanelTextGet({ lang, raw, lineNumbers }) {
-  let fence = '```';
-  for (const line of String(raw ?? '').split('\n')) {
-    const run = /^\s*(`+)/.exec(line)?.[1] || '';
-    while (run.length >= fence.length) fence += '`';
-  }
-  const numbers = lineNumbers === undefined || lineNumbers === false ? '' : lineNumbers === true ? ' lineNumbers' : ` lineNumbers=${lineNumbers}`;
+  const fence = '`'.repeat(Math.max(3, fenceCloseRunGet(raw, '`') + 1));
+  const numbers = lineNumbers === undefined || lineNumbers === false ? '' : lineNumbers === true || lineNumbers === 'true' ? ' lineNumbers' : ` lineNumbers=${lineNumbers}`;
   return `${fence}${lang || ''} view=card${numbers}\n${raw ?? ''}\n${fence}`;
 }
 
@@ -110,10 +109,11 @@ export function CodeIcon({ data, config, onEvent }) {
     const read = codePanelTextRead(eventData.text);
     if (!read) return;
     if (read.raw !== dataRef.current.raw) onEvent('rawChange', { raw: read.raw });
-    if (read.lang !== (dataRef.current.lang || '')) onEvent('infoSet', { lang: read.lang, title: dataRef.current.title || '' });
+    // (a block pasted there with its fences, into a block of no language: its language comes with it)
+    if (read.lang !== (dataRef.current.lang || '')) onEvent('langSet', { lang: read.lang, isFocusKept: true });
   }, [onEvent]);
   const { ChildrenRender, ChildrenEdit } = config;
-  const isNumbered = data.lineNumbers !== undefined && data.lineNumbers !== false && data.lineNumbers !== 'false';
+  const isNumbered = data.isNumbered ?? (data.lineNumbers !== undefined && data.lineNumbers !== false && data.lineNumbers !== 'false');
   const name = data.title || data.lang || 'code';
   const isIconView = data.view === CODE_VIEW_ICON;
   const count = `${data.lineCount} ${data.lineCount === 1 ? 'line' : 'lines'}`;
@@ -135,10 +135,13 @@ export function CodeIcon({ data, config, onEvent }) {
       : h(CompactLabel, { ...tileProps, sub: `${count}${data.title && data.lang ? ` · ${data.lang}` : ''}` }),
     h(CodeLabel, { data: { lang: data.lang, title: '', view: data.view, isNumbered: false, toolList: data.toolList }, config: { isReadOnly: config.isReadOnly, isEditing: config.isEditing }, onEvent }),
     isOpen ? h(FloatPanel, { config: { anchorRef: tileRef, className: 'lv-code-panel', widthMin: 420, isToTextEnd: true, label: `The code of ${name}` }, onEvent: () => isOpenSet(false) },
-      // the label of the block of the document: how it is shown, set here too (the panel may
-      // stand over the bar of its tile)
+      // its title, and the label of the block of the document: how it is shown, set here too (the
+      // panel may stand over the bar of its tile)
       config.isReadOnly ? null : h('div', { className: 'lv-root lv-code-panel-head' },
-        h(CodeLabel, { data: { lang: data.lang, title: data.title || '', view: data.view, isNumbered, toolList: data.toolList }, config: { isReadOnly: config.isReadOnly, isEditing: config.isEditing }, onEvent })),
+        h('span', { className: 'lv-compact-mark' }, COMPACT_MARK.code()),
+        h('span', { className: 'lv-compact-panel-name' },
+          h(NameInPlace, { name: data.title || '', label: 'Its title: press to change it', placeholder: 'Title', isEmptyTaken: true, onNameSet: (title) => onEvent('titleSet', { title }) })),
+        h(CodeLabel, { data: { lang: data.lang, title: data.title || '', view: data.view, isNumbered, toolList: data.toolList }, config: { isReadOnly: config.isReadOnly, isEditing: config.isEditing, isLineShown: true, isTitleApart: true }, onEvent })),
       config.isReadOnly || !ChildrenEdit
         ? (ChildrenRender ? h(ChildrenRender, { text }) : h('pre', null, data.raw))
         : h(ChildrenEdit, { text, extensionList: panelExtensionList, onEvent: panelEventHandle })) : null);

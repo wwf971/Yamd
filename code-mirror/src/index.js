@@ -47,6 +47,8 @@ export { lineElementListRead, lineElementWrite, lineTextSafe, lineTextPlainIs, l
 export { useHoldZone } from './drag/hold.js';
 // files a host hands over, as those pasted or dropped are taken (LiveEditor config.fileTake, doc/file-take.md)
 export { filesTake, fileTextGet } from './file-take/file-take.js';
+// a picture that arrived when no editor of its text is there any more: its address put into the text (doc/file-take.md)
+export { pictureAddressPut } from './file-take/picture-place.js';
 // what a host puts at the caret from outside the text: the caret first moved off the marks that begin a line
 export { caretTextPlaceSet } from './core/caret.js';
 // a press in the empty room a host has under the editor: the caret on the last line, over the press
@@ -58,15 +60,21 @@ export { textCopy } from './comp/CopyButton.js';
 export { textLangOf, textLangRunListGet, langOfReader, LANG_JA, LANG_ZH_HANS, LANG_ZH_HANT, LANG_KO } from './core/text-lang.js';
 export { langTextOf } from './comp/LangText.js';
 
-// pictures: their display options, a picture on its way while a host uploads it (src/builtin/picture/picture.md)
+// pictures: their display options, a picture on its way while the host takes it (src/builtin/picture/picture.md)
 export { pictureAltRead, pictureAltWrite, PICTURE_ALIGN_LIST, PICTURE_VIEW_FULL, pictureViewList } from './builtin/picture/picture-alt.js';
-export { pictureUploadBegin, pictureUploadEnd, pictureUploadFail, fileUploadBegin, fileUploadEnd, fileUploadFail } from './builtin/picture/picture-upload.js';
+export { picturePendingBegin, picturePendingEnd, picturePendingFail, filePendingBegin, filePendingEnd, filePendingFail } from './builtin/picture/picture-pending.js';
 // the compact views every thing shares: a label, an icon (comp/compact-view.js); the file
 export { VIEW_LABEL, VIEW_ICON, VIEW_DEF, compactViewIs, fileKindOf, fileSizeText, fileNameOf, fileFactTextOf } from './comp/compact-view.js';
 export { CompactLabel, CompactIcon, CompactPanel, CompactButton, FileMark, COMPACT_MARK } from './comp/CompactView.js';
+// Display: the views of a thing in one button (a head of a panel, a bar of a host's own)
+export { ViewMenu } from './comp/ViewMenu.js';
 export { FILE_LINK, fileLinkTextBuild } from './builtin/file/file-options.js';
 // the MDX block written in one line, where a fenced block cannot stand: its tag for a text (src/builtin/mdx-doc/mdx-doc.md#written-in-one-line)
 export { MDX_BLOCK, mdxBlockTextBuild, mdxBlockTextRead } from './builtin/mdx-doc/mdx-doc-options.js';
+// the MDX block of a text that is one, and its title line shown or not (src/builtin/mdx-doc/mdx-doc.md#its-title)
+export { mdxDocTextRead, mdxDocTextTitleShown, mdxDocTitleShownIs } from './builtin/mdx-doc/mdx-doc-form.js';
+// one line of text as a thing of its own (src/builtin/single-line/single-line.md)
+export { SINGLE_LINE, singleLineTextBuild, singleLineTextRead } from './builtin/single-line/single-line-options.js';
 
 // WHAT A HOST BUILDS PARTS OF ITS OWN WITH (index-base.js: everything there loads without a page, so a
 // host's tests in node import it from there): features, parts of the editor a host adds whole by its

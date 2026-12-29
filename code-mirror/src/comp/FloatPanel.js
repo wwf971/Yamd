@@ -1,6 +1,6 @@
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FLOAT_PART_SELECTOR } from './float-part.js';
+import { FLOAT_PART_SELECTOR, floatPanelAnchorSet, floatPanelIsFrom } from './float-part.js';
 
 // A panel floating beside an element, over the page: what a component (or a
 // built-in thing) opens without taking room, so that nothing moves when it
@@ -19,12 +19,20 @@ import { FLOAT_PART_SELECTOR } from './float-part.js';
 //                          has room, beside the anchor; below the anchor, as ever, where that
 //                          would leave next to nothing in sight. said once, as it opens: the
 //                          element may grow meanwhile, and the panel does not go from under the hand
+//              heightWish  the height it needs to be of use: with less than that below its anchor and more
+//                          above, it stands above (absent: 220 px)
 //              isWhole     all of it in sight where the window has room for it (a menu at the pointer):
 //                          moved up as far as that takes, rather than cut and scrolled
+//              isPlaceHeld where it stands beside its anchor is settled as it opens, and stays: when the page
+//                          scrolls it goes along as if it were a part of it, and never changes its side
+//                          (a menu: what it shows does not grow)
 //              label       what a screen reader calls it
 //   onEvent  ('close')     Escape (in the panel, or anywhere when nothing took
 //                          it: a panel opened by a press leaves the focus in
-//                          the text), or a press outside the panel and its anchor
+//                          the text), or a press outside the panel and its anchor.
+//                          What was opened from it is part of it; the panel it was
+//                          opened from is outside of it (a menu of a bar standing in
+//                          a panel closes at a press elsewhere in that panel)
 //   children what it shows
 //
 // Written without JSX, so that the kinds using it load in node.
@@ -34,13 +42,15 @@ const SIDE_SEEN_PX = 120;
 export function FloatPanel({ config, onEvent, children }) {
   // how far from the left of its anchor it stands beside what it leaves in sight; null: below
   const sideRef = useRef(undefined);
+  // where it stands from its anchor, once settled (isPlaceHeld)
+  const heldRef = useRef(null);
   const panelRef = useRef(null);
   const [place, placeSet] = useState(null);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const besideGetRef = useRef(config.besideGet);
   besideGetRef.current = config.besideGet;
-  const { anchorRef, widthMin = 280, widthMax = 760, isToTextEnd = false, isWhole = false } = config;
+  const { anchorRef, widthMin = 280, widthMax = 760, isToTextEnd = false, isWhole = false, heightWish = 220, isPlaceHeld = false } = config;
 
   useLayoutEffect(() => {
     let frame = 0;
@@ -49,9 +59,23 @@ export function FloatPanel({ config, onEvent, children }) {
       const anchor = anchorRef?.current;
       if (anchor) {
         const rect = anchor.getBoundingClientRect();
+        // (a window of another size: settled again)
+        const windowSize = `${window.innerWidth} ${window.innerHeight}`;
+        if (heldRef.current && heldRef.current.windowSize !== windowSize) heldRef.current = null;
+        if (heldRef.current) {
+          const { left, width, heightMax, top, bottom } = heldRef.current;
+          const heldNow = { left: Math.round(rect.left + left), width, heightMax, ...(top !== undefined ? { top: Math.round(rect.top + top) } : { bottom: Math.round(bottom - rect.top) }) };
+          const heldKey = JSON.stringify(heldNow);
+          if (heldKey !== keyLast) {
+            keyLast = heldKey;
+            placeSet(heldNow);
+          }
+          frame = requestAnimationFrame(follow);
+          return;
+        }
         const roomBelow = window.innerHeight - rect.bottom - 14;
         const roomAbove = rect.top - 14;
-        const isAbove = roomBelow < 220 && roomAbove > roomBelow;
+        const isAbove = roomBelow < heightWish && roomAbove > roomBelow;
         let width = Math.min(widthMax, Math.max(widthMin, Math.round(rect.width)), window.innerWidth - 16);
         let left = Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - width - 8));
         // to the right edge of the text it stands in (its lines, without their side room)
@@ -96,21 +120,33 @@ export function FloatPanel({ config, onEvent, children }) {
         if (key !== keyLast) {
           keyLast = key;
           placeSet(next);
+        } else if (isPlaceHeld && panelRef.current) {
+          // (measured with what it shows, and the same twice: settled)
+          heldRef.current = { windowSize, left: next.left - rect.left, width, heightMax: next.heightMax, ...(next.top !== undefined ? { top: next.top - rect.top } : { bottom: next.bottom + rect.top }) };
         }
       }
       frame = requestAnimationFrame(follow);
     };
     follow();
     return () => cancelAnimationFrame(frame);
-  }, [anchorRef, widthMin, widthMax, isToTextEnd, isWhole]);
+  }, [anchorRef, widthMin, widthMax, isToTextEnd, isWhole, heightWish, isPlaceHeld]);
+
+  // where it was opened from, for the panels that ask whether a press is in a part of them
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    floatPanelAnchorSet(panel, anchorRef?.current ?? null);
+    return () => floatPanelAnchorSet(panel, null);
+  });
 
   // a press outside the panel and its anchor closes it
   useEffect(() => {
     const pressHandle = (event) => {
       const target = event.target instanceof Node ? event.target : null;
       if (!target || panelRef.current?.contains(target) || anchorRef?.current?.contains(target)) return;
-      // what was opened from this one (a menu or a field of what it shows) is part of it
-      if (target instanceof Element && target.closest(FLOAT_PART_SELECTOR)) return;
+      // what was opened from this one (a menu or a field of what it shows) is part of it; the
+      // panel this one was opened from is not
+      const part = target instanceof Element ? target.closest(FLOAT_PART_SELECTOR) : null;
+      if (part && !floatPanelIsFrom(panelRef.current, part)) return;
       onEventRef.current?.('close', {});
     };
     // Escape outside the panel that nothing took (the text keeps the focus

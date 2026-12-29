@@ -11,5 +11,6 @@ export const pictureSlashAction = slashActionDefine({
   label: 'Image',
   description: 'a place for an image: paste, drop or choose one, now or later',
   isInLine: true,
+  isBlockLike: true,
   run: () => slashEffect.replace(PICTURE_EMPTY_TEXT),
 });

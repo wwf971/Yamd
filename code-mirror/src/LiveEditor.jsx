@@ -22,7 +22,7 @@ import { ContextMenu } from './menu/ContextMenu.jsx';
 import { CompFrame } from './comp/CompFrame.jsx';
 import { holdHostBuild } from './drag/hold.js';
 import { itemDragBegin, scrollParentGet } from './drag/drag-session.js';
-import { fileTakeGet, fileTakeSet, filesPutInto } from './file-take/file-take.js';
+import { fileTakeGet, fileTakeSet, filesPutInto, folderPutInto, folderTakenIs } from './file-take/file-take.js';
 import './LiveEditor.css';
 // the compact views every thing offering them shares: a label, an icon (comp/compact-view.js)
 import './comp/compact-view.css';
@@ -35,7 +35,7 @@ import './drag/drag.css';
 // how many texts told to the host are known again when it gives them back
 const TEXT_TOLD_COUNT_MAX = 24;
 // what a component that holds things asks of the editor (drag/hold.js)
-const HOLD_ACT = { filesPutInto, filesTakenIs: (view) => Boolean(fileTakeGet(view.state)) && !view.state.readOnly, undo, redo };
+const HOLD_ACT = { filesPutInto, filesTakenIs: (view) => Boolean(fileTakeGet(view.state)) && !view.state.readOnly, folderPutInto, folderTakenIs: (view) => folderTakenIs(view.state), undo, redo };
 // what of a state goes on in an editor made anew beside its text and its selection: what may be undone
 const STATE_FIELD_KEPT = { history: historyField };
 
@@ -66,7 +66,9 @@ const STATE_FIELD_KEPT = { history: historyField };
 //                         one ('ja', 'zh-Hans', …), for the fonts of a text that
 //                         does not say its own (core/text-lang.js); taken when
 //                         the editor is made
-//   onEvent  ('textChange', { text })        the text was changed in the editor
+//   onEvent  ('textChange', { text, isFileArrived })   the text was changed in the editor (isFileArrived: by
+//                                            the editor itself, the address of a file that was on its way)
+//                                            never for a text the host gave
 //            ('selectionChange', { anchor, head })
 //            ('linkOpen', { href, linkKind, isNewTab })
 //            ('viewReady', { view })         the CodeMirror view, for a host that drives it
@@ -93,6 +95,8 @@ export function LiveEditor({ data, config, onEvent }) {
   // draws a moment later, so one it gives back may be older than what the
   // editor holds by then. such a text is an echo, never a change of the host
   const textToldRef = React.useRef([]);
+  // the text of the host is being written into the editor: it is not told back as a change
+  const isHostTextRef = React.useRef(false);
   const fileTake = config?.fileTake || null;
   const fileTakeRef = React.useRef(fileTake);
   fileTakeRef.current = fileTake;
@@ -127,6 +131,7 @@ export function LiveEditor({ data, config, onEvent }) {
   React.useEffect(() => {
     const eventEmit = (eventType, eventData) => {
       if (eventType === 'textChange') {
+        if (isHostTextRef.current) return undefined;
         textHeldRef.current = eventData.text;
         textToldRef.current = [...textToldRef.current.slice(1 - TEXT_TOLD_COUNT_MAX), eventData.text];
       }
@@ -206,7 +211,13 @@ export function LiveEditor({ data, config, onEvent }) {
     textHeldRef.current = text;
     const change = textChangeGet(view.state.doc.toString(), text);
     // the text of the host is taken as it is: nothing of it is held back
-    if (change) view.dispatch({ changes: change, filter: false });
+    if (!change) return;
+    isHostTextRef.current = true;
+    try {
+      view.dispatch({ changes: change, filter: false });
+    } finally {
+      isHostTextRef.current = false;
+    }
   }, [text]);
 
   React.useEffect(() => {
@@ -396,7 +407,9 @@ function slashShow(view, slashSet) {
     key: 'lv-slash',
     read: () => (slashView.pos <= view.state.doc.length ? view.coordsAtPos(slashView.pos) : null),
     write: (rect) => {
-      if (rect) slashSet({ slashView, rect: { left: rect.left, top: rect.top, bottom: rect.bottom } });
+      // (asked again while the menu is open: it goes along when the page scrolls)
+      const rectGet = () => (view.dom.isConnected && slashView.pos <= view.state.doc.length ? view.coordsAtPos(slashView.pos) : null);
+      if (rect) slashSet({ slashView, rect: { left: rect.left, top: rect.top, bottom: rect.bottom }, rectGet });
     },
   });
 }

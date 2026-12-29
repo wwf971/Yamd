@@ -30,6 +30,8 @@ import { useLeavePress } from './leave-press.js';
 //              edgeKeyByKey     { ArrowLeft: 'left', … }: arrow keys that are the component's only
 //                               where the caret can go no further that way: at the start or the
 //                               end of the text, on its first or its last row
+//              textTyped        what is typed for the person as it opens, after what it holds (it may open a
+//                               list of the editor: a trigger of its slash grammar)
 //              caretAt          where the caret stands as it opens, coming from another cell by such
 //                               a key: 'start', 'end', { x, isLastRow } (the place nearest x, on the
 //                               first or the last row)
@@ -39,7 +41,7 @@ import { useLeavePress } from './leave-press.js';
 //            ('leave', {})                            a press outside of it that opened nothing else in
 //                               its place (another cell): the edit is to end
 export function LineField({ data, config, onEvent }) {
-  const { anchorGet, ChildrenEdit, keyEventByKey, barSide = 'above', className = '', placeholder = '', isTextSelected = true, isWidthKept = false, textPlace = TEXT_PLACE_LINE, edgeKeyByKey, caretAt, extensionList: extensionListOwn } = config;
+  const { anchorGet, ChildrenEdit, keyEventByKey, barSide = 'above', className = '', placeholder = '', isTextSelected = true, isWidthKept = false, textPlace = TEXT_PLACE_LINE, edgeKeyByKey, caretAt, textTyped = '', extensionList: extensionListOwn } = config;
   const [place, placeSet] = React.useState(null);
   const [draft, draftSet] = React.useState(data.text);
   const draftRef = React.useRef(data.text);
@@ -108,6 +110,12 @@ export function LineField({ data, config, onEvent }) {
     const { length } = view.state.doc;
     if (caretAt) view.dispatch({ selection: { anchor: caretPlaceGet(view, caretAt) } });
     else view.dispatch({ selection: isTextSelected ? { anchor: 0, head: length } : { anchor: length } });
+    // typed for the person, as if by them: what opens on such letters (a list of the slash grammar) opens
+    // (letter by letter: a list opens on the letter that completes what opens it, and reads on what follows)
+    for (const letter of textTyped) {
+      const { head } = view.state.selection.main;
+      view.dispatch({ changes: { from: head, insert: letter }, selection: { anchor: head + letter.length }, userEvent: 'input.type' });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaced]);
 

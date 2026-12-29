@@ -12,6 +12,9 @@
 //                       typed there is bold; before "b" it is before the opening marks,
 //                       so what is typed there is not: what is typed is like what is
 //                       left of it (a seam of caret 'before')
+//   `code` text         code is drawn with an edge, so inside it and beside it are two places at
+//                       either end: the arrow keys stop at both (isEndStop, stopList), and a press
+//                       lands on the side of the edge it was on. Home, End, Up and Down as above
 //   - [ ] item          the caret is never before the bullet, the box, the # of a
 //                       heading: it stands after what leads a line (caret 'after')
 //
@@ -113,7 +116,9 @@ function atomicSkip(view, pos, direction) {
 function caretMove(view, isForward, isExtended) {
   const chainList = seamChainListBuild(liveSeamListGet(view));
   if (chainList.length === 0) return false;
-  const canonical = (pos) => caretCanonicalGet(chainList, pos, false, true);
+  // a selection has no stops: the marks hold nothing that is shown, so a key that grew it by them
+  // alone would stand still
+  const canonical = (pos) => caretCanonicalGet(chainList, pos, false, !isExtended);
   const selection = EditorSelection.create(view.state.selection.ranges.map((range) => {
     if (!range.empty && !isExtended) return EditorSelection.cursor(canonical(isForward ? range.to : range.from));
     let pos = range.head;
@@ -240,12 +245,21 @@ const caretCanonicalPlugin = ViewPlugin.fromClass(class {
   constructor(view) {
     this.view = view;
     this.isPending = false;
+    // where the last press was: which side of an edge (edgePressGet)
+    this.pressX = null;
+    this.onPress = (event) => { this.pressX = event.clientX; };
+    view.contentDOM.addEventListener('mousedown', this.onPress, true);
+  }
+
+  destroy() {
+    this.view.contentDOM.removeEventListener('mousedown', this.onPress, true);
   }
 
   update(update) {
     if (!update.selectionSet || update.docChanged || this.isPending) return;
     if (!update.transactions.some((transaction) => transaction.isUserEvent('select') && !transaction.isUserEvent('select.canonical'))) return;
     this.isPending = true;
+    const pressX = update.transactions.some((transaction) => transaction.isUserEvent('select.pointer')) ? this.pressX : null;
     queueMicrotask(() => {
       this.isPending = false;
       const { view } = this;
@@ -255,6 +269,12 @@ const caretCanonicalPlugin = ViewPlugin.fromClass(class {
       const { selection } = view.state;
       let isChanged = false;
       const rangeList = selection.ranges.map((range) => {
+        const pressed = pressX === null ? null : edgePressGet(view, chainList, range, pressX);
+        if (pressed !== null) {
+          if (range.empty && pressed === range.head) return range;
+          isChanged = true;
+          return EditorSelection.cursor(pressed);
+        }
         const kept = rangeCanonicalGet(chainList, range);
         if (!kept) return range;
         isChanged = true;
@@ -293,29 +313,130 @@ function caretPlaceGet(view, pos) {
   return coords ? { left: coords.left, top: coords.top, height: coords.bottom - coords.top } : null;
 }
 
+// The caret at either end of a thing in a line drawn with an edge (the ground of code), inside it and
+// beside it: two places (the marks there are stops) that a browser draws as one, at the edge. So the
+// editor draws it there itself: inside, at the words; beside it, past the edge.
+
+// the mark of such an edge at a position: { seam, isStart (the opening one), inside, beside }, or null.
+// (a mark on its own line, the fences of a code block, is no such edge: the unit draws that one)
+function edgeSeamAt(state, seamList, pos) {
+  const line = state.doc.lineAt(pos);
+  for (const seam of seamList) {
+    if (seam.caret !== 'before' || seam.to <= seam.from || pos < seam.from || pos > seam.to || seam.from < line.from || seam.to > line.to) continue;
+    if (seam.isEndStop && seam.from > line.from) return { seam, isStart: false, inside: seam.from, beside: seam.to };
+    if (seam.stopList?.includes(seam.to)) return { seam, isStart: true, inside: seam.to, beside: seam.from };
+  }
+  return null;
+}
+
+// -> { left, top, height }, or null anywhere else
+export function caretEdgeGet(view) {
+  const { state } = view;
+  const { main, ranges } = state.selection;
+  if (ranges.length > 1 || !main.empty || !view.hasFocus || view.composing) return null;
+  const pos = main.head;
+  // (beside it, the caret may be kept past more marks that touch it: those of bold text around the code)
+  const chain = seamChainAt(seamChainListBuild(liveSeamListGet(view)), pos);
+  const at = chain?.seamList.map((seam) => edgeSeamAt(state, [seam], seam.to)).find((one) => one && (pos === one.inside || (one.isStart ? pos <= one.beside : pos >= one.beside)));
+  if (!at || pos < state.doc.lineAt(at.seam.from).from || pos > state.doc.lineAt(at.seam.to).to) return null;
+  // beside a unit in the line (a picture, a component): that one's caret (core/unit.js)
+  if (liveInlineUnitListGet(view).some((unit) => unit.from === pos || unit.to === pos)) return null;
+  const words = view.coordsAtPos(at.inside, at.isStart ? 1 : -1);
+  const edge = view.coordsAtPos(at.seam.to, -1);
+  if (!words || !edge) return null;
+  const left = at.isStart ? (pos === at.inside ? words.left - 2 : edge.left - 2) : (pos === at.inside ? words.right + 1 : edge.right + 2);
+  return { left, top: edge.top, height: edge.bottom - edge.top };
+}
+
+// where a press beside or inside such an edge puts the caret: the side of the edge it was on. null: no edge
+// there, or it selected something (a range that holds the marks alone is a press: rangeCanonicalGet)
+function edgePressGet(view, chainList, range, x) {
+  const chain = seamChainAt(chainList, range.from);
+  if (!chain || range.to > chain.to) return null;
+  for (const seam of chain.seamList) {
+    const at = edgeSeamAt(view.state, [seam], seam.to);
+    const edge = at ? view.coordsAtPos(seam.to, -1) : null;
+    if (edge) return (at.isStart ? x >= edge.left : x <= edge.right) ? at.inside : at.beside;
+  }
+  return null;
+}
+
+// Firefox: the caret of the browser kept on the side of a hidden mark the caret of the text is on.
+// CodeMirror moves it off what is not editable (bugzilla 1612076) into the nearest text, and the drawing
+// of a hidden mark is that: at the end of bold text into the words after it, after code into the code.
+// The browser then says that the caret moved there, and what is typed goes there. So it is put back:
+// to the end of the text left of the caret, or, right after a mark, between the two drawings
+const isGecko = typeof navigator !== 'undefined' && /gecko\/\d/i.test(navigator.userAgent);
+
+// the mark in a line that the caret stands right before, or right after
+function seamInLineAt(view, pos) {
+  const line = view.state.doc.lineAt(pos);
+  if (liveInlineUnitListGet(view).some((unit) => unit.from === pos || unit.to === pos)) return undefined;
+  return liveSeamListGet(view).find((one) => one.caret === 'before' && (one.from === pos || one.to === pos) && one.from >= line.from && one.to <= line.to && one.to > one.from);
+}
+
+// between two drawings Firefox may show no caret: it is drawn there (right after the closing marks of
+// bold text, at the start of a line that starts with them). -> { left, top, height }, or null
+function caretBetweenGet(view) {
+  const { main, ranges } = view.state.selection;
+  if (!isGecko || ranges.length > 1 || !main.empty || !view.hasFocus || view.composing) return null;
+  if (!seamInLineAt(view, main.head) || view.domAtPos(main.head, -1).node.nodeType === 3) return null;
+  const coords = view.coordsAtPos(main.head, -1) || view.coordsAtPos(main.head, 1);
+  return coords ? { left: coords.right, top: coords.top, height: coords.bottom - coords.top } : null;
+}
+
+function caretDomKeep(view) {
+  const { main, ranges } = view.state.selection;
+  if (ranges.length > 1 || !main.empty || !view.hasFocus || view.composing || !view.dom.isConnected) return;
+  if (!seamInLineAt(view, main.head)) return;
+  const place = view.domAtPos(main.head, -1);
+  const selection = view.root.getSelection?.() ?? document.getSelection();
+  if (!selection || (selection.focusNode === place.node && selection.focusOffset === place.offset)) return;
+  selection.collapse(place.node, place.offset);
+}
+
+const caretDomPlugin = ViewPlugin.fromClass(class {
+  constructor(view) {
+    this.view = view;
+    this.isPending = false;
+  }
+
+  update(update) {
+    if (this.isPending || !(update.selectionSet || update.docChanged || update.focusChanged || update.geometryChanged)) return;
+    this.isPending = true;
+    // (once the editor has put it where it puts it, and before the browser says where it is)
+    queueMicrotask(() => {
+      this.isPending = false;
+      caretDomKeep(this.view);
+    });
+  }
+});
+
 function placeholderLineIs(view, line) {
   const { node } = view.domAtPos(line.from);
   const lineEl = (node.nodeType === 1 ? node : node.parentElement)?.closest('.cm-line');
   return Boolean(lineEl?.querySelector(':scope > .cm-placeholder'));
 }
 
-const caretMarksOnlyLayer = layer({
+const caretDrawnLayer = layer({
   above: true,
   class: 'lv-unit-caret-layer',
   update: (update) => update.docChanged || update.selectionSet || update.focusChanged || update.viewportChanged || update.geometryChanged,
   markers(view) {
-    const at = caretMarksOnlyGet(view);
+    const atMark = caretMarksOnlyGet(view);
+    const at = atMark || caretEdgeGet(view) || caretBetweenGet(view);
     if (!at) return [];
     const scrollRect = view.scrollDOM.getBoundingClientRect();
     const baseLeft = scrollRect.left - view.scrollDOM.scrollLeft * view.scaleX;
     const baseTop = scrollRect.top - view.scrollDOM.scrollTop * view.scaleY;
-    return [new RectangleMarker('lv-unit-caret', at.left - baseLeft, at.top - baseTop, null, at.height)];
+    return [new RectangleMarker(atMark ? 'lv-unit-caret' : 'lv-unit-caret is-in-text', at.left - baseLeft, at.top - baseTop, null, at.height)];
   },
 });
 
 export const caretExtension = [
   caretCanonicalPlugin,
-  caretMarksOnlyLayer,
+  ...(isGecko ? [caretDomPlugin] : []),
+  caretDrawnLayer,
   // before the keys of the lists and the editor's own
   Prec.high(keymap.of([
     { key: 'ArrowLeft', run: (view) => caretMove(view, false, false), shift: (view) => caretMove(view, false, true) },

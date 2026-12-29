@@ -3,18 +3,21 @@
 // table is always written as a table, whatever is typed in a cell.
 // Design: ./table.md
 //
-//   model   { alignList, rowList, widthList, width }
+//   model   { alignList, rowList, widthList, width, isHeader }
 //             alignList   per column: '' (none written) | 'left' | 'center' | 'right'
-//             rowList     [[text]]: the header first, then the rows of the body;
+//             rowList     [[text]]: the header first (where it has one), then the rows of the body;
 //                         text is the Markdown of a cell, its pipes as typed ("a | b")
 //             widthList   per column: { mode, value }, how wide it is drawn
 //             width       how wide the table is: 'fit' | 'full' | a number of px
+//             isHeader    whether its first row is a header; else it is a row like the others
 //
 // Written as GFM writes a table: a row per line, its cells between pipes,
 // the line of the alignments under the header. A pipe in a cell is written
 // escaped (\|), a line break as a space: a cell is one line of text. GFM has
-// no place for widths: they are props beside it (tableWidthPropsGet), written
-// in a comment over it (table-form.js), and only where they say something.
+// no place for widths, and no table without a header: they are props beside it
+// (tablePropsGet), written in a comment over it (table-form.js), and only where
+// they say something. A table without a header is written with its first row
+// where GFM has the header: another renderer shows all of its text.
 
 const ALIGN_MARK = { '': '---', left: ':---', center: ':---:', right: '---:' };
 
@@ -98,13 +101,19 @@ export function tableWidthPropsGet(model) {
   };
 }
 
+// the header is said only where there is none
+export const HEADER_NONE = 'none';
+
+// the props that say everything of a model its text has no place for: { width, cols, header }
+export const tablePropsGet = (model) => ({ ...tableWidthPropsGet(model), header: model.isHeader ? undefined : HEADER_NONE });
+
 // the columns of the grid a table is drawn as (CSS grid-template-columns)
 export const tableTemplateGet = (widthList) => widthList.map(({ mode, value }) => (
   mode === COL_FIX ? `${value}px` : mode === COL_MAX ? `fit-content(${value}px)` : mode === COL_FILL ? `minmax(3em, ${value}fr)` : 'auto'
 )).join(' ');
 
 // the model of a table's text (its lines may be indented, as in a list item)
-// and of the props that say its widths
+// and of the props that say its widths, and whether it has a header
 export function tableModelRead(raw, props = {}) {
   const lineList = String(raw ?? '').split('\n').filter((line) => line.trim() !== '');
   const header = lineList.length > 0 ? rowSplit(lineList[0]) : [''];
@@ -117,6 +126,7 @@ export function tableModelRead(raw, props = {}) {
     rowList: [fit(header), ...lineList.slice(2).map((line) => fit(rowSplit(line)))],
     widthList: Array.from({ length: width }, (unused, index) => colWidthRead(colList[index])),
     width: tableWidthRead(props?.width),
+    isHeader: String(props?.header ?? '').trim().toLowerCase() !== HEADER_NONE,
   };
 }
 
@@ -141,21 +151,33 @@ export function tableCellSet(model, row, col, text) {
   return { ...model, rowList };
 }
 
-// a row of empty cells put at an index (0: a new header, the old one a row of the body)
+// a row of empty cells put at an index (0: a new first row: the header, where the table has one)
 export function tableRowInsert(model, index) {
   const rowList = rowListCopy(model);
   rowList.splice(Math.max(0, Math.min(index, rowList.length)), 0, model.alignList.map(() => ''));
   return { ...model, rowList };
 }
 
-// a table keeps its header: the only row is never taken away
-export const tableRowRemoveProblem = (model) => (model.rowList.length <= 1 ? 'A table keeps one row at least: its header.' : '');
+// a table keeps a row: the only one is never taken away
+export const tableRowRemoveProblem = (model) => (model.rowList.length > 1 ? '' : model.isHeader ? 'A table keeps one row at least: its header.' : 'A table keeps one row at least.');
 
 export function tableRowRemove(model, index) {
   if (tableRowRemoveProblem(model) || index < 0 || index >= model.rowList.length) return model;
   const rowList = rowListCopy(model);
   rowList.splice(index, 1);
   return { ...model, rowList };
+}
+
+// a header nobody wrote anything in: empty, or as a new table has it (tableNew)
+const headerIsUnwritten = (cellList) => cellList.every((text, index) => text.trim() === '' || text.trim() === colNameGet(index));
+
+// the table with a header, or without. Without: its first row is a row like the others, and nothing
+// written is lost; a header nobody wrote anything in goes (unless it is all there is). With: its
+// first row is the header
+export function tableHeaderSet(model, isHeader) {
+  if (Boolean(isHeader) === model.isHeader) return model;
+  const isDropped = !isHeader && model.rowList.length > 1 && headerIsUnwritten(model.rowList[0]);
+  return { ...model, isHeader: Boolean(isHeader), rowList: isDropped ? model.rowList.slice(1) : model.rowList };
 }
 
 export function tableColInsert(model, index) {
@@ -197,7 +219,7 @@ function listMove(list, from, to) {
   return next;
 }
 
-// a row put at a gap between the rows. The first row is the header: a row put
+// a row put at a gap between the rows. Where the first row is the header, a row put
 // before it is the header then, the old one a row of the body
 export function tableRowMove(model, from, gap) {
   const to = gapIndexGet(model.rowList.length, from, gap);
@@ -228,14 +250,17 @@ export const tableWidthSet = (model, width) => ({ ...model, width: typeof width 
 
 export const tableColWidthReset = (model) => ({ ...model, widthList: model.widthList.map(() => WIDTH_AUTO) });
 
-// a new table: a header of named columns, then rows of empty cells
-export function tableNew(colCount = 2, rowCount = 2) {
+const colNameGet = (index) => `Column ${index + 1}`;
+
+// a new table: a header of named columns (unless it has none), then rows of empty cells
+export function tableNew(colCount = 2, rowCount = 2, { isHeader = true } = {}) {
   const width = Math.max(1, Math.min(20, Math.round(colCount) || 2));
-  const height = Math.max(0, Math.min(100, Math.round(rowCount) || 0));
+  const height = Math.max(isHeader ? 0 : 1, Math.min(100, Math.round(rowCount) || 0));
   return {
     alignList: Array.from({ length: width }, () => ''),
     widthList: Array.from({ length: width }, () => WIDTH_AUTO),
     width: TABLE_FIT,
-    rowList: [Array.from({ length: width }, (unused, index) => `Column ${index + 1}`), ...Array.from({ length: height }, () => Array.from({ length: width }, () => ''))],
+    isHeader,
+    rowList: [...(isHeader ? [Array.from({ length: width }, (unused, index) => colNameGet(index))] : []), ...Array.from({ length: height }, () => Array.from({ length: width }, () => ''))],
   };
 }

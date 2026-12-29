@@ -1,6 +1,8 @@
 import React from 'react';
 import yaml from 'js-yaml';
 import { compDefine } from '../comp/comp-define.js';
+import { CompactIcon, CompactLabel } from '../comp/CompactView.js';
+import { compactViewIs, VIEW_DEF, VIEW_ICON } from '../comp/compact-view.js';
 import { liveOneUnitExtension } from '../core/one-unit.js';
 
 // The components of the test documents. Each is given { data, config,
@@ -158,6 +160,34 @@ function Held({ data, config, onEvent }) {
   );
 }
 
+// <Tray />: a part of the page that takes files itself (data-file-own): what is dropped on it is counted
+// there and never reaches the document. It means nothing; it is there so that the mark is tried in a page
+function Tray() {
+  const [nameList, nameListSet] = React.useState([]);
+  return (
+    <span
+      className="cmt-tray"
+      data-file-own=""
+      contentEditable={false}
+      onDragOver={(event) => { if ([...event.dataTransfer.types].includes('Files')) event.preventDefault(); }}
+      onDrop={(event) => {
+        event.preventDefault();
+        nameListSet((now) => [...now, ...[...event.dataTransfer.files].map((file) => file.name)]);
+      }}
+    >
+      {nameList.length === 0 ? 'A tray: drop files here' : `In the tray: ${nameList.join(', ')}`}
+    </span>
+  );
+}
+
+// <Memo title />: one that edits itself (no bar of the editor's in full), with the views of a label and an icon
+function Memo({ data, config }) {
+  const name = data.props.title || 'Memo';
+  if (config.view === VIEW_ICON) return <CompactIcon mark="M" name={name} hint={name} />;
+  if (compactViewIs(config.view)) return <CompactLabel mark="M" name={name} hint={name} />;
+  return <span className="cmt-memo">{`${name}, in full`}</span>;
+}
+
 export const demoCompByName = {
   Callout: compDefine(Callout, {
     label: 'Callout',
@@ -211,6 +241,19 @@ export const demoCompByName = {
     // written in one line, it takes its row; it has no source to open: what it holds is typed in it
     layout: 'inline',
     isWideGet: () => true,
+    isEditOwn: true,
+  }),
+  Memo: compDefine(Memo, {
+    label: 'Memo',
+    description: 'a thing that edits itself, shown in full, as a label or as an icon',
+    layout: 'inline',
+    viewList: [{ name: 'full', label: 'Full', description: 'shown where it stands' }, VIEW_DEF.label, VIEW_DEF.icon],
+    isEditOwn: true,
+  }),
+  Tray: compDefine(Tray, {
+    label: 'Tray',
+    description: 'a part of the page that takes the files dropped on it itself',
+    layout: 'inline',
     isEditOwn: true,
   }),
   Badge: compDefine(Badge, {

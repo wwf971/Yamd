@@ -280,3 +280,17 @@ test('table-30: a table with widths is taken away, joined to a list and dragged 
   // text typed under it, on its left
   assert.equal(typed(`${MARKER}\n${TABLE}\n§`, 'x'), `${MARKER}\n${TABLE}\n\nx§`);
 });
+
+test('table-33: a table without a header is written with a comment over it that says so; /table makes one', () => {
+  const text = '| 1 | 2 |\n| --- | --- |\n| 3 | 4 |';
+  const written = tableForm.write({ raw: text, props: { header: 'none' } });
+  assert.equal(written, `<!--renderComp=Table,header=none-->\n${text}`);
+  assert.equal(tableForm.write({ raw: text, props: { header: 'none', cols: '80 auto', width: 'full' } }), `<!--renderComp=Table,width=full,cols=80 auto,header=none-->\n${text}`);
+  assert.equal(tableForm.write({ raw: text, props: { header: undefined } }), text);
+  const idList = tableSlashAction.param.itemListGet('3x4', {}).map((item) => item.id);
+  assert.deepEqual(idList.slice(0, 2), ['3x4', '3x4 no header']);
+  assert.ok(tableSlashAction.param.itemListGet('', {}).some((item) => item.id === '2x2 no header'));
+  const [item] = tableSlashAction.param.itemListGet('3x1 no header', {});
+  assert.equal(tableSlashAction.param.itemChoose(item, '', {}).source, '<!--renderComp=Table,header=none-->\n|  |  |  |\n| --- | --- | --- |');
+  assert.equal(new Set(idList).size, idList.length, 'each size once');
+});

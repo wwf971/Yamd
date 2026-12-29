@@ -5,7 +5,7 @@
 // there, or why it was not taken. Where the bytes go is the host's alone.
 // Design: code-mirror/doc/file-take.md
 //
-//   LiveEditor config.fileTake(file) -> Promise of one of
+//   LiveEditor config.fileTake(file, { el }) -> Promise of one of        (el: the element of the editor it was given to)
 //     { src, name?, type?, size? }   the address the document names it by: the
 //                                    editor writes a picture (![name](src)), or a
 //                                    file (<FileLink … /> in MDX, [name](src) in
@@ -25,6 +25,30 @@
 // box from the start. What was given while the document changed goes where its
 // box stands by then.
 //
+// Several files given at once to the text may be taken TOGETHER by the host, which is asked first where its
+// config says so (fileManyTake):
+//   liveConfigBuild({ fileManyTake(fileList, { isPasted, el }) }) -> Promise of one of
+//     { text }             what is written for all of them at the caret: the host took them as one thing of its own
+//     { isDropped: true }  nothing is written: they were given up
+//     nothing              each is taken by itself (fileTake), as without it; so too when it throws
+//   not asked for one file, nor for files given to a component that holds things, or to a picture
+//
+// A FOLDER OF THE COMPUTER GIVEN WHOLE (chosen by the button of a component that holds things, dropped on it or on
+// the text) is one thing, taken by the host where its config says so (folderTake):
+//   liveConfigBuild({ folderTake(folder, { el }) }) -> Promise of { text }: what is written for it, as the host says it
+//     folder   { name, itemList: [{ file, path }] }   its name, and every file under it, each with the way to it
+//              below the folder ("inside/a.txt": the folders on the way, then its name)
+//     refused (throw Error(why)): said where it would stand, nothing written
+//   absent: a folder is not taken (its button is not offered; dropped, it is what the browser hands over)
+//   folderOfPicked(fileList), folderListOfDrop(transfer)   a folder as a picker or a drop hands it over, read
+//              (folder-read.js)
+//   folderPutInto(view, compEl, place, folder)   a folder a component that holds things was given itself
+//   folderTakeAtCaret(view, folder)              a folder given to the text
+//
+// A PART OF THE PAGE THAT TAKES FILES ITSELF is left to it: what is dragged over, and dropped on, an element
+// marked data-file-own (or anything in it) is none of the editor's: no mark of where it would go, nothing taken.
+// The element hears the drop as any element does.
+//
 // Several pictures given at once (pasted, dropped on the text, handed over) go
 // into a grid made for them, as the config says (pictureManyMode):
 //   'grid'   (default) a new grid at the caret, as many cells as files, each in a cell;
@@ -38,24 +62,26 @@ import { liveConfigGet } from '../core/config.js';
 import { liveOneLineIs } from '../core/one-line.js';
 import { liveDrawDependFacet } from '../core/draw.js';
 import { caretTextPlaceSet } from '../core/caret.js';
-import { WAIT_PLACE_PICTURE, fileTakeField, fileTakeGet, fileTakeSet, fileWaitField, waitAdd, waitDrop, waitFail } from './file-wait.js';
+import { fileTakeField, fileTakeGet, fileTakeSet, fileWaitField, waitAdd, waitDrop, waitFail } from './file-wait.js';
+import { FAIL_SHOWN_MS, pictureArrive, pictureArriveExtension, pictureGive, pictureGiveInto, picturePlaceTextGet, pictureRefuse } from './picture-arrive.js';
 import { pictureTitledGet } from './picture-title.js';
 import { fileLinkTextBuild } from '../builtin/file/file-options.js';
-import { fileUploadBegin, fileUploadEnd, fileUploadFail, pictureHandoverSet, pictureSrcOf, pictureUploadBegin, pictureUploadEnd, pictureUploadFail } from '../builtin/picture/picture-upload.js';
-import { nameAltGet, pictureEmptyAtCaret, pictureFind, pictureSrcSpecGet, srcWrite } from '../builtin/picture/picture-edit.js';
+import { filePendingBegin, filePendingEnd, filePendingFail, pictureHandoverSet, pictureSrcOf, spaceAfterGet } from '../builtin/picture/picture-pending.js';
+import { nameAltGet, pictureEmptyAtCaret, pictureFind, srcWrite } from '../builtin/picture/picture-edit.js';
 import { pictureSourceRead } from '../builtin/picture/picture-alt.js';
 import { GRID, gridTextBuild } from '../builtin/grid/grid-options.js';
-import { cellEmptyIs, gridRead, gridSizeOfCount } from '../builtin/grid/grid-model.js';
+import { cellEmptyIs, cellFreeGet, gridRead, gridSizeOfCount } from '../builtin/grid/grid-model.js';
 import { compThingFind, compThingFindAt } from '../kind/kind-comp.js';
 import { holdPlaceListGet, holdPutAt } from '../drag/hold.js';
 import { dragAllowedIs, holdTargetGet, textTargetGet } from '../drag/drag-session.js';
 import { dragGhostShow, dropMarkShow } from '../drag/drop-zone.js';
 import { pieceOfText } from '../drag/piece.js';
+import { folderListOfDrop, folderOfPicked } from './folder-read.js';
+
+export { folderListOfDrop, folderOfPicked };
 
 // how long the preview of a picture stays: the picture written takes it over until its own is there
 const PREVIEW_KEEP_MS = 60000;
-// how long a file refused says why, inside a component
-const FAIL_SHOWN_MS = 5000;
 
 // what the host takes (file-wait.js: what draws asks it there)
 export { fileTakeGet, fileTakeSet };
@@ -77,8 +103,10 @@ export function fileTextGet(answer, file, format) {
   return `[${nameAltGet(name) || src}](${srcWrite(src)})`;
 }
 
-async function fileAsk(fileTake, file, format) {
-  const text = fileTextGet(await fileTake(file), file, format);
+// el: the element of the editor the file was given to. A host that keeps files per place (a document inside another,
+// each with a keeper of its own) finds the place by it
+async function fileAsk(fileTake, file, format, view = null) {
+  const text = fileTextGet(await fileTake(file, { el: view?.dom ?? null }), file, format);
   if (!text) throw new Error('It was not taken');
   return text;
 }
@@ -99,44 +127,95 @@ export function pictureGridIs(state, fileList) {
   return docPropGet(state).format === DOC_FORMAT_MDX && Boolean(config.compByName?.[GRID]) && !liveOneLineIs(state);
 }
 
-// the text of the grid made for a number of files, and what is written with it: a space after
-// it (unless one stands there), so that what is typed next stands apart. exported for tests
+// the text of the grid made for a number of files, and what is written with it: the grid alone (a space
+// more where a word stands right after it), the caret right after it. exported for tests
 export function pictureGridSpecGet(state, count) {
   const { from, to } = state.selection.main;
   const text = gridTextBuild(gridSizeOfCount(count));
-  const isSpaceThere = /^[ \t]$/.test(state.doc.sliceString(to, Math.min(state.doc.length, to + 1)));
-  const insert = `${text}${isSpaceThere ? '' : ' '}`;
-  return { text, changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.paste', scrollIntoView: true };
+  return { text, changes: { from, to, insert: text + spaceAfterGet(state, to) }, selection: { anchor: from + text.length }, userEvent: 'input.paste', scrollIntoView: true };
 }
+
+// ---- several files taken together ----
+
+export const FILE_MANY_EACH = 'each';
+export const FILE_MANY_TEXT = 'text';
+export const FILE_MANY_DROPPED = 'dropped';
+
+// what a host answered when asked to take several files together -> { kind, text? }: what it wrote for all of
+// them, that they were given up, or (anything else) that each is taken by itself. exported for tests
+export function fileManyAnswerRead(answer) {
+  if (answer && typeof answer.text === 'string' && answer.text.trim() !== '') return { kind: FILE_MANY_TEXT, text: answer.text.trim() };
+  if (answer && answer.isDropped === true) return { kind: FILE_MANY_DROPPED };
+  return { kind: FILE_MANY_EACH };
+}
+
+// whether the host is asked to take files together: two or more, where its config has the function
+export const fileManyAskedIs = (state, fileList) => typeof liveConfigGet(state).fileManyTake === 'function' && [...fileList].length >= 2;
 
 // ---- taking them ----
 
 let waitCount = 0;
 
-// files taken at the caret: a box each at once, then each in its place.
+// the host asked for a picture that stands in the text already: its address written, or why not said in it.
+// -> whether it was taken
+async function pictureTake(view, id, fileTake, file, format) {
+  try {
+    const given = pictureSourceRead(await fileAsk(fileTake, file, format, view));
+    if (!given?.src) throw new Error('It was not taken as an image');
+    pictureArrive(id, given);
+    return true;
+  } catch (error) {
+    pictureRefuse(id, whyOf(error));
+    return false;
+  }
+}
+
+// files taken at the caret: each there at once, then as the host has taken it.
 // isPasted: taken from the clipboard, where a picture has no name but the one it
-// keeps in itself (picture-title.js)
-export async function filesTake(view, fileList, { isPasted = false } = {}) {
+// keeps in itself (picture-title.js). isManyAsked: the host was asked to take them together, and did not
+export async function filesTake(view, fileList, { isPasted = false, isManyAsked = false } = {}) {
   const fileTake = fileTakeGet(view.state);
   const { format } = docPropGet(view.state);
   if (!fileTake || view.state.readOnly) return false;
   // never before the bullet of an item (file-take-9)
   caretTextPlaceSet(view);
-  if (pictureGridIs(view.state, fileList)) return filesGridTake(view, [...fileList], { isPasted });
-  const waitList = [...fileList].map((file) => {
-    if (!pictureIs(file)) return { file, id: fileUploadBegin(view, { name: file.name, type: file.type, size: file.size }), end: fileUploadEnd, fail: fileUploadFail };
-    const previewUrl = URL.createObjectURL(file);
-    return { file, previewUrl, id: pictureUploadBegin(view, { previewUrl, name: file.name }), end: pictureUploadEnd, fail: pictureUploadFail };
-  });
-  for (const { file, id, previewUrl, end, fail } of waitList) {
+  if (!isManyAsked && fileManyAskedIs(view.state, fileList)) {
+    // under the names they have (a picture pasted: the one it keeps in itself)
+    const givenList = isPasted ? await Promise.all([...fileList].map((file) => pictureTitledGet(file))) : [...fileList];
+    let read = { kind: FILE_MANY_EACH };
     try {
-      const text = await fileAsk(fileTake, isPasted ? await pictureTitledGet(file) : file, format);
-      // followed by a space, so that what is typed next stands apart from it
-      if (view.dom.isConnected) end(view, id, text, { isSpaced: true });
-    } catch (error) {
-      if (view.dom.isConnected) fail(view, id, whyOf(error));
+      read = fileManyAnswerRead(await liveConfigGet(view.state).fileManyTake(givenList, { isPasted, el: view.dom }));
+    } catch {
+      // a host that fails to take them together leaves each to be taken by itself
     }
-    if (previewUrl) setTimeout(() => URL.revokeObjectURL(previewUrl), PREVIEW_KEEP_MS);
+    if (!view.dom.isConnected || read.kind === FILE_MANY_DROPPED) return true;
+    if (read.kind === FILE_MANY_TEXT) {
+      if (view.state.readOnly) return false;
+      caretTextPlaceSet(view);
+      const { from, to } = view.state.selection.main;
+      view.dispatch({ changes: { from, to, insert: read.text + spaceAfterGet(view.state, to) }, selection: { anchor: from + read.text.length }, userEvent: 'input.paste', scrollIntoView: true });
+      return true;
+    }
+    return filesTake(view, givenList, { isManyAsked: true });
+  }
+  if (pictureGridIs(view.state, fileList)) return filesGridTake(view, [...fileList], { isPasted });
+  // under the names they have before anything is written: a picture pasted keeps its own in itself
+  const namedList = isPasted ? await Promise.all([...fileList].map((file) => pictureTitledGet(file))) : [...fileList];
+  if (!view.dom.isConnected || view.state.readOnly) return false;
+  // each at the caret, one after another: a picture in the text at once (picture-arrive.js), another file as a
+  // box of its label until it is written. nothing is written after them; one after another stands apart from it
+  const waitList = namedList.map((file, index) => (pictureIs(file) ? { file, isPicture: true, id: pictureGive(view, file, { isApart: index > 0 }) } : { file, id: filePendingBegin(view, { name: file.name, type: file.type, size: file.size }) }));
+  for (const [index, { file, isPicture, id }] of waitList.entries()) {
+    if (isPicture) {
+      await pictureTake(view, id, fileTake, file, format);
+      continue;
+    }
+    try {
+      const text = await fileAsk(fileTake, file, format, view);
+      if (view.dom.isConnected) filePendingEnd(view, id, text, { isApart: index > 0, isInText: true, isBeforeGiven: Boolean(waitList[index + 1]?.isPicture) });
+    } catch (error) {
+      if (view.dom.isConnected) filePendingFail(view, id, whyOf(error));
+    }
   }
   return true;
 }
@@ -145,6 +224,7 @@ export async function filesTake(view, fileList, { isPasted = false } = {}) {
 // of it at once, then put there. A grid nothing was taken into goes again
 async function filesGridTake(view, fileList, option) {
   const spec = pictureGridSpecGet(view.state, fileList.length);
+  const isSpacedAfter = spec.changes.insert !== spec.text;
   view.dispatch(spec);
   // where it stands now: right before the caret (a rule of the editor may have put it on a line of its own)
   const { doc } = view.state;
@@ -169,8 +249,7 @@ async function filesGridTake(view, fileList, option) {
     const pos = holderPosGet();
     const found = pos === undefined ? undefined : compThingFindAt(view.state, pos);
     const isEmpty = found?.data?.compName === GRID && gridRead({ props: found.data.props, children: found.data.children ?? '' }).cellList.every(cellEmptyIs);
-    const to = isEmpty && view.state.doc.sliceString(found.to, found.to + 1) === ' ' ? found.to + 1 : found?.to;
-    view.dispatch({ ...(isEmpty ? { changes: { from: found.from, to }, userEvent: 'delete', filter: false } : {}), effects: waitDrop.of(holderId) });
+    view.dispatch({ ...(isEmpty ? { changes: { from: found.from, to: isSpacedAfter && view.state.doc.sliceString(found.to, found.to + 1) === ' ' ? found.to + 1 : found.to }, userEvent: 'delete', filter: false } : {}), effects: waitDrop.of(holderId) });
   }, FAIL_SHOWN_MS + 200);
   return true;
 }
@@ -180,33 +259,14 @@ async function filesGridTake(view, fileList, option) {
 // the name of the file where it had none. -> whether it was taken
 export async function pictureFill(view, pos, file, { isPasted = false } = {}) {
   const fileTake = fileTakeGet(view.state);
-  if (!fileTake || view.state.readOnly || !file) return false;
-  waitCount += 1;
-  const id = `wait-${waitCount}`;
-  const isPicture = pictureIs(file);
-  const previewUrl = isPicture ? URL.createObjectURL(file) : '';
-  view.dispatch({ effects: waitAdd.of({ id, pos, place: WAIT_PLACE_PICTURE, name: file.name || '', type: file.type, previewUrl, message: '' }) });
-  let message = '';
-  try {
-    if (!isPicture) throw new Error(`${file.name ? `“${file.name}”` : 'This file'} is no image`);
-    const fileNamed = isPasted ? await pictureTitledGet(file) : file;
-    const given = pictureSourceRead(await fileAsk(fileTake, fileNamed, docPropGet(view.state).format));
-    if (!given?.src) throw new Error('It was not taken as an image');
-    if (!view.dom.isConnected) return false;
-    const wait = view.state.field(fileWaitField).find((one) => one.id === id);
-    const picture = wait ? pictureFind(view.state, wait.pos) : undefined;
-    // the picture was taken away meanwhile: nowhere to say anything
-    const isThere = Boolean(picture) && picture.from === wait.pos;
-    if (isThere) pictureHandoverSet(given.src, previewUrl);
-    view.dispatch({ ...(isThere ? { ...pictureSrcSpecGet(view.state, picture, given.src, given.alt), userEvent: 'input.paste', filter: false } : {}), effects: waitDrop.of(id) });
-    return isThere;
-  } catch (error) {
-    message = whyOf(error);
-  } finally {
-    if (previewUrl) setTimeout(() => URL.revokeObjectURL(previewUrl), PREVIEW_KEEP_MS);
+  const picture = pictureFind(view.state, pos);
+  if (!fileTake || view.state.readOnly || !file || !picture) return false;
+  const id = pictureGiveInto(view, file, { picture });
+  if (!pictureIs(file)) {
+    pictureRefuse(id, `${file.name ? `“${file.name}”` : 'This file'} is no image`);
+    return false;
   }
-  waitFailShow(view, id, message);
-  return false;
+  return pictureTake(view, id, fileTake, isPasted ? await pictureTitledGet(file) : file, docPropGet(view.state).format);
 }
 
 // why a file was not taken, said a moment where it would stand
@@ -224,24 +284,55 @@ export function filesPutInto(view, compEl, place, fileList, option) {
   return true;
 }
 
+// pictures given to cells of a grid stand in them at once, as one given to the text does (picture-arrive.js):
+// -> [{ file, pictureId } | { file, place }], in their order: a file that is no picture has the cell kept for it.
+// null: no grid, or into the place of what a cell holds (which stays until the new one is there)
+function gridPicturesPut(view, pos, place, fileList) {
+  if (place.isReplaced || !fileList.some(pictureIs) || compThingFindAt(view.state, pos)?.data?.compName !== GRID) return null;
+  const takenSet = new Set((view.state.field(fileWaitField, false) || []).filter((wait) => wait.pos === pos && wait.place).map((wait) => wait.place.index));
+  return fileList.map((file) => {
+    const found = compThingFindAt(view.state, pos);
+    const index = found ? cellFreeGet(gridRead({ props: found.data.props, children: found.data.children ?? '' }), place.index, takenSet) : place.index;
+    takenSet.add(index);
+    const put = found && pictureIs(file) ? holdPutAt(view.state, pos, { index }, pieceOfText(picturePlaceTextGet(file))) : undefined;
+    return put?.change ? { file, pictureId: pictureGiveInto(view, file, { change: put.change }) } : { file, place: { index } };
+  });
+}
+
 // files dropped into a component that holds things: each a thing on its way
 // at the place, then put there as a thing dragged there is. -> how many were put
 async function filesHoldTake(view, target, fileList, { isPasted = false } = {}) {
   let putCount = 0;
   const fileTake = fileTakeGet(view.state);
   const { format } = docPropGet(view.state);
-  const pos = target.compFrom;
+  let pos = target.compFrom;
+  if (isPasted) {
+    // under the names they keep in themselves; the component is where it is once those are read
+    waitCount += 1;
+    const keepId = `wait-${waitCount}`;
+    view.dispatch({ effects: waitAdd.of({ id: keepId, pos, place: null }) });
+    fileList = await Promise.all(fileList.map((file) => pictureTitledGet(file)));
+    if (!view.dom.isConnected) return putCount;
+    pos = view.state.field(fileWaitField).find((one) => one.id === keepId)?.pos ?? pos;
+    view.dispatch({ effects: waitDrop.of(keepId) });
+  }
   // one after another, in the order they were given
   const placeList = holdPlaceListGet(view.state, pos, target.place, fileList.length);
-  const waitList = fileList.map((file, index) => {
+  const placedList = gridPicturesPut(view, pos, target.place, fileList) ?? fileList.map((file, index) => ({ file, place: placeList[index] }));
+  const waitList = placedList.map((one) => {
+    if (one.pictureId) return one;
     waitCount += 1;
-    return { file, id: `wait-${waitCount}`, place: placeList[index], previewUrl: pictureIs(file) ? URL.createObjectURL(file) : '' };
+    return { ...one, id: `wait-${waitCount}`, previewUrl: pictureIs(one.file) ? URL.createObjectURL(one.file) : '' };
   });
-  view.dispatch({ effects: waitList.map(({ file, id, place, previewUrl }) => waitAdd.of({ id, pos, place, name: file.name || 'A file', type: file.type, previewUrl, message: '' })) });
-  for (const { file, id, previewUrl } of waitList) {
+  view.dispatch({ effects: waitList.filter((one) => !one.pictureId).map(({ file, id, place, previewUrl }) => waitAdd.of({ id, pos, place, name: file.name || 'A file', type: file.type, previewUrl, message: '' })) });
+  for (const { file, id, previewUrl, pictureId } of waitList) {
+    if (pictureId) {
+      if (await pictureTake(view, pictureId, fileTake, file, format)) putCount += 1;
+      continue;
+    }
     let message = '';
     try {
-      const text = await fileAsk(fileTake, isPasted ? await pictureTitledGet(file) : file, format);
+      const text = await fileAsk(fileTake, file, format, view);
       if (!view.dom.isConnected) return putCount;
       if (previewUrl) pictureHandoverSet(pictureSrcOf(text), previewUrl);
       const wait = view.state.field(fileWaitField).find((one) => one.id === id);
@@ -259,6 +350,66 @@ async function filesHoldTake(view, target, fileList, { isPasted = false } = {}) 
   return putCount;
 }
 
+// ---- a folder given whole ----
+
+// whether a folder given whole is taken: the host says how, and the document is typed in
+export const folderTakenIs = (state) => typeof liveConfigGet(state).folderTake === 'function' && !state.readOnly;
+
+async function folderAsk(view, folder) {
+  const answer = await liveConfigGet(view.state).folderTake(folder, { el: view.dom });
+  const text = typeof answer?.text === 'string' ? answer.text.trim() : '';
+  if (!text) throw new Error('The folder was not taken');
+  return text;
+}
+
+// a folder a component that holds things was given itself, at a place of it: one thing on its way there, then
+// put there as a thing dragged there is. -> whether it is taken at all
+export function folderPutInto(view, compEl, place, folder) {
+  const found = compThingFind(view, compEl);
+  if (!found || !folderTakenIs(view.state) || !folder) return false;
+  void folderHoldTake(view, { compFrom: found.from, place }, folder);
+  return true;
+}
+
+async function folderHoldTake(view, target, folder) {
+  const pos = target.compFrom;
+  const [place] = holdPlaceListGet(view.state, pos, target.place, 1);
+  waitCount += 1;
+  const id = `wait-${waitCount}`;
+  view.dispatch({ effects: waitAdd.of({ id, pos, place, name: folder.name || 'A folder', type: '', previewUrl: '', message: '' }) });
+  let message = '';
+  try {
+    const text = await folderAsk(view, folder);
+    if (!view.dom.isConnected) return false;
+    const wait = view.state.field(fileWaitField).find((one) => one.id === id);
+    const put = wait ? holdPutAt(view.state, wait.pos, wait.place, pieceOfText(text)) : undefined;
+    if (put?.change) {
+      view.dispatch({ changes: put.change, effects: waitDrop.of(id), userEvent: 'input.paste', filter: false });
+      return true;
+    }
+    message = put?.why || 'There is no place for it any more';
+  } catch (error) {
+    message = whyOf(error);
+  }
+  waitFailShow(view, id, message);
+  return false;
+}
+
+// a folder given to the text: what the host writes for it, at the caret; refused, why is said there a moment
+export async function folderTakeAtCaret(view, folder) {
+  if (!folderTakenIs(view.state) || !folder) return false;
+  caretTextPlaceSet(view);
+  const id = filePendingBegin(view, { name: folder.name || 'A folder', type: '', size: null });
+  try {
+    const text = await folderAsk(view, folder);
+    if (view.dom.isConnected) filePendingEnd(view, id, text, { isInText: true });
+    return true;
+  } catch (error) {
+    if (view.dom.isConnected) filePendingFail(view, id, whyOf(error));
+    return false;
+  }
+}
+
 // ---- pasted, dropped ----
 
 const filesOf = (transfer) => [...(transfer?.files || [])];
@@ -274,9 +425,13 @@ function fileTargetGet(view, event, fileList) {
   return holdTargetGet(view, ask) || textTargetGet(view, ask);
 }
 
-// whether a point is in a document of its own inside this one, typed in itself
+// whether a point is in a document of its own inside this one, typed in itself; or in a part of the page that
+// takes files itself (data-file-own): either way the files are not this editor's
 function innerIs(view, event) {
-  const inner = event.target instanceof Element ? event.target.closest('.cm-content[contenteditable="true"]') : null;
+  if (!(event.target instanceof Element)) return false;
+  const own = event.target.closest('[data-file-own]');
+  if (own && view.dom.contains(own)) return true;
+  const inner = event.target.closest('.cm-content[contenteditable="true"]');
   return Boolean(inner) && inner !== view.contentDOM;
 }
 
@@ -363,17 +518,48 @@ const fileDropPlugin = ViewPlugin.fromClass(class {
     }
     const target = fileTargetGet(view, event, fileList);
     hintHide();
+    // folders among what was dropped, where the host takes a folder whole: each is one thing there, the files
+    // that lay beside them after them (read now: the browser forgets what a drop carried once it is over)
+    const dropped = folderTakenIs(view.state) ? folderListOfDrop(event.dataTransfer) : null;
+    if (dropped) {
+      void dropped.then(({ folderList, fileList: looseList }) => this.folderDrop(target, folderList, looseList), () => {});
+      return;
+    }
+    this.fileDrop(target, fileList);
+  }
+
+  fileDrop(target, fileList) {
+    const { view } = this;
+    if (fileList.length === 0) return;
     if (target?.zone) {
       void filesHoldTake(view, target, fileList);
       return;
     }
-    if (target && target.why === undefined) {
-      const { length } = view.state.doc;
-      if (target.isLineNew) view.dispatch({ changes: { from: length, insert: '\n\n' }, selection: { anchor: length + 2 }, userEvent: 'input.paste', filter: false });
-      else view.dispatch({ selection: { anchor: target.pos } });
-    }
+    this.caretPut(target);
     view.focus();
     void filesTake(view, fileList);
+  }
+
+  caretPut(target) {
+    const { view } = this;
+    if (!target || target.why !== undefined) return;
+    const { length } = view.state.doc;
+    if (target.isLineNew) view.dispatch({ changes: { from: length, insert: '\n\n' }, selection: { anchor: length + 2 }, userEvent: 'input.paste', filter: false });
+    else view.dispatch({ selection: { anchor: target.pos } });
+  }
+
+  async folderDrop(target, folderList, looseList) {
+    const { view } = this;
+    if (!view.dom.isConnected) return;
+    if (target?.zone) {
+      for (const folder of folderList) await folderHoldTake(view, target, folder);
+      if (looseList.length > 0) void filesHoldTake(view, target, looseList);
+      return;
+    }
+    this.caretPut(target);
+    view.focus();
+    for (const folder of folderList) await folderTakeAtCaret(view, folder);
+    if (looseList.length > 0) void filesTake(view, looseList);
   }
 
   destroy() {
@@ -384,6 +570,7 @@ const fileDropPlugin = ViewPlugin.fromClass(class {
 export const fileTakeExtension = [
   fileTakeField,
   fileWaitField,
+  pictureArriveExtension,
   liveDrawDependFacet.of((state) => state.field(fileWaitField, false)),
   // a picture with no image offers to choose one where files are taken
   liveDrawDependFacet.of((state) => Boolean(fileTakeGet(state))),

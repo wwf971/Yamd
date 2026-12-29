@@ -18,7 +18,8 @@
 //
 // The checks run in the Chromium Playwright brings, which can be years older
 // than the browser people use: YAMD_UI_CHANNEL=chrome (or msedge) runs them in
-// the one installed on this desk, headless too.
+// the one installed on this desk, headless too. YAMD_UI_BROWSER=firefox runs them in the Firefox
+// Playwright brings: where the caret is and where a letter goes differ most there (src/core/caret.js).
 
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -32,8 +33,9 @@ const url = process.env.YAMD_UI_URL || 'http://localhost:45471/?portal=code-mirr
 const filter = process.argv[2] || '';
 
 let chromium;
+let firefox;
 try {
-  ({ chromium } = await import('playwright'));
+  ({ chromium, firefox } = await import('playwright'));
 } catch {
   console.error('Playwright is needed: pnpm add -D playwright, then npx playwright install chromium');
   process.exit(2);
@@ -61,8 +63,9 @@ if (checkList.length === 0) {
   process.exit(2);
 }
 
-const browser = await chromium.launch(process.env.YAMD_UI_CHANNEL ? { channel: process.env.YAMD_UI_CHANNEL } : {});
-if (process.env.YAMD_UI_CHANNEL) console.log(`in ${process.env.YAMD_UI_CHANNEL} ${browser.version()}`);
+const isFirefox = process.env.YAMD_UI_BROWSER === 'firefox';
+const browser = isFirefox ? await firefox.launch() : await chromium.launch(process.env.YAMD_UI_CHANNEL ? { channel: process.env.YAMD_UI_CHANNEL } : {});
+if (isFirefox || process.env.YAMD_UI_CHANNEL) console.log(`in ${isFirefox ? 'firefox' : process.env.YAMD_UI_CHANNEL} ${browser.version()}`);
 let failCount = 0;
 for (const check of checkList) {
   const page = await browser.newPage({ viewport: { width: 1500, height: 1200 } });

@@ -9,8 +9,16 @@ import { FloatPanel } from './FloatPanel.js';
 // label of a code block (CodeLabel.js), the bar of a picture (PictureWidget.js).
 // Design: code-mirror/doc/mdx.md#views
 //
-//   data     { viewList: [{ name, label, description }], view }   view: the one it is in
-//   config   { className, isMarkAlone }   isMarkAlone: a small mark in the place of the word (a cell of a grid)
+// The same button and list serve a choice that is no view (what a button of a feature offers on a thing in a box:
+// comp/box-tool.js): its words and its mark are given then.
+//
+//   data     { viewList: [{ name, label, description, whyDisabled? }], view }   view: the one it is in.
+//            whyDisabled: why one cannot be chosen now, said under the pointer
+//   config   { className, isMarkAlone, title?, label?, word?, mark? }
+//            isMarkAlone: a small mark in the place of the word (a cell of a grid)
+//            title: what the list chooses, in words ("How it is shown"); label: the word of the button and
+//            the name of the list ("Display"); word: the word of the button where it is another than the name
+//            of the list (the one it is at); mark: the mark of the button where it stands alone
 //   onEvent  ('viewChoose', { view })   a view chosen, other than the one it is in
 //            ('openChange', { isOpen })  the list opened or closed: the bar stays
 //                                        shown while it is open
@@ -38,6 +46,8 @@ export function ViewMenu({ data, config = {}, onEvent }) {
   const buttonRef = useRef(null);
   const { viewList = [], view } = data;
   const current = viewList.find((one) => one.name === view);
+  const title = config.title || 'How it is shown';
+  const label = config.label || 'Display';
   const openSet = (value) => {
     isOpenSet(value);
     onEvent?.('openChange', { isOpen: value });
@@ -49,21 +59,25 @@ export function ViewMenu({ data, config = {}, onEvent }) {
       role: 'button',
       'aria-haspopup': 'menu',
       'aria-expanded': isOpen,
-      title: current ? `How it is shown: ${current.label}` : 'How it is shown',
+      title: current ? `${title}: ${current.label}` : title,
       onMouseDown: pressOwn(() => openSet(!isOpen)),
-      ...(config.isMarkAlone ? { 'aria-label': 'How it is shown' } : {}),
-    }, config.isMarkAlone ? VIEW_MARK() : 'Display', config.isMarkAlone ? null : CHEVRON()),
+      ...(config.isMarkAlone ? { 'aria-label': title } : {}),
+    }, config.isMarkAlone ? config.mark || VIEW_MARK() : config.word || label, config.isMarkAlone ? null : CHEVRON()),
     isOpen ? h(FloatPanel, {
-      config: { anchorRef: buttonRef, className: 'lv-view-menu', widthMin: 200, widthMax: 300, label: 'Display' },
+      config: { anchorRef: buttonRef, className: 'lv-view-menu', widthMin: 200, widthMax: 300, label, isPlaceHeld: true },
       onEvent: () => openSet(false),
-    }, h('div', { role: 'menu', 'aria-label': 'Display' }, viewList.map((one) => {
+    }, h('div', { role: 'menu', 'aria-label': label }, viewList.map((one) => {
       const isSelected = one.name === view;
+      const why = one.whyDisabled || '';
       return h('div', {
         key: one.name,
-        className: `lv-view-menu-item${isSelected ? ' is-selected' : ''}`,
+        className: `lv-view-menu-item${isSelected ? ' is-selected' : ''}${why ? ' is-disabled' : ''}`,
         role: 'menuitemradio',
         'aria-checked': isSelected,
+        'aria-disabled': why ? true : undefined,
+        title: why || undefined,
         onMouseDown: pressOwn(() => {
+          if (why) return;
           openSet(false);
           if (!isSelected) onEvent?.('viewChoose', { view: one.name });
         }),
